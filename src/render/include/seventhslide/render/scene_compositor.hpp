@@ -138,12 +138,6 @@ struct SceneFadeLayers {
     QSize size;
 };
 
-/// Everything a composite needs besides the frames: what every element painter
-/// takes (pictures, fonts, clock time, the video player, retained rasters).
-/// Every field is optional; a default-constructed set paints a frame that
-/// needs no images or video, drawing every element live.
-struct SceneResources : PaintContext {};
-
 /**
  * The picture a window can draw itself under ``presentation`` painted at
  * ``width`` x ``height`` with a hole for it (``PaintContext::video_layer``),
@@ -156,7 +150,7 @@ struct SceneResources : PaintContext {};
  * the graphics would cost more than painting it.
  */
 [[nodiscard]] const QImage* video_layer_of(const ScenePresentation& presentation, int width,
-                                           int height, const SceneResources& resources);
+                                           int height, const PaintContext& resources);
 
 /**
  * Paint ``presentation`` into ``painter`` over ``viewport``.
@@ -169,7 +163,7 @@ void paint_scene_presentation(QPainter& painter,
                               const ScenePresentation& presentation,
                               const CanvasFit& fit,
                               const QRectF& viewport,
-                              const SceneResources& resources);
+                              const PaintContext& resources);
 
 /**
  * ``layer``'s content alone - its words, objects and media, mid-transition
@@ -180,7 +174,7 @@ void paint_layer_content(QPainter& painter,
                          const LayerPresentation& layer,
                          const CanvasFit& fit,
                          const QRectF& viewport,
-                         const SceneResources& res);
+                         const PaintContext& res);
 
 /**
  * Composite a presentation into an existing buffer, reusing its allocation.
@@ -196,7 +190,7 @@ void render_scene_presentation_into(QImage& target,
                                     int viewport_w,
                                     int viewport_h,
                                     const QColor& letterbox_color,
-                                    const SceneResources& resources);
+                                    const PaintContext& resources);
 
 /**
  * Composite a presentation into a new image.
@@ -208,7 +202,7 @@ void render_scene_presentation_into(QImage& target,
                                                      int viewport_w,
                                                      int viewport_h,
                                                      const QColor& letterbox_color,
-                                                     const SceneResources& resources = {});
+                                                     const PaintContext& resources = {});
 
 /// Composite one settled frame into a new image (thumbnails, theme previews,
 /// export). Shorthand for ``render_scene_presentation_image`` of a still.
@@ -216,7 +210,7 @@ void render_scene_presentation_into(QImage& target,
                                               int viewport_w,
                                               int viewport_h,
                                               const QColor& letterbox_color = QColor(Qt::black),
-                                              const SceneResources& resources = {});
+                                              const PaintContext& resources = {});
 
 /**
  * One still render with everything it reads, so it can be painted on any

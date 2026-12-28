@@ -413,7 +413,7 @@ public:
     /// change that came during another. Worker only.
     void carry(const LayerSnap& was, std::uint64_t generation, const Snapshot& res_snap)
     {
-        const SceneResources res = resources(res_snap);
+        const PaintContext res = resources(res_snap);
         for (Surface& surface : surfaces_) {
             if (surface.revision == 0) {
                 continue;
@@ -473,7 +473,7 @@ private:
         free_to_paint(surface.image, surface.spare);
 
         VideoLayer hole{.picture = video};
-        SceneResources res = resources(snap);
+        PaintContext res = resources(snap);
         res.video_layer = &hole;
         render_scene_presentation_into(surface.image, presentation(snap, surface),
                                        surface.size.width(), surface.size.height(),
@@ -501,9 +501,9 @@ private:
         return pres;
     }
 
-    [[nodiscard]] SceneResources resources(const Snapshot& snap)
+    [[nodiscard]] PaintContext resources(const Snapshot& snap)
     {
-        SceneResources res;
+        PaintContext res;
         res.cache = snap.cache.get();
         res.source_frames = snap.source_frames.empty() ? nullptr : &snap.source_frames;
         res.faces = snap.faces;

@@ -144,7 +144,7 @@ void save_pattern(const std::filesystem::path& root, const char* name, int w, in
 }
 
 void composite_into(QImage& target, const seventhslide::render::ScenePresentation& pres, QSize size,
-                    const seventhslide::render::SceneResources& res)
+                    const seventhslide::render::PaintContext& res)
 {
     seventhslide::render::render_scene_presentation_into(target, pres, size.width(), size.height(),
                                                          QColor(Qt::black), res);
@@ -269,14 +269,14 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     lyrics->background.video = "/static/videos/motion.mp4";
     const auto motion = background_picture(solid_image({1920, 1080}, QColor(20, 40, 90)));
     seventhslide::render::BackgroundImageCache images;
-    seventhslide::render::SceneResources over_video;
+    seventhslide::render::PaintContext over_video;
     over_video.cache = &images;
     over_video.faces = &measurer.faces();
     over_video.source_frames = &motion;
     auto plain = over_video;
     plain.source_frames = nullptr;
     const auto paint = [](const char* what, const ScenePresentation& shown,
-                          const seventhslide::render::SceneResources& with) {
+                          const seventhslide::render::PaintContext& with) {
         report(what, ms_per_call(20, [&] {
                    REQUIRE(!seventhslide::render::render_scene_presentation_image(
                                 shown, 1920, 1080, QColor(Qt::black), with)
@@ -387,7 +387,7 @@ TEST_CASE("bench: effects paint", "[.bench]")
     sc::SceneObject text{.z = 1, .id = "words", .text = words};
     frame.objects.push_back(text);
 
-    seventhslide::render::SceneResources res{{.faces = &measurer.faces()}};
+    seventhslide::render::PaintContext res{.faces = &measurer.faces()};
     QImage target;
     const auto draw_once = [&] {
         seventhslide::render::ElementRasterCache fresh;
@@ -436,7 +436,7 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     video.background.video = "/static/videos/motion.mp4";
     const auto motion = background_picture(test_pattern(1920, 1080));
 
-    seventhslide::render::SceneResources res;
+    seventhslide::render::PaintContext res;
     res.cache = &images;
     res.faces = &measurer.faces();
     res.now = QDateTime(QDate(2026, 10, 5), QTime(10, 30, 0));
@@ -1415,8 +1415,8 @@ TEST_CASE("bench: effects per frame", "[.bench]")
     // As a presenter's compositor paints: one of each for its output.
     const auto resources = [&](seventhslide::render::ElementRasterCache& rasters,
                                seventhslide::render::EffectsCache& kept) {
-        return seventhslide::render::SceneResources{
-            {.cache = &images, .faces = &measurer.faces(), .rasters = &rasters, .effects = &kept}};
+        return seventhslide::render::PaintContext{
+            .cache = &images, .faces = &measurer.faces(), .rasters = &rasters, .effects = &kept};
     };
 
     const auto pictures = seventhslide::test::colored_pictures(QSize(1280, 720));
@@ -1959,7 +1959,7 @@ TEST_CASE("bench: transition frames", "[.bench]")
             to.content_transition.type = type;
             to.content_transition.direction = seventhslide::model::TransitionDirection::Right;
             seventhslide::render::ElementRasterCache rasters;
-            seventhslide::render::SceneResources res;
+            seventhslide::render::PaintContext res;
             res.cache = &images;
             res.faces = &measurer.faces();
             res.now = QDateTime(QDate(2026, 10, 5), QTime(10, 30, 0));

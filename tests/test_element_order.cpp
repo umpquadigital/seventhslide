@@ -31,7 +31,7 @@
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::SceneFadeLayers;
 using seventhslide::render::ScenePresentation;
-using seventhslide::render::SceneResources;
+using seventhslide::render::PaintContext;
 using seventhslide::render::SourceFrames;
 using seventhslide::render::render_scene_frame_image;
 using seventhslide::render::render_scene_presentation_image;
@@ -74,9 +74,9 @@ struct Media {
         }
     }
 
-    [[nodiscard]] SceneResources resources()
+    [[nodiscard]] PaintContext resources()
     {
-        return {{.cache = &cache, .source_frames = &sources}};
+        return {.cache = &cache, .source_frames = &sources};
     }
 };
 
@@ -153,7 +153,7 @@ struct Media {
 }
 
 /// ``pres`` painted, with fade scratch or without: the two must agree.
-[[nodiscard]] QImage paint(ScenePresentation pres, const SceneResources& res, bool scratch)
+[[nodiscard]] QImage paint(ScenePresentation pres, const PaintContext& res, bool scratch)
 {
     SceneFadeLayers layers;
     if (scratch) {
@@ -165,7 +165,7 @@ struct Media {
 /// ``pres`` painted with ``layers`` as its scratch, kept from call to call as
 /// a change keeps it.
 [[nodiscard]] QImage paint_with(ScenePresentation pres,
-                                const SceneResources& res,
+                                const PaintContext& res,
                                 SceneFadeLayers& layers)
 {
     pres.fade_layers = &layers;

@@ -1,6 +1,6 @@
 #pragma once
 
-// What the element painters need besides the element itself.
+// What a composite and its element painters need besides the frames.
 //
 // Every field is optional; a default context paints text in Qt's own fonts,
 // skips images and draws every element live.

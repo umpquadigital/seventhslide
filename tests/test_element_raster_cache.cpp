@@ -30,7 +30,7 @@
 
 namespace sc = seventhslide::scene;
 using seventhslide::render::ElementRasterCache;
-using seventhslide::render::SceneResources;
+using seventhslide::render::PaintContext;
 using seventhslide::render::ScenePresentation;
 using seventhslide::test::largest_diff;
 using seventhslide::test::plain_frame;
@@ -96,7 +96,7 @@ struct Fixture {
 
     [[nodiscard]] QImage composite(int w, int h, ElementRasterCache* rasters)
     {
-        SceneResources with = res;
+        PaintContext with = res;
         with.rasters = rasters;
         return seventhslide::render::render_scene_presentation_image(
             ScenePresentation::still(frame), w, h, QColor(Qt::black), with);
@@ -106,7 +106,7 @@ struct Fixture {
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer{fonts};
     seventhslide::render::BackgroundImageCache images;
-    SceneResources res;
+    PaintContext res;
     sc::SceneFrame frame;
 };
 
@@ -196,7 +196,7 @@ TEST_CASE("A retained composite matches on a high-DPI target", "[render][retaine
         QImage target(1600, 900, QImage::Format_ARGB32_Premultiplied);
         target.setDevicePixelRatio(2.0);
         target.fill(Qt::black);
-        SceneResources with = f.res;
+        PaintContext with = f.res;
         with.rasters = rasters;
         QPainter painter(&target);
         const auto fit = seventhslide::render::fit_canvas(1920, 1080, 800, 450);
@@ -279,7 +279,7 @@ TEST_CASE("A picture on a side that moves keeps no raster, on one that stays it 
     pres.outgoing = &frame;
     const auto kept = [&](TransitionType type) {
         ElementRasterCache rasters;
-        SceneResources res = f.res;
+        PaintContext res = f.res;
         res.rasters = &rasters;
         pres.content_type = type;
         for (const double progress : {0.31, 0.47}) {
@@ -350,7 +350,7 @@ void paint_background_change(QImage& target,
                              const sc::SceneFrame* from,
                              const sc::SceneFrame& to,
                              double progress,
-                             const SceneResources& res)
+                             const PaintContext& res)
 {
     auto pres = ScenePresentation::still(to);
     if (from != nullptr) {
@@ -387,7 +387,7 @@ TEST_CASE("A fading background picture is copied from its raster, pixel for pixe
         live.setDevicePixelRatio(dpr);
         QImage retained = live;
         ElementRasterCache rasters;
-        SceneResources with = f.res;
+        PaintContext with = f.res;
         with.rasters = &rasters;
         // Each settled first, as it was shown.
         paint_background_change(retained, nullptr, from, 1.0, with);

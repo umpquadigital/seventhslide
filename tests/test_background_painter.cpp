@@ -264,7 +264,7 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
         frame.background.video = "loop.mp4";
         REQUIRE(background_hides_stacks(frame.background, exact, &video));
         const SourceFrames sources{{background_video_key("loop.mp4"), {video, {}}}};
-        seventhslide::render::SceneResources res;
+        seventhslide::render::PaintContext res;
         res.source_frames = &sources;
         const QImage once = render_scene_frame_image(frame, 320, 180, QColor(Qt::black), res);
         REQUIRE(once == alone(frame, &video));
@@ -338,7 +338,7 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
         }
         return true;
     };
-    seventhslide::render::SceneResources res{{.cache = &cache}};
+    seventhslide::render::PaintContext res{.cache = &cache};
 
     SECTION("a picture stays on the canvas")
     {

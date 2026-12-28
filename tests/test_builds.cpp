@@ -592,7 +592,7 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     so.object = clip;
     so.plays = true;
     frame.objects = {so};
-    const auto paint = [&](const seventhslide::render::SceneResources& res) {
+    const auto paint = [&](const seventhslide::render::PaintContext& res) {
         return seventhslide::render::render_scene_frame_image(frame, 200, 100, Qt::white, res);
     };
     // Before its first picture: a black plate in its box, nothing beside it.
@@ -603,7 +603,7 @@ TEST_CASE("A video object paints its player's picture in its box", "[builds][vid
     QImage red = solid_image({16, 9}, Qt::red, QImage::Format_RGB32);
     seventhslide::render::SourceFrames sources{
         {seventhslide::scene::video_object_key("/static/videos/clip.mp4"), {red, {}}}};
-    const QImage shown = paint({{.source_frames = &sources}});
+    const QImage shown = paint({.source_frames = &sources});
     CHECK(shown.pixelColor(150, 50) == QColor(Qt::red));
     CHECK(seventhslide::render::frame_sources_of(frame).size() == 1);
 }

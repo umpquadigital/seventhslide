@@ -33,7 +33,7 @@ SceneFrame web_frame(const std::string& source)
 QImage composite(const SceneFrame& frame, const SourceFrames& pictures)
 {
     return seventhslide::render::render_scene_frame_image(frame, 192, 108, QColor(Qt::black),
-                                                          {{.source_frames = &pictures}});
+                                                          {.source_frames = &pictures});
 }
 
 } // namespace
