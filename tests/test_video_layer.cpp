@@ -37,7 +37,7 @@ using seventhslide::render::PresentedLayers;
 using seventhslide::render::PresenterView;
 using seventhslide::render::ScenePresentation;
 using seventhslide::render::ScenePresenter;
-using seventhslide::render::SceneResources;
+using seventhslide::render::PaintContext;
 using seventhslide::render::SourceFrames;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
@@ -182,7 +182,7 @@ struct Asked {
     }
 };
 
-[[nodiscard]] bool layered(const ScenePresentation& pres, const SceneResources& res, int w = 640, int h = 360)
+[[nodiscard]] bool layered(const ScenePresentation& pres, const PaintContext& res, int w = 640, int h = 360)
 {
     return seventhslide::render::video_layer_of(pres, w, h, res) != nullptr;
 }
@@ -194,7 +194,7 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
     const QImage image = picture(160, 90);
     SourceFrames sources = background_picture(image);
     sources["content 1"] = {image, {}};
-    SceneResources res;
+    PaintContext res;
     res.source_frames = &sources;
 
     const SceneFrame song = over_background();
@@ -209,7 +209,7 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
     }
     SECTION("not a video with no picture yet, or nothing that moves")
     {
-        SceneResources none;
+        PaintContext none;
         CHECK_FALSE(layered(ScenePresentation::still(song), none));
         CHECK_FALSE(layered(ScenePresentation::still(clip), none));
         SceneFrame still = song;

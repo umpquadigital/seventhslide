@@ -112,7 +112,7 @@ SceneFrame countdown_frame(const std::string& source)
 QImage paint_objects(const SceneFrame& frame, const SourceFrames* frames)
 {
     return seventhslide::render::render_scene_frame_image(frame, 200, 100, Qt::black,
-                                                          {{.source_frames = frames}});
+                                                          {.source_frames = frames});
 }
 
 bool any_light(const QImage& img)
@@ -153,7 +153,7 @@ TEST_CASE("a countdown in a change counts down its own side's video", "[render][
     const SceneFrame coming = countdown_frame("content 2");
     const auto composite = [&](const seventhslide::render::ScenePresentation& pres) {
         return seventhslide::render::render_scene_presentation_image(
-            pres, 200, 100, QColor(0, 0, 0), {{.source_frames = &frames}});
+            pres, 200, 100, QColor(0, 0, 0), {.source_frames = &frames});
     };
     const auto settled = [&](const SceneFrame& frame) {
         return composite(seventhslide::render::ScenePresentation::still(frame));

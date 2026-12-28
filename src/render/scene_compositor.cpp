@@ -46,7 +46,7 @@ void paint_background_pass(QPainter& painter,
                            const CanvasFit& fit,
                            const QRectF& viewport,
                            const QRectF& canvas,
-                           const SceneResources& res,
+                           const PaintContext& res,
                            const QImage* bg_video)
 {
     if (bg.type == layout::BackgroundType::Color) {
@@ -58,7 +58,7 @@ void paint_background_pass(QPainter& painter,
 
 /// The latest picture of ``bg``'s video; null when it has none, or is none.
 [[nodiscard]] const QImage* background_picture(const scene::SceneBackground& bg,
-                                               const SceneResources& res)
+                                               const PaintContext& res)
 {
     return source_image(res.source_frames, background_source_of(bg));
 }
@@ -73,7 +73,7 @@ void paint_background_pass(QPainter& painter,
 /// ``layer``'s incoming background as painted: none for a live source shown
 /// clear, so the stacks beneath show.
 [[nodiscard]] const scene::SceneBackground& shown_incoming_background(
-    const LayerPresentation& layer, const SceneResources& res)
+    const LayerPresentation& layer, const PaintContext& res)
 {
     return live_shown_clear(*layer.current, res.source_frames) ? no_background()
                                                                : layer.current->background;
@@ -82,7 +82,7 @@ void paint_background_pass(QPainter& painter,
 /// ``layer``'s outgoing background as painted: none when it is the
 /// background of a live source shown clear. Requires ``background_fading``.
 [[nodiscard]] const scene::SceneBackground& shown_outgoing_background(
-    const LayerPresentation& layer, const SceneResources& res)
+    const LayerPresentation& layer, const PaintContext& res)
 {
     return source_lost(res.source_frames, layer.background_outgoing_live)
                ? no_background()
@@ -95,7 +95,7 @@ void paint_background_pass(QPainter& painter,
 /// live sources and other media is one background, so going from one to
 /// another changes no background). It changes as the content does.
 [[nodiscard]] bool background_follows_content(const LayerPresentation& layer,
-                                              const SceneResources& res)
+                                              const PaintContext& res)
 {
     return layer.content_fading() && !layer.background_fading()
            && live_shown_clear(*layer.current, res.source_frames)
@@ -122,7 +122,7 @@ void paint_background_pass(QPainter& painter,
 /// Whether ``layer``'s media plays on through its content change: the same on
 /// both sides, and shown alike. A lost live source one side holds and the
 /// other shows clear changes with the rest.
-[[nodiscard]] bool media_plays_on(const LayerPresentation& layer, const SceneResources& res)
+[[nodiscard]] bool media_plays_on(const LayerPresentation& layer, const PaintContext& res)
 {
     return same_media(*layer.outgoing, *layer.current)
            && live_shown_clear(*layer.outgoing, res.source_frames)
@@ -158,7 +158,7 @@ struct FrameSide {
     PaintContext ctx;
 };
 
-[[nodiscard]] FrameSide side_of(const scene::SceneFrame& frame, const SceneResources& res)
+[[nodiscard]] FrameSide side_of(const scene::SceneFrame& frame, const PaintContext& res)
 {
     FrameSide side{.frame = &frame, .ctx = res};
     side.ctx.video_clock = video_clock_of(frame, res.source_frames);
@@ -441,7 +441,7 @@ void paint_moving(QPainter& painter,
                   const LayerPresentation& layer,
                   const CanvasFit& fit,
                   const QRectF& viewport,
-                  const SceneResources& res)
+                  const PaintContext& res)
 {
     const scene::SceneFrame& current = *layer.current;
     const scene::SceneFrame& outgoing = *layer.outgoing;
@@ -523,7 +523,7 @@ void paint_dissolving(QPainter& painter,
                       const LayerPresentation& layer,
                       const CanvasFit& fit,
                       const QRectF& viewport,
-                      const SceneResources& res)
+                      const PaintContext& res)
 {
     const scene::SceneFrame& current = *layer.current;
     const scene::SceneFrame& outgoing = *layer.outgoing;
@@ -592,7 +592,7 @@ void paint_layer(QPainter& painter,
                  const CanvasFit& fit,
                  const QRectF& viewport,
                  const QRectF& canvas,
-                 const SceneResources& res,
+                 const PaintContext& res,
                  bool top)
 {
     const scene::SceneBackground& bg_in = shown_incoming_background(layer, res);
@@ -637,7 +637,7 @@ void paint_layer(QPainter& painter,
 }  // namespace
 
 const QImage* video_layer_of(const ScenePresentation& pres, int width, int height,
-                             const SceneResources& res)
+                             const PaintContext& res)
 {
     if (pres.current == nullptr) {
         return nullptr;
@@ -681,7 +681,7 @@ void paint_layer_content(QPainter& painter,
                          const LayerPresentation& layer,
                          const CanvasFit& fit,
                          const QRectF& viewport,
-                         const SceneResources& res)
+                         const PaintContext& res)
 {
     const scene::SceneFrame& current = *layer.current;
     if (!layer.content_fading()) {
@@ -742,7 +742,7 @@ void paint_scene_presentation(QPainter& painter,
                               const ScenePresentation& pres,
                               const CanvasFit& fit,
                               const QRectF& viewport,
-                              const SceneResources& res)
+                              const PaintContext& res)
 {
     if (pres.current == nullptr) {
         return;
@@ -788,7 +788,7 @@ void render_scene_presentation_into(QImage& target,
                                     int viewport_w,
                                     int viewport_h,
                                     const QColor& letterbox_color,
-                                    const SceneResources& res)
+                                    const PaintContext& res)
 {
     const int w = std::max(1, viewport_w);
     const int h = std::max(1, viewport_h);
@@ -814,7 +814,7 @@ QImage render_scene_presentation_image(const ScenePresentation& pres,
                                        int viewport_w,
                                        int viewport_h,
                                        const QColor& letterbox_color,
-                                       const SceneResources& res)
+                                       const PaintContext& res)
 {
     QImage img;
     render_scene_presentation_into(img, pres, viewport_w, viewport_h, letterbox_color, res);
@@ -825,7 +825,7 @@ QImage render_scene_frame_image(const scene::SceneFrame& frame,
                                 int viewport_w,
                                 int viewport_h,
                                 const QColor& letterbox_color,
-                                const SceneResources& resources)
+                                const PaintContext& resources)
 {
     return render_scene_presentation_image(ScenePresentation::still(frame), viewport_w,
                                            viewport_h, letterbox_color, resources);
@@ -836,7 +836,7 @@ QImage paint_still(const StillPaint& still)
     if (!still.frame) {
         return {};
     }
-    SceneResources res;
+    PaintContext res;
     res.cache = still.cache;
     res.now = still.now;
     res.faces = still.faces;

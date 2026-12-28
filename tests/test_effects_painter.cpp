@@ -333,7 +333,7 @@ QImage video_painted(const ScenePresentation& pres, const QImage& picture, Effec
                                                       static_cast<int>(logical.height()));
     seventhslide::render::paint_scene_presentation(painter, pres, fit,
                                                    QRectF(QPointF(0, 0), logical),
-                                                   {{.effects = kept, .source_frames = &sources}});
+                                                   {.effects = kept, .source_frames = &sources});
     painter.end();
     return target;
 }
@@ -592,9 +592,9 @@ TEST_CASE("An object's effects are made once for its fade, pixel for pixel as ea
         const auto paint = [&](const ScenePresentation& pres, bool keep) {
             return seventhslide::render::render_scene_presentation_image(
                 pres, size.width(), size.height(), QColor(Qt::black),
-                {{.cache = &images,
-                  .rasters = keep ? &rasters : &plain_rasters,
-                  .effects = keep ? &kept : nullptr}});
+                {.cache = &images,
+                 .rasters = keep ? &rasters : &plain_rasters,
+                 .effects = keep ? &kept : nullptr});
         };
         std::uint64_t made = 0;
         for (const double progress : {0.1, 0.35, 0.5, 0.8, 0.95}) {

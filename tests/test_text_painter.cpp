@@ -207,7 +207,7 @@ TEST_CASE("A body box's fill and line paint behind its words", "[render][fill][l
 
     const auto render = [&frame] {
         seventhslide::render::ElementRasterCache rasters;
-        return render_scene_frame_image(frame, 400, 200, Qt::black, {{.rasters = &rasters}});
+        return render_scene_frame_image(frame, 400, 200, Qt::black, {.rasters = &rasters});
     };
     const QImage painted = render();
     // Inside the box, off the words: the fill. On the edge: the line, its
@@ -335,7 +335,7 @@ TEST_CASE("a clock object paints in its place", "[render]")
     // Every clock is an object: it paints with the z-ordered stack, at its own
     // slot, whether it came from a Freeform deck or a text theme.
     const QDateTime when(QDate(2026, 7, 30), QTime(14, 5, 9));
-    const QImage img = render_scene_frame_image(frame, 400, 300, Qt::black, {{.now = when}});
+    const QImage img = render_scene_frame_image(frame, 400, 300, Qt::black, {.now = when});
 
     REQUIRE(any_ink_in(img, 10, 10, 120, 50));
     REQUIRE_FALSE(any_ink_in(img, 200, 200, 390, 290));
@@ -432,7 +432,7 @@ TEST_CASE("clock objects honor bold, italic and underline", "[render]")
         frame.objects[0].object->bold = bold;
         frame.objects[0].object->italic = italic;
         frame.objects[0].object->underline = underline;
-        return render_scene_frame_image(frame, 400, 300, Qt::black, {{.now = when}});
+        return render_scene_frame_image(frame, 400, 300, Qt::black, {.now = when});
     };
 
     const QImage plain = render(false, false, false);
