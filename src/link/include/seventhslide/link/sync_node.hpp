@@ -334,6 +334,9 @@ public:
         /// only for now, so its host tries again (``hold``): the app when
         /// asked, as this may hold its window up, the server by itself.
         Unreadable,
+        /// An earlier version of SeventhSlide shared it, which this one does
+        /// not sync with (``sync::FolderStore::of_earlier_version``).
+        Earlier,
     };
     /// Why ``uid`` was not held, when ``hold`` did not.
     [[nodiscard]] std::optional<NotHeld> not_held(const std::string& uid) const

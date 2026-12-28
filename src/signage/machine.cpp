@@ -444,6 +444,9 @@ bool Machine::hold_library()
               : reason == NotHeld::Unreadable
                   ? "This machine's folder for its library cannot all be read. Put it right, or have it leave the "
                     "library, and link it again."
+              : reason == NotHeld::Earlier
+                  ? "This machine was linked by an earlier SeventhSlide. It keeps playing, but gets nothing new until "
+                    "it is linked again."
                   : "This machine has no place of its own in its library. Have it leave the library, and link it "
                     "again.";
     }
@@ -810,6 +813,7 @@ json Machine::status() const
             {"app", std::string(version_string())},
             {"addresses", addresses()},
             {"library", std::move(library)},
+            {"problem", problem()},
             {"update", updater_->status()}};
 }
 

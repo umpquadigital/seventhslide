@@ -15,6 +15,7 @@
 
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
@@ -62,6 +63,8 @@ struct SyncedAs {
     std::string uid;
     /// It may be one: something of its member list could not be read.
     bool unreadable = false;
+    /// It is one an earlier version shared.
+    bool earlier = false;
 };
 
 SyncedAs synced_as(const fs::path& root)
@@ -69,26 +72,36 @@ try {
     // A folder that will not list, or an entry that will not read, throws
     // (``sync::StoreUnreadable``).
     sync::FolderStore store(library::sync_root(root));
-    for (const auto& name : store.entries()) {
+    if (store.of_earlier_version()) {
+        return {.uid = {}, .earlier = true};
+    }
+    const auto entries = store.entries();
+    for (const auto& name : entries) {
         const auto text = store.read_entry(name);
         try {
             const auto envelope = sync::unseal(text, "A sync member list entry");
             auto uid = envelope.body.value("library", std::string());
             if (sync::is_library_uid(uid)) {
-                return {std::move(uid), false};
+                return {.uid = std::move(uid)};
             }
         } catch (const std::exception&) {
             // the next one may say
         }
     }
-    return {};
+    return {.uid = {}, .unreadable = !entries.empty()};
 } catch (const std::exception&) {
-    return {{}, true};  // the first that cannot be read ends it: each may take a while
+    return {.uid = {}, .unreadable = true};  // the first that cannot be read ends it: each may take a while
 }
 
-/// The uid library ``root``'s database has, for one whose sync folder cannot
-/// say; empty when that cannot be read either.
-std::string stored_uid(const fs::path& root)
+/// What library ``root``'s database says, for one whose sync folder cannot.
+struct Stored {
+    /// Empty when it cannot be read either.
+    std::string uid;
+    /// How many changes made here never synced.
+    int unsynced = 0;
+};
+
+Stored stored(const fs::path& root)
 try {
     const auto file = library::database_file(root);
     std::error_code ec;
@@ -96,9 +109,37 @@ try {
         return {};
     }
     auto db = db::Database::open_file(file);
-    return db::library_uid(db);
+    return {db::library_uid(db), static_cast<int>(db.query_int64("SELECT COUNT(*) FROM sync_outbox"))};
 } catch (const std::exception&) {
     return {};
+}
+
+/// What the line of a library an earlier version shared says: ``joined_again``
+/// when the library that came of it is here too, all of it.
+QString earlier_text(const fs::path& root, const QString& name, int unsynced, bool joined_again)
+{
+    const bool own = !has_mark(viewing_mark(root)) && !has_mark(arriving_mark(root));
+    if (joined_again) {
+        return own ? SyncController::tr("The earlier copy of “%1” is still here. Songs or services you changed on this "
+                                        "computer and that never synced are only in it. Open it, export them, and "
+                                        "import them into the new one before you remove it.")
+                         .arg(name)
+                   : SyncController::tr("The earlier copy of “%1” is still here. You can remove it.").arg(name);
+    }
+    if (has_mark(arriving_mark(root))) {
+        return SyncController::tr("This copy can’t sync with this version. Remove it and join again by a new invite.");
+    }
+    if (!own) {
+        return SyncController::tr("This copy can’t sync with this version. Ask for a new invite, or stop syncing it to "
+                                  "keep it as your own.");
+    }
+    const auto text = SyncController::tr("Not synced since the update. Put it online again on one computer, then invite "
+                                         "the others.");
+    return unsynced == 0 ? text
+                         : text + u' '
+                               + SyncController::tr("Changes made on this computer that never synced: %1. They are "
+                                                    "only in this copy.")
+                                     .arg(unsynced);
 }
 
 /// Whether library ``root``'s folder is there.
@@ -868,7 +909,7 @@ void SyncController::follow_registry()
         }
     }
     for (auto& [id, unheld] : unheld_) {
-        if (has_place_elsewhere(unheld.uid, id)) {
+        if (unheld.reason != NotHeld::Earlier && has_place_elsewhere(unheld.uid, id)) {
             unheld.reason.reset();
         }
     }
@@ -881,11 +922,20 @@ void SyncController::hold_entry(const library::LibraryEntry& entry)
     unheld_.erase(entry.id);
     auto as = synced_as(entry.root);
     const bool readable = !as.uid.empty();
-    if (!readable && !as.unreadable && !has_mark(viewing_mark(entry.root)) && !has_mark(arriving_mark(entry.root))) {
+    if (!readable && !as.unreadable && !as.earlier && !has_mark(viewing_mark(entry.root))
+        && !has_mark(arriving_mark(entry.root))) {
         return;  // a plain library
     }
-    const auto uid = readable ? std::move(as.uid) : stored_uid(entry.root);
-    if (has_place_elsewhere(uid, entry.id)) {
+    const auto in_database = readable ? Stored{} : stored(entry.root);
+    const auto uid = readable ? std::move(as.uid) : in_database.uid;
+    if (as.earlier) {
+        if (!held_uid(uid)) {
+            (void)node_->hold(uid, entry.root);  // not held: it says why in the log
+        }
+        unheld_[entry.id] = {uid, NotHeld::Earlier, in_database.unsynced,
+                             has_mark(told_mark(entry.root)) || has_mark(arriving_mark(entry.root)),
+                             mark_says(joined_again_mark(entry.root))};
+    } else if (has_place_elsewhere(uid, entry.id)) {
         unheld_[entry.id] = {uid, std::nullopt};
     } else if (!readable) {
         unheld_[entry.id] = {uid, NotHeld::Unreadable};
@@ -905,7 +955,7 @@ bool SyncController::has_place_elsewhere(const std::string& uid, const std::stri
 
 void SyncController::forget(const Unheld& unheld)
 {
-    if (unheld.reason && !unheld.uid.empty()) {
+    if (unheld.reason && !unheld.uid.empty() && !held_uid(unheld.uid)) {
         node_->forget(unheld.uid);
     }
 }
@@ -1378,8 +1428,28 @@ QVariantMap SyncController::libraryStates() const
         for (const auto& [id, held] : held_) {
             out[q(id)] = state_of(*held);
         }
+        const auto* registry = facade_.open_library().registry();
         for (const auto& [id, unheld] : unheld_) {
             const auto reason = unheld.reason;
+            const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
+            if (reason == NotHeld::Earlier && entry != nullptr) {
+                // Still on its way, it does not stand in for this one.
+                const auto& again = unheld.joined_again;
+                const bool joined_again =
+                    !again.empty()
+                    && (std::ranges::any_of(unheld_, [&](const auto& u) { return u.second.uid == again; })
+                        || std::ranges::any_of(held_, [&](const auto& h) {
+                               return !h.second->arriving && h.second->sync->uid() == again;
+                           }));
+                out[q(id)] = QVariantMap{
+                    {QStringLiteral("state"), QStringLiteral("earlier")},
+                    {QStringLiteral("text"),
+                     earlier_text(entry->root, q(entry->name), unheld.unsynced, joined_again)},
+                    {QStringLiteral("trouble"), true},
+                    {QStringLiteral("viewOnly"), has_mark(viewing_mark(entry->root))},
+                    {QStringLiteral("joinedAgain"), joined_again}};
+                continue;
+            }
             const auto text =
                 !reason ? tr("Another library here is this same synced library, so this copy of it is not synced. Stop "
                              "syncing it to keep it as a library of its own, or remove it from the list of libraries.")
@@ -1400,6 +1470,32 @@ QVariantMap SyncController::libraryStates() const
         states_ = std::move(out);
     }
     return *states_;
+}
+
+QStringList SyncController::notTold() const
+{
+    QStringList out;
+    const auto* registry = facade_.open_library().registry();
+    for (const auto& [id, unheld] : unheld_) {
+        const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
+        if (unheld.reason == NotHeld::Earlier && !unheld.told && entry != nullptr) {
+            out.push_back(q(entry->name));
+        }
+    }
+    return out;
+}
+
+void SyncController::told()
+{
+    const auto* registry = facade_.open_library().registry();
+    for (auto& [id, unheld] : unheld_) {
+        const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
+        if (unheld.reason == NotHeld::Earlier && !unheld.told && entry != nullptr) {
+            (void)set_mark(told_mark(entry->root), "Said here: this library has to be shared again.\n");
+            unheld.told = true;
+        }
+    }
+    changed();
 }
 
 QVariantMap SyncController::openLibrary() const
@@ -1569,17 +1665,24 @@ QString SyncController::clear_earlier_sync(const fs::path& root)
     std::error_code ec;
     const auto folder = library::sync_root(root);
     const bool left_there = fs::exists(folder, ec) && !fs::is_empty(folder, ec);
-    db::SyncBookkeeping book(*facade_.open_library().database());
-    if (!left_there && !book.synced_before()) {
-        return {};
-    }
+    auto& db = *facade_.open_library().database();
     if (left_there) {
         if (const auto moved = put_sync_aside(root)) {
             return tr("What this library synced with before could not be moved aside (%1).").arg(q(moved.message()));
         }
     }
     try {
-        book.start_afresh();
+        // Its signage machines were linked to the library it was.
+        db::SignageRepository machines(db);
+        for (const auto& machine : machines.machines_with_rows()) {
+            machines.forget_machine(machine);
+        }
+        // A copy of one an earlier version shared is not to go by its id.
+        const bool copy = std::ranges::any_of(
+            unheld_, [uid = db::library_uid(db)](const auto& u) { return u.second.uid == uid; });
+        if (db::SyncBookkeeping book(db); left_there || copy || book.synced_before()) {
+            book.start_afresh();
+        }
     } catch (const std::exception& ex) {
         return tr("This library could not start syncing afresh. %1")
             .arg(report_entry_error(__func__, ex));
@@ -1649,6 +1752,20 @@ QString SyncController::putOnline(const QString& passphrase)
     return {};
 }
 
+void SyncController::note_joined_again(const std::string& uid, const std::string& name)
+{
+    const auto* registry = facade_.open_library().registry();
+    const auto named = [&](const auto& u) {
+        const auto* entry = registry->find(u.first);
+        return u.second.reason == NotHeld::Earlier && entry != nullptr && entry->name == name;
+    };
+    const auto it = std::ranges::find_if(unheld_, named);
+    if (it != unheld_.end() && std::ranges::count_if(unheld_, named) == 1) {
+        (void)set_mark(joined_again_mark(registry->find(it->first)->root), uid.c_str());
+        it->second.joined_again = uid;
+    }
+}
+
 QString SyncController::joinLibrary(const QString& code)
 {
     const auto text = code.trimmed().toStdString();
@@ -1694,7 +1811,7 @@ QString SyncController::joinLibrary(const QString& code)
             sync::MemberLog(store, me, uid).join(sync::read_invite(text));
             return json{{"ok", true}, {"wrote", true}};
         },
-        [this, id, uid](json reply) {
+        [this, id, uid, name = entry->name](json reply) {
             if (reply.value("ok", false)) {
                 // Reach goes through the members the invite names (a
                 // server), or the computer that made it (on the church
@@ -1703,6 +1820,7 @@ QString SyncController::joinLibrary(const QString& code)
                 if (auto* joined = held_for_id(id)) {
                     mark_arriving(*joined, true);
                 }
+                note_joined_again(uid, name);
                 reply["id"] = id;
                 if (!node_->sync_automatically()) {
                     node_->sync_now();
@@ -1727,9 +1845,11 @@ QString SyncController::stopSyncing(const QString& id_text)
     auto* held = held_for_id(id);
     if (held == nullptr && unheld_.contains(id)) {
         // Not held, it writes nothing: put aside next, as a stop says it is
-        // done once it has begun.
+        // done once it has begun. No computer has one of an earlier version on
+        // a list it goes by, to hear that this one left.
+        const bool earlier = unheld_.at(id).reason == NotHeld::Earlier;
         began();
-        QTimer::singleShot(0, this, [this, id] { finish_stop(id, false); });
+        QTimer::singleShot(0, this, [this, id, earlier] { finish_stop(id, earlier); });
         return {};
     }
     if (held == nullptr) {
@@ -1886,7 +2006,7 @@ void SyncController::finish_stop(const std::string& id, bool heard)
     if (ec) {
         // Synced still, with this computer off its list; its place here still
         // its own, whatever copy of it is listed before it.
-        unheld_[id] = {was.uid, was_held ? std::optional(NotHeld::Unreadable) : was.reason};
+        unheld_[id] = was_held ? Unheld{was.uid, NotHeld::Unreadable} : was;
         follow_registry();
         done(QStringLiteral("stopSyncing"),
              link::failure(tr("The library's sync folder could not be moved aside (%1), so it still counts as "

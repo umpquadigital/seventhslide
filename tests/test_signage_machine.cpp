@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "fixture_files.hpp"
 #include "signage_machine_test_helpers.hpp"
 #include "signage_update_test_helpers.hpp"
 #include "store_file_helpers.hpp"
@@ -629,6 +630,26 @@ TEST_CASE("A signage machine whose library's folder cannot be read says so, and 
     std::filesystem::rename(data / "members", members);
     CHECK(wait_until([&] { return machine.node().library(net.uid()) != nullptr; }, 10000));
     CHECK(machine.problem().empty());
+}
+
+TEST_CASE("A signage machine linked by an earlier version plays on, and says that it has to be linked again",
+          "[signage][machine]")
+{
+    seventhslide::test::QtBootstrap qt;
+    const seventhslide::test::TempDir dir;
+    const auto data = dir.path / "machine";
+    seventhslide::test::unpack_beta4("signage", data);
+    const auto libraries = seventhslide::test::files_under(data / "libraries");
+    const auto hardware = screens(1);
+    Machine machine(options_in(data, &hardware, /*discovery=*/false));
+    REQUIRE(machine.library());
+    CHECK(machine.node().library(machine.library()->uid) == nullptr);
+    REQUIRE(wait_until([&] { return machine.playing().has_value(); }));
+    CHECK(machine.playing()->name == "Welcome loop");
+    CHECK(machine.status().value("problem", std::string())
+          == "This machine was linked by an earlier SeventhSlide. It keeps playing, but gets nothing new until it is "
+             "linked again.");
+    CHECK(seventhslide::test::files_under(data / "libraries") == libraries);
 }
 
 TEST_CASE("A signage machine answers its commands over its control socket", "[signage][machine]")

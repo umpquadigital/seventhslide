@@ -155,6 +155,9 @@ listed on lines starting with `Problem:`. The most common are:
 
 - **The server was removed from the library**, or its key or `machine.json` was
   lost. Run `leave`, then join again with a new invite.
+- **The library was shared by an earlier version of SeventhSlide**, which synced
+  in another way. Put it online again on one computer, run `leave` here, then
+  join with a new invite.
 - **The library was changed by a newer version of SeventhSlide.** Update the
   server.
 - **A change file couldn't be applied.** The message names the computer. The

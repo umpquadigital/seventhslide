@@ -539,6 +539,8 @@ std::string Server::unheld_problem(const std::string& uid) const
         : reason == link::SyncNode::NotHeld::Unreadable
             ? "this library's folder cannot all be read here, so it is not synced until it can be. Put it "
               "right, or let it go"
+        : reason == link::SyncNode::NotHeld::Earlier
+            ? "it was shared by an earlier SeventhSlide, so it no longer syncs. Let it go"
             : "this server has no place of its own in this library, so it does not sync it. Let it go";
     return why + " (seventhslide --server leave " + uid.substr(0, 8) + "), then join it again by a new invite.";
 }

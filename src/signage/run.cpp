@@ -130,6 +130,9 @@ int ask(const SignageCommandLine& cl, const json& request)
             } else {
                 std::cout << "\nLinked to no library.\n";
             }
+            if (const auto problem = str_or(reply, "problem"); !problem.empty()) {
+                std::cout << "Problem: " << problem << '\n';
+            }
             std::cout << update_said(object_or_empty(reply, "update")) << '\n';
         } else if (cl.command == "join") {
             std::cout << "Joining library " << str_or(reply, "library") << ".\n";

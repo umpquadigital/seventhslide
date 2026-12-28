@@ -504,6 +504,23 @@ Window {
         }
     }
 
+    // Said once on this computer of each library an earlier version shared;
+    // its line and Settings › Sync go on saying it.
+    AppDialog {
+        id: shareAgainDialog
+        objectName: "shareAgainDialog"
+        readonly property list<string> names: root.sync ? root.sync.notTold : []
+        readonly property bool due: shareAgainDialog.names.length > 0
+        onDueChanged: if (shareAgainDialog.due) shareAgainDialog.open = true
+        title: qsTr("Shared libraries have to be shared again")
+        blurb: qsTr("This version of SeventhSlide syncs in a new way. Everything in %1 is still here, but it no "
+                    + "longer syncs.\n\nOn one computer, the one you use most to prepare services, open "
+                    + "Settings › Sync and put it online again. Then invite the other computers.")
+               .arg(shareAgainDialog.names.map(name => qsTr("“%1”").arg(name)).join(", "))
+        acknowledge: true
+        onClosed: root.sync.told()
+    }
+
     // The open library and the other computers were apart too long to
     // combine their changes: what is here that they never had stays only in a
     // copy, if one is kept. It asks by itself only while nothing is live;

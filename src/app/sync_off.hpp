@@ -19,6 +19,7 @@
 
 #include <exception>
 #include <filesystem>
+#include <string>
 
 namespace seventhslide::app {
 
@@ -32,10 +33,18 @@ class SessionFacade;
 /// read: made when the list makes it a viewer, and removed when it makes it an
 /// editor or takes it off.
 [[nodiscard]] std::filesystem::path viewing_mark(const std::filesystem::path& root);
+/// The mark of a library an earlier version shared that the window has said so
+/// of (``SyncController::told``).
+[[nodiscard]] std::filesystem::path told_mark(const std::filesystem::path& root);
+/// The mark of a library an earlier version shared that was joined again here:
+/// the id of the library that came of it (``mark_says``).
+[[nodiscard]] std::filesystem::path joined_again_mark(const std::filesystem::path& root);
 /// Make ``mark``, saying ``what`` to whoever looks, or remove it (empty). Whether
 /// it is as asked.
 bool set_mark(const std::filesystem::path& mark, const char* what);
 [[nodiscard]] bool has_mark(const std::filesystem::path& mark);
+/// The first word of ``mark``; empty when it is not there.
+[[nodiscard]] std::string mark_says(const std::filesystem::path& mark);
 /// Whether library ``root`` syncs, or did with a sync folder still there, as
 /// far as can be told.
 [[nodiscard]] bool has_sync_folder(const std::filesystem::path& root);

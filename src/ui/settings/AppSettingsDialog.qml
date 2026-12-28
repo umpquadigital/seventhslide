@@ -539,8 +539,11 @@ ModalWindow {
                                     : mode === "recover" ? qsTr("Set a new password with the recovery code")
                                     : qsTr("Change the admin password")
             newPasswordDialog.blurb = mode === "online"
-                    ? qsTr("Choose the library’s admin password: a few ordinary words is best. It is "
-                           + "asked for to invite or remove computers, on any editor computer.")
+                    ? (syncState.earlier
+                       ? qsTr("Has another computer already put this library online? Then join it with an invite "
+                              + "instead. Otherwise there will be two separate libraries.") + "\n\n" : "")
+                      + qsTr("Choose the library’s admin password: a few ordinary words is best. It is "
+                             + "asked for to invite or remove computers, on any editor computer.")
                     : ""
             newPasswordDialog.open = true
         }
