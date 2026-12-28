@@ -20,8 +20,9 @@ const SILENT_TICKS = 2.5;
 let silentAfter = 0;
 let lastHeard = 0;
 let silenceTimer = 0;
-// Signed in, and the page not told yet: it is once the server has said hello.
-// What it then reads may send a command, and asks for pictures by the run.
+// Signed in, and the page not told yet: it is once the server has sent its
+// state. What it then reads may send a command, and asks for pictures by the
+// run and the library.
 let entering = false;
 let cmdSeq = 0;
 const pendingAcks = new Map();
@@ -127,10 +128,6 @@ function connect() {
     if (msg.type === 'hello') {
       state.boot = msg.boot;
       silentAfter = msg.tickSec * SILENT_TICKS * 1000;
-      if (entering) {
-        entering = false;
-        views.signedIn();
-      }
     }
     heard();
     if (msg.type === 'snapshot' || msg.type === 'patch') {
@@ -140,6 +137,10 @@ function connect() {
       const shown = focusedStackId();
       if (shown) keepSessionValue('ss_tab', shown);
       syncPendingCursor();
+      if (entering) {
+        entering = false;
+        views.signedIn();
+      }
       if (msg.type === 'snapshot') views.snapshot();
       else views.patch(Object.keys(msg.sections));
     } else if (msg.type === 'ack') {
@@ -218,7 +219,7 @@ async function boot() {
 /* Wire the PIN gate and start: ask for the PIN, or connect. ``handlers``
    hear what changed: ``snapshot()`` (all of it), ``patch(keys)`` (those
    sections), ``refused()`` (a command the server turned down) and
-   ``signedIn()`` (and the server's first hello has come). */
+   ``signedIn()`` (and the server's state has come). */
 export function startConnection(handlers) {
   views = handlers;
   document.addEventListener('visibilitychange', () => {

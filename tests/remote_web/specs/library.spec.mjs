@@ -104,6 +104,47 @@ test('a folder that cannot be read has its way back up', async ({ remote }) => {
   await expect(remote.libraryRow('city.png')).toBeVisible();
 });
 
+for (const type of ['patch', 'snapshot']) {
+  test(`another library told of in a ${type} is read once, from its top folder`, async ({ remotePage: remote }) => {
+    let socket;
+    await remote.page.routeWebSocket(/\/ws/, (ws) => {
+      socket = ws;
+      ws.connectToServer();
+    });
+    const opened = (libraryRevision, blank = false) => socket.send(JSON.stringify({
+      type, sections: { show: { blank, frozen: false, takeFadeMs: 500, libraryRevision } },
+    }));
+    await remote.signIn();
+    await remote.showLibrary('Images');
+    await remote.libraryRow('Backgrounds').dblclick();
+    await expect(remote.libraryTitles).toHaveText(['..', 'ocean.png', 'forest.png']);
+
+    // Each read of the top folder answers with how many there were.
+    let reads = 0;
+    await remote.page.route(/\/api\/v1\/library\/images\?(?!.*folder=)/, (route) => {
+      reads += 1;
+      return route.fulfill({
+        json: { rows: [{ type: 'image', filename: 'a.png', title: `read ${reads}` }], total: 1 },
+      });
+    });
+    opened(99);
+    await expect(remote.libraryTitles).toHaveText(['read 1']);
+    opened(99, true);
+    opened(100);
+    await expect(remote.libraryTitles).toHaveText(['read 2']);
+  });
+}
+
+test('signing in reads the list once', async ({ remotePage: remote }) => {
+  let reads = 0;
+  remote.page.on('request', (request) => {
+    if (request.url().includes('/api/v1/library/songs')) reads += 1;
+  });
+  await remote.signIn();
+  await expect(remote.libraryRows.first()).toBeVisible();
+  expect(reads).toBe(1);
+});
+
 test('a double-click on a folder already chosen only opens it', async ({ remote }) => {
   await remote.showLibrary('Images');
   const folder = remote.libraryRow('Backgrounds');

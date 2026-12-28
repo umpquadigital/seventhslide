@@ -67,9 +67,10 @@ const lib = {
 const PAGE_ROWS = 100;
 // How far ahead of the end the next page is asked for.
 const READ_AHEAD = '0px 0px 600px 0px';
-// Each load of a list (a tab, a folder, a search) counts one up; an answer to
-// an older one is dropped, so a slow answer cannot replace a newer list.
-const reading = { gen: 0, busy: false, failed: false, watcher: null };
+// Each load of a list (a tab, a folder, a search, another library) counts one
+// up; an answer to an older one is dropped, so a slow answer cannot replace a
+// newer list. ``library`` is the one the last of them read (currentLibrary).
+const reading = { gen: 0, busy: false, failed: false, watcher: null, library: '' };
 // The Live tab's list is read again this often while it shows: sources come
 // and go, and the server looks for them only while someone reads it.
 const LIVE_REFRESH_MS = 2000;
@@ -170,10 +171,20 @@ function listParams(offset, limit) {
   return params;
 }
 
+/* Which library is open. Its number starts again as the server does. */
+function currentLibrary() {
+  return `${state.boot}-${state.show.libraryRevision}`;
+}
+
 /* Read the list again from its start (``reset``), or its next page. */
 async function loadLibrary(reset) {
   if (reset) {
     reading.gen += 1;
+    if (reading.library !== currentLibrary()) {
+      // The folders gone into were the old one's.
+      reading.library = currentLibrary();
+      lib.path = [];
+    }
     lib.rows = [];
     lib.total = 0;
     lib.sel = '';
@@ -416,7 +427,7 @@ function mediaRow(row, kind, activate) {
   return makeRow({
     thumb: thumbBox(MEDIA_GLYPHS[kind], kind === 'audio' ? ''
       : `/api/v1/thumbs/media/${kind}/${encodeURIComponent(row.filename)}?width=160`
-        + `&revision=${state.boot}-${state.show.libraryRevision}`),
+        + `&revision=${currentLibrary()}`),
     title: row.title || row.filename,
     key: `${kind}:${row.filename}`,
     activate,
@@ -489,8 +500,13 @@ export function wireLibrary() {
   setInterval(refreshLive, LIVE_REFRESH_MS);
 }
 
-/* Read the library when there is nothing of it yet (signing in again keeps
-   what was read). */
+/* Read the library when there is nothing of it yet (signing in again to the
+   same library keeps what was read). */
 export function loadLibraryIfEmpty() {
   if (!lib.rows.length) loadLibrary(true);
+}
+
+/* Read the list again once another library is open. */
+export function followLibrary() {
+  if (reading.library !== currentLibrary()) loadLibrary(true);
 }
