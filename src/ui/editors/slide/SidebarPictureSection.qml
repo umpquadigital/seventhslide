@@ -35,6 +35,7 @@ SidebarSection {
     SidebarPairRow {
         visible: sec.side.binding === "static"
         label: ""
+        rowLabel: qsTr("Crop")
         dialog: sec.dialog
         props: ["crop_top", "crop_bottom"]
         labels: ["T", "B"]
