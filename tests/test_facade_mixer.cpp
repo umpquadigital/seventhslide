@@ -2,6 +2,7 @@
 
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
+#include "row_values.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -31,6 +32,7 @@ using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 using seventhslide::test::row_with;
+using seventhslide::test::values_of;
 namespace audio = seventhslide::audio;
 
 namespace {
@@ -397,4 +399,23 @@ TEST_CASE("Listen's choices are the sound devices last found, the one picked kep
                            QStringLiteral("usb-headset: USB Headset (not connected)"),
                            QStringLiteral("off: Off")};
     CHECK(seventhslide::test::wait_until([&] { return listen_rows(facade) == gone; }));
+}
+
+TEST_CASE("A sound device without a name goes by its id where a destination picks and shows it",
+          "[app][audio][destinations]")
+{
+    seventhslide::render::OutputWindowHost host;
+    MemoryFacade facade;
+    facade.set_output_host(&host);
+    auto watch = std::make_unique<audio::DeviceWatch>(
+        [] { return std::vector<audio::DeviceInfo>{{.id = "hdmi-1", .name = ""}}; }, std::chrono::milliseconds(10));
+    REQUIRE(seventhslide::test::wait_until([&] { return watch->generation() > 0; }));
+    facade.watch_sound_devices(std::move(watch));
+
+    auto& destinations = *facade.library_show().destinations();
+    const auto output = QString::fromStdString(first_output(facade));
+    const auto added = destinations.add(output, QStringLiteral("audio")).value(QStringLiteral("id")).toString();
+    const QStringList name{QStringLiteral("hdmi-1")};
+    CHECK(values_of(destinations.soundDevices(added), "label") == name);
+    CHECK(values_of(destinations.list(output), "screenLabel") == name);
 }

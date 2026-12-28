@@ -32,7 +32,7 @@ public:
     ~DeviceWatch();
 
     /// The devices the last listing found; none before the first, or when it
-    /// failed.
+    /// failed. One the system gives no name is named by its id.
     [[nodiscard]] std::vector<DeviceInfo> devices() const;
     /// Device ``key`` (a ``DeviceInfo::id``), if the last listing found it.
     [[nodiscard]] std::optional<DeviceInfo> find(std::string_view key) const;
