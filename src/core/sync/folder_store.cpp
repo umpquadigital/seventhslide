@@ -6,6 +6,8 @@
 #include "seventhslide/util/read_file.hpp"
 #include "seventhslide/util/strings.hpp"
 
+#include <QLoggingCategory>
+
 #include <algorithm>
 #include <chrono>
 #include <charconv>
@@ -39,6 +41,8 @@ bool is_library_uid(std::string_view uid)
 }
 
 namespace {
+
+Q_LOGGING_CATEGORY(lc_folder_store, "seventhslide.sync", QtInfoMsg)
 
 /// ``0000000003.json`` for 3: the names sort as the numbers do.
 std::string file_name(std::int64_t number)
@@ -546,11 +550,15 @@ void FolderStore::remove_old_temps()
     // A part ``remove_part`` was stopped with goes back, to go after its
     // grace as any other.
     std::vector<std::filesystem::path> stopped;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(parts_dir(), ec)) {
-        if (entry.path().extension() == ".going") {
-            stopped.push_back(entry.path());
-        }
+    try {
+        list_folder(parts_dir(), [&](const std::filesystem::directory_entry& entry) {
+            if (entry.path().extension() == ".going") {
+                stopped.push_back(entry.path());
+            }
+        });
+    } catch (const StoreUnreadable& ex) {
+        // Those not found stay until the library is next opened.
+        qCWarning(lc_folder_store).noquote() << "What a crash left was not all looked for:" << ex.what();
     }
     for (const auto& away : stopped) {
         const auto file = away.parent_path() / away.stem();

@@ -630,6 +630,19 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     CHECK(told() == std::vector<int>{0, 0, 1, 0, freeform_now, 0});
 }
 
+TEST_CASE("A list that cannot be read again after a sync is said, and the show goes on", "[app][library][sync]")
+{
+    MemoryFacade facade;
+    in_new_service(facade, insert_song(facade, "Library Title", "[V1]\nOriginal line"));
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    QStringList said;
+    QObject::connect(&facade, &SessionFacade::errorOccurred, [&](const QString& why) { said.push_back(why); });
+    facade.open_library().database()->exec("ALTER TABLE songs RENAME TO songs_gone");
+    after_sync(facade, {"songs"});
+    CHECK(said == QStringList{QStringLiteral("The library could not do that.")});
+    CHECK(facade.library_show().live()->current_title() == QStringLiteral("Library Title"));
+}
+
 TEST_CASE("SessionFacade mid-service song edit persists snapshot only", "[app]")
 {
     MemoryFacade facade;

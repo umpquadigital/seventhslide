@@ -117,9 +117,13 @@ struct LibrarySync::Work {
     std::optional<db::Database> db;
     std::optional<sync::SyncEngine> engine;
     bool joined = false;
+    /// Every record is to be marked to be sent, at the next sync that can.
+    bool to_share = false;
     /// SQLite's count of commits by other connections, last looked at.
     int data_version = -1;
     QElapsedTimer edited;
+    /// The last look for an edit failed (``look_for_edit``).
+    bool look_failed = false;
 
     /// What a sync did.
     struct Outcome {
@@ -347,6 +351,11 @@ struct LibrarySync::Work {
             members_read = sync::member_list(store, uid);
             if (const auto* now = members_read.now()) {
                 read_list(*now);
+                // Founded here, and nothing sent yet: putting it online was cut
+                // short, maybe before its records were marked. Marked again,
+                // what is marked already stays as it is.
+                const auto* self = now->find(me.machine);
+                to_share = self != nullptr && self->founded && db::SyncBookkeeping(database).last_sent() == 0;
             }
             joined = db::library_uid(database) == uid;
             data_version = database.query_int("PRAGMA data_version", -1);
@@ -414,8 +423,27 @@ struct LibrarySync::Work {
         if (!edited.isValid() || edited.elapsed() < options.edit_settle_ms) {
             return false;
         }
+        // Settled only once it was read: a look that fails is made again.
+        const bool any = unsent();
         edited.invalidate();
-        return unsent();
+        return any;
+    }
+
+    /// ``edit_settled``, or a look that works again after one that failed:
+    /// whether to sync. ``problem`` is why this one failed, in words.
+    bool look_for_edit(std::string& problem)
+    {
+        try {
+            const bool settled = edit_settled();
+            return std::exchange(look_failed, false) || settled;
+        } catch (const std::exception& ex) {
+            if (!std::exchange(look_failed, true)) {
+                qCWarning(lc_library_sync).noquote() << "Library" << QString::fromStdString(uid)
+                                                     << "could not be looked at for edits:" << ex.what();
+            }
+            problem = util::message_for_people(ex);
+            return false;
+        }
     }
 
     /// Note in the shared log what a sync sent; whether it wrote. A note that
@@ -472,6 +500,10 @@ struct LibrarySync::Work {
             }
             out.joined = true;
             read_list(*members_read.now());
+            if (to_share) {
+                eng.share_everything();
+                to_share = false;
+            }
             const auto result = eng.sync(may_catch_up, members_heard(*members_read.now(), heard));
             if (result.apart) {
                 // Off the list, or not on it, it has nothing to take as the
@@ -583,9 +615,15 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
             const std::lock_guard lock(mutex_);
             report_.opened = problem.empty();
             report_.joined = work->joined;
-            report_.arrived = work->arrived();
             report_.problem = problem;
-            report_.unsent = work->unsent();
+            try {
+                report_.arrived = work->arrived();
+                report_.unsent = work->unsent();
+            } catch (const std::exception& ex) {
+                qCWarning(lc_library_sync).noquote() << "Library" << QString::fromStdString(uid_)
+                                                     << "could not be read as it was opened:" << ex.what();
+                report_.problem = util::message_for_people(ex);
+            }
             if (work->db) {
                 try {
                     report_.applied = db::SyncBookkeeping(*work->db).applied();
@@ -611,7 +649,16 @@ LibrarySync::LibrarySync(std::filesystem::path root, std::string uid, sync::Iden
             edits->setInterval(work->options.edit_check_ms);
             connect(edits, &QTimer::timeout, context_, [this, work] {
                 const int before = work->data_version;
-                const bool settled = work->edit_settled();
+                std::string why;
+                const bool settled = work->look_for_edit(why);
+                if (!why.empty()) {
+                    const std::lock_guard lock(mutex_);
+                    // Said until a sync goes well, and again if it fails still.
+                    if (report_.problem.empty()) {
+                        report_.problem = why;
+                        QMetaObject::invokeMethod(this, &LibrarySync::reportChanged, Qt::QueuedConnection);
+                    }
+                }
                 if (work->data_version != before) {
                     QMetaObject::invokeMethod(this, [this] { emit edited(); }, Qt::QueuedConnection);
                 }
@@ -706,12 +753,9 @@ void LibrarySync::sync_now()
 
 void LibrarySync::share_everything()
 {
-    // Queued before the sync it asks for, so done first.
-    QMetaObject::invokeMethod(context_, [work = work_.get()] {
-        if (work->engine) {
-            work->engine->share_everything();
-        }
-    }, Qt::QueuedConnection);
+    // Queued before the sync it asks for, which marks them: what stops it is
+    // said as any failed sync is, and the next goes on.
+    QMetaObject::invokeMethod(context_, [work = work_.get()] { work->to_share = true; }, Qt::QueuedConnection);
     schedule_sync();
 }
 

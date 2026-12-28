@@ -8,6 +8,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/library/machine_store.hpp>
@@ -168,6 +169,47 @@ seventhslide::model::SignageMachine foyer_screen()
     m.reported_at = "2026-12-01T09:00:00Z";
     return m;
 }
+
+/// ``table``'s first page in a library's database written over on the disk, as
+/// a failing disk leaves one, until ``mend``: whatever reads the table fails,
+/// and the rest of the database works. Nothing may write the table meanwhile.
+class DamagedTable {
+public:
+    DamagedTable(Database& window, const std::string& table)
+        : window_(window), size_(window.query_int64("PRAGMA page_size", 0)),
+          at_((window.query_int64("SELECT rootpage FROM sqlite_schema WHERE name = '" + table + "'", 0) - 1) * size_)
+    {
+        REQUIRE(at_ > 0);
+        // All of it in the file itself, none in the write-ahead log.
+        REQUIRE(wait_until([&] { return window_.query_int("PRAGMA wal_checkpoint(TRUNCATE)", 1) == 0; }));
+        std::ifstream in(window_.path(), std::ios::binary);
+        in.seekg(at_);
+        whole_.resize(static_cast<std::size_t>(size_));
+        REQUIRE(in.read(whole_.data(), size_).good());
+        write(std::string(whole_.size(), 'x'));
+    }
+    void mend() { write(whole_); }
+
+private:
+    void write(const std::string& page)
+    {
+        {
+            std::fstream out(window_.path(), std::ios::binary | std::ios::in | std::ios::out);
+            out.seekp(at_);
+            REQUIRE(out.write(page.data(), size_).flush().good());
+        }
+        // A commit, for the other connections to read the file again.
+        window_.exec("INSERT INTO sync_state (key, value) VALUES ('test', '1') "
+                     "ON CONFLICT (key) DO UPDATE SET value = value + 1");
+    }
+
+    Database& window_;
+    std::int64_t size_;
+    std::int64_t at_;
+    std::string whole_;
+};
+
+const std::string k_damaged = "The library's database file is damaged.";
 
 /// Why ``sync`` would not send the foyer screen a Stop; empty when it did.
 std::string send_stop(LibrarySync& sync)
@@ -343,6 +385,110 @@ TEST_CASE("A library's sync clears the temp files a crash left in its store", "[
     CHECK_FALSE(std::filesystem::exists(old_temp));
     // One written moments ago may be a write still going on.
     CHECK(std::filesystem::exists(new_temp));
+}
+
+TEST_CASE("A store's folder that cannot be looked through for what a crash left is logged", "[librarysync]")
+{
+    FoundedLibrary o;
+    const auto parts = seventhslide::library::sync_root(o.root) / "snapshot_parts";
+    std::filesystem::create_directories(parts);
+    const auto name = std::string(64, 'a');
+    std::ofstream(parts / (name + ".json.going")) << "{}";
+    const LoggedWarnings logged;
+    seventhslide::test::UnlistableFolder folder(parts);
+    if (!folder.unlistable()) {
+        SKIP("Permissions do not stop this user");
+    }
+    o.store.remove_old_temps();
+    CHECK(logged.count({"What a crash left was not all looked for", "snapshot_parts"}) == 1);
+    folder.restore();
+    o.store.remove_old_temps();
+    CHECK(o.store.keep_part(name));
+    CHECK(logged.count({"What a crash left"}) == 1);
+}
+
+TEST_CASE("A library with a damaged table says so as it is opened, and syncs once it is mended", "[librarysync]")
+{
+    FoundedLibrary o;
+    DamagedTable outbox(o.window, "sync_outbox");
+    auto options = quick();
+    options.watch_edits = false;
+    LibrarySync sync(o.root, o.uid, o.me, nullptr, options);
+    // Before any sync, which would say it too.
+    sync.set_paused(true);
+    REQUIRE(wait_until([&] { return !sync.report().problem.empty(); }));
+    CHECK(sync.report().problem == k_damaged);
+    CHECK(sync.report().opened);
+    CHECK(sync.report().arrived);
+
+    sync.set_paused(false);
+    sync.sync_now();
+    REQUIRE(wait_until([&] { return !sync.busy(); }));
+    CHECK(sync.report().problem == k_damaged);
+    CHECK(o.sent().empty());
+
+    outbox.mend();
+    sync.sync_now();
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !sync.busy(); }));
+    CHECK(sync.report().problem.empty());
+}
+
+TEST_CASE("An edit that cannot be looked for is said, stays marked, and goes once it can", "[librarysync]")
+{
+    Online o;
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+    const LoggedWarnings logged;
+    // Paused, so what is said is the look's.
+    o.sync->set_paused(true);
+    wait_for_library_thread(*o.sync);
+    o.window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+    DamagedTable outbox(o.window, "sync_outbox");
+    REQUIRE(wait_until([&] { return !o.sync->report().problem.empty(); }));
+    CHECK(o.sync->report().problem == k_damaged);
+    CHECK(logged.count({"could not be looked at for edits"}) >= 1);
+
+    outbox.mend();
+    CHECK(o.window.query_int("SELECT COUNT(*) FROM sync_outbox", 0) == 1);
+    o.sync->set_paused(false);
+    REQUIRE(wait_until([&] { return o.sent().size() == 2 && !o.sync->busy(); }));
+    CHECK(o.sync->report().problem.empty());
+}
+
+TEST_CASE("A library that could not be put online says so, and goes on from where it was", "[librarysync]")
+{
+    FoundedLibrary o;
+    // As one that synced before is left: with nothing marked.
+    seventhslide::db::SyncBookkeeping(o.window).clear_marks();
+    auto options = quick();
+    options.watch_edits = false;
+    auto sync = std::make_unique<LibrarySync>(o.root, o.uid, o.me, nullptr, options);
+    sync->set_paused(true);
+    wait_for_library_thread(*sync);
+    DamagedTable outbox(o.window, "sync_outbox");
+    sync->share_everything();
+    sync->set_paused(false);
+    REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
+    CHECK(sync->report().problem == k_damaged);
+    CHECK(o.sent().empty());
+
+    SECTION("at the next sync")
+    {
+        outbox.mend();
+        sync->sync_now();
+    }
+    SECTION("once it is opened again")
+    {
+        sync.reset();
+        outbox.mend();
+        sync = std::make_unique<LibrarySync>(o.root, o.uid, o.me, nullptr, options);
+    }
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !sync->busy(); }));
+    CHECK(sync->report().problem.empty());
+    CHECK(o.window.query_int("SELECT COUNT(*) FROM songs", 0) > 0);
+    CHECK(o.window.query_int("SELECT COUNT(*) FROM songs WHERE uid NOT IN "
+                             "(SELECT record_key FROM sync_shared WHERE record_table = 'songs')",
+                             -1)
+          == 0);
 }
 
 TEST_CASE("Changes from another computer are applied, and said by record", "[librarysync]")

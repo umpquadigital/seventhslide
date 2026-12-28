@@ -1007,7 +1007,7 @@ bool SessionFacade::anything_live() const
 }
 
 void SessionFacade::reload_after_sync(const sync::Changed& changed)
-{
+try {
     if (!ready_) {
         return;
     }
@@ -1084,6 +1084,9 @@ void SessionFacade::reload_after_sync(const sync::Changed& changed)
         show->themes()->library_changed();
         show->after_mutation(true);
     }
+} catch (const std::exception& ex) {
+    // Nothing above a sync's end would catch it.
+    emit errorOccurred(report_entry_error(__func__, ex));
 }
 
 void SessionFacade::files_changed()
