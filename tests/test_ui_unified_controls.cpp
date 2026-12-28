@@ -126,7 +126,7 @@ TEST_CASE("The shared controls load together, a field as high as a button and at
     CHECK(right.x() == row->width());
 }
 
-TEST_CASE("What is switched on is the primary blue, a button that destroys red, a footer's plain button flat",
+TEST_CASE("What is switched on is the primary blue, a button that destroys red, a footer's plain button a lighter gray",
           "[ui][unified]")
 {
     QmlScene scene;
@@ -140,8 +140,10 @@ Window {
     }
     readonly property string dangerWanted: [Ui.Style.btnDangerTop, Ui.Style.btnDangerBot,
                                             Ui.Style.btnDangerEdge, Ui.Style.textOnAccent].join(" ")
-    readonly property string cancelWanted: [Ui.Style.btnFlat, Ui.Style.btnFlat,
-                                            Ui.Style.btnFlat, Ui.Style.text].join(" ")
+    readonly property string cancelWanted: [Qt.lighter(Ui.Style.btnNeutralTop, Ui.Style.btnFooterLift),
+                                            Qt.lighter(Ui.Style.btnNeutralBot, Ui.Style.btnFooterLift),
+                                            Qt.tint(Ui.Style.btnNeutralTop, Ui.Style.btnEdge),
+                                            Ui.Style.text].join(" ")
     readonly property color accent: Ui.Style.accent
     Column {
         spacing: 6
