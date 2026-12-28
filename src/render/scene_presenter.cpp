@@ -121,8 +121,8 @@ struct Surface {
 };
 
 /// A part's soft edges as they are applied (``blend_weights``): each column's
-/// and row's weight in 256ths, and the columns inside the target that dim.
-/// All empty without any.
+/// and row's weight in 256ths, and the columns that dim. All empty without
+/// any.
 struct BlendWeights {
     std::vector<std::uint32_t> columns;
     std::vector<std::uint32_t> rows;
@@ -168,16 +168,13 @@ void free_to_paint(QImage& image, QImage& spare)
 void fill_outside(QImage& into, const PixelRect& target, QRgb letterbox)
 {
     const QRgb fill = qPremultiply(letterbox);
-    const int width = into.width();
-    const int left = std::clamp(target.x, 0, width);
-    const int right = std::clamp(target.x + target.width, left, width);
     for (int y = 0; y < into.height(); ++y) {
         auto* line = reinterpret_cast<QRgb*>(into.scanLine(y));
         if (y < target.y || y >= target.y + target.height) {
-            std::fill(line, line + width, fill);
+            std::fill(line, line + into.width(), fill);
         } else {
-            std::fill(line, line + left, fill);
-            std::fill(line + right, line + width, fill);
+            std::fill(line, line + target.x, fill);
+            std::fill(line + target.x + target.width, line + into.width(), fill);
         }
     }
 }
@@ -266,19 +263,15 @@ void turn_into(QImage& into, const QImage& from, int degrees)
     return out;
 }
 
-/// ``factors`` as ``apply_blend`` takes them, for a part drawn at ``target``.
-[[nodiscard]] BlendWeights blend_weights(const BlendFactors& factors, const PixelRect& target)
+/// ``factors`` as ``apply_blend`` takes them.
+[[nodiscard]] BlendWeights blend_weights(const BlendFactors& factors)
 {
     BlendWeights out;
-    if (factors.columns.empty() || factors.rows.empty()) {
-        return out;
-    }
     out.columns = weights_of(factors.columns);
     out.rows = weights_of(factors.rows);
-    const int end = std::min(target.x + target.width, static_cast<int>(out.columns.size()));
-    for (int x = std::max(0, target.x); x < end; ++x) {
-        if (out.columns[static_cast<std::size_t>(x)] < 256) {
-            out.soft_columns.push_back(x);
+    for (std::size_t x = 0; x < out.columns.size(); ++x) {
+        if (out.columns[x] < 256) {
+            out.soft_columns.push_back(static_cast<int>(x));
         }
     }
     return out;
@@ -301,17 +294,11 @@ void apply_blend(QImage& into, const BlendWeights& blend, const PixelRect& targe
     if (blend.columns.empty() || blend.rows.empty()) {
         return;
     }
-    const int top = std::max(0, target.y);
-    const int bottom =
-        std::min({target.y + target.height, into.height(), static_cast<int>(blend.rows.size())});
-    const int left = std::max(0, target.x);
-    const int right =
-        std::min({target.x + target.width, into.width(), static_cast<int>(blend.columns.size())});
-    for (int y = top; y < bottom; ++y) {
+    for (int y = target.y; y < target.y + target.height; ++y) {
         auto* line = reinterpret_cast<QRgb*>(into.scanLine(y));
         const std::uint32_t row = blend.rows[static_cast<std::size_t>(y)];
         if (row < 256) {
-            for (int x = left; x < right; ++x) {
+            for (int x = target.x; x < target.x + target.width; ++x) {
                 const std::uint32_t column = blend.columns[static_cast<std::size_t>(x)];
                 line[x] = dim(line[x], (row * column + 128) >> 8);
             }
@@ -415,7 +402,7 @@ public:
             cuts_.push_back(CutSurface{});
             it = std::prev(cuts_.end());
             it->cut = part;
-            it->blend = blend_weights(blend_factors(part.view, part.fit), part.fit.target);
+            it->blend = blend_weights(blend_factors(part.view, part.fit));
             parts_held_.store(cuts_.size(), std::memory_order_relaxed);
         }
         if (it->revision == snap.revision) {
