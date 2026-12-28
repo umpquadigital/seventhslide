@@ -210,6 +210,7 @@ void ShowEngine::clear()
     // mpv still holds the files of what was live.
     session_.clear_all_stacks();
     playback_->sync_backends();
+    playback_->stop_leaving();
     playback_->sync_background_video({});
     web_sources_->sync();
     live_sources_->sync();

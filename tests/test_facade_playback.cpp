@@ -2745,6 +2745,20 @@ TEST_CASE("An audio file's own fades bring it in, and out once it is cleared",
     CHECK(playback->leaving_count() == 1);
 }
 
+TEST_CASE("A sound fading out does not outlast its library", "[app][audio][library]")
+{
+    AudioFacade t;
+    t.add_tone("long.wav", 6.0);
+    set_output_fades(t.facade, QStringLiteral("Main"), 0, 5000);
+    auto* playback = t.facade.library_show().playback();
+    REQUIRE(t.facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
+    REQUIRE(playback->audio_player_count() == 1);
+
+    t.facade.close_library();
+    CHECK(playback->audio_player_count() == 0);
+    CHECK(playback->leaving_count() == 0);
+}
+
 TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audio][transport]")
 {
     AudioFacade t;
