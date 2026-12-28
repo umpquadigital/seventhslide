@@ -16,6 +16,7 @@
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/snapshot_file.hpp"
+#include "seventhslide/sync/snapshot_state.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <cstdint>
@@ -99,8 +100,9 @@ public:
     /// ``StoreUnreadable``.
     [[nodiscard]] std::optional<ReadChangeFile> read(const Members& list, const FileId& file);
     /// Likewise the state in the snapshot ``name``, its parts read; nullopt where
-    /// it may not be joined after all, or not now.
-    [[nodiscard]] std::optional<ReplicatedState> read_state(const SnapshotName& name);
+    /// it may not be joined after all, or not now. ``held`` as
+    /// ``read_snapshot_state`` has it.
+    [[nodiscard]] std::optional<ReplicatedState> read_state(const SnapshotName& name, const HeldContent& held = {});
     /// Sets the index of the snapshot ``name``, some of which is not here, aside: it
     /// is fetched, or written, again with what lacks.
     void set_aside(const SnapshotName& name);

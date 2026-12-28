@@ -62,6 +62,8 @@ public:
     /// The content kept under ``fingerprint``. Throws ``std::out_of_range``
     /// when there is none.
     [[nodiscard]] std::string content(std::string_view fingerprint);
+    /// Whether ``id``'s values name it as ``part``, and it is kept.
+    [[nodiscard]] bool names_content(const RecordId& id, const std::string& part, std::string_view fingerprint);
 
     /// The records whose values name one of ``records``.
     [[nodiscard]] std::set<RecordId> named_by(const std::set<RecordId>& records);

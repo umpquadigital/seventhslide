@@ -176,8 +176,9 @@ void write_seen(json& said, FileCounts counts, const FileId& file)
 
 class StateReader {
 public:
-    explicit StateReader(const SnapshotLabel& label)
+    StateReader(const SnapshotLabel& label, const HeldContent& held)
         : label_(label)
+        , held_(held)
     {
         for (const auto& [machine, files] : label.files) {
             state_.absorbed.emplace(machine, files.count);
@@ -192,6 +193,9 @@ public:
 
 private:
     void read_line(const json& line);
+    /// Whether ``line`` is a content that is here, and is named here by a record
+    /// that names it in this snapshot: one for each part it is named as.
+    bool is_held(std::string_view line);
     void read_context(const json& said);
     void read_record(const json& said);
     void read_created(const json& said, const RecordId& id, RecordState& record);
@@ -216,6 +220,7 @@ private:
     std::int64_t counter_from(const json& j) const { return number_of(j, "counter", 1, label_.counter + 1); }
 
     const SnapshotLabel& label_;
+    const HeldContent& held_;
     ReplicatedState state_;
     std::optional<LinePlace> last_;
     /// The contents that fields name, not come yet: by SHA-256, then by the part
@@ -298,9 +303,30 @@ void StateReader::read_part(std::string_view text)
         if (end == std::string_view::npos) {
             refuse("A part ends within a line");
         }
-        read_line(parse_body(text.substr(0, end)));
+        if (const auto line = text.substr(0, end); !is_held(line)) {
+            read_line(parse_body(line));
+        }
         text.remove_prefix(end + 1);
     }
+}
+
+bool StateReader::is_held(std::string_view line)
+{
+    constexpr std::string_view begin = R"({"content":)";
+    if (!held_ || !line.starts_with(begin) || !line.ends_with('}')) {
+        return false;
+    }
+    // Of the very text that came: with that of a content here, it is that one.
+    const auto fingerprint = crypto::sha256_hex(line.substr(begin.size(), line.size() - begin.size() - 1));
+    const auto asked = contents_asked_.find(fingerprint);
+    if (asked == contents_asked_.end() || !std::ranges::all_of(asked->second, [&](const auto& named) {
+            return held_(named.second, named.first, fingerprint);
+        })) {
+        return false;
+    }
+    come_to({LineKind::Content, fingerprint, {}, 0});
+    contents_asked_.erase(asked);
+    return true;
 }
 
 void StateReader::read_line(const json& line)
@@ -732,13 +758,14 @@ std::vector<SnapshotPartRef> SnapshotWriter::finish()
 }
 
 ReplicatedState read_snapshot_state(const SnapshotLabel& label,
-                                    const std::function<std::string(const SnapshotPartRef&)>& part)
+                                    const std::function<std::string(const SnapshotPartRef&)>& part,
+                                    const HeldContent& held)
 {
     if (label.format != k_snapshot_file_format || label.schema != db::k_schema_version) {
         throw std::logic_error("Only the label of a snapshot of another format or schema is read");
     }
     const auto name = snapshot_file_name(label.origin.library, label.name());
-    StateReader reader(label);
+    StateReader reader(label, held);
     for (const auto& ref : label.parts) {
         const auto text = part(ref);
         if (crypto::sha256_hex(text) != ref.sha256) {

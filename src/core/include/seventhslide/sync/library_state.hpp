@@ -146,6 +146,11 @@ public:
     [[nodiscard]] const ReplicatedState& state();
     /// What it shows.
     [[nodiscard]] const StateView& view();
+    /// What ``read_snapshot_state`` asks of a snapshot that ``take`` is given.
+    [[nodiscard]] bool names_content(const RecordId& id, const std::string& part, std::string_view fingerprint)
+    {
+        return storage_.names_content(id, part, fingerprint);
+    }
 
     /// Makes a new, empty library the one called ``library``, holding what
     /// ``arrived`` does: the first files and snapshots of a library this computer

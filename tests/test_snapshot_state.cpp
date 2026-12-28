@@ -453,6 +453,80 @@ TEST_CASE("A part that is not the one its index names is damaged", "[sync][snaps
     }
 }
 
+TEST_CASE("A content that is here is known by its text, and not parsed again", "[sync][snapshot]")
+{
+    test::ensure_qt_application();
+    // No JSON, which shows whether it was parsed.
+    const std::string text = "no JSON";
+    const auto fingerprint = seventhslide::crypto::sha256_hex(text);
+    auto state = sample();
+    state.contents = {{fingerprint, text}};
+    state.values.at(k_bible).fields.at("verses").value = fingerprint;
+    const auto snapshot = test::snapshot_of(state);
+    CHECK_THROWS_AS(state_in(snapshot), RefusedFile);
+
+    std::vector<std::string> asked;
+    const sync::HeldContent held = [&](const RecordId& id, const std::string& part, const std::string& named) {
+        asked.push_back(id.key + " " + part + " " + named);
+        return true;
+    };
+    const auto read = state_in(snapshot, held);
+    CHECK(asked == std::vector{k_bible.key + " verses " + fingerprint});
+    CHECK(read.contents.empty());
+    CHECK(read.values == state.values);
+    CHECK(read.records == state.records);
+
+    // Another text in its place, though what names it says the same.
+    auto lines = lines_of(snapshot);
+    lines.replace(lines.find(text), text.size(), "NO JSON");
+    CHECK_THROWS_AS(state_in(with_lines(snapshot, lines), held), RefusedFile);
+    CHECK(asked.size() == 1);
+}
+
+TEST_CASE("Only a content that the same record names here is taken as checked", "[db][sync][snapshot]")
+{
+    test::ensure_qt_application();
+    auto db = test::state_library();
+    sync::StateStorage storage(db);
+    const auto good = sample().contents.begin()->first;
+    const auto rows = json{{"rows", "none"}}.dump();
+    const auto bad = seventhslide::crypto::sha256_hex(rows);
+    // Nothing names it, so it is kept as it came.
+    auto kept = sample();
+    kept.contents.emplace(bad, rows);
+    kept = state_in(test::snapshot_of(kept));
+    storage.replace(kept);
+    REQUIRE(storage.content(bad) == rows);
+    const sync::HeldContent held = [&](const RecordId& id, const std::string& part, const std::string& named) {
+        return storage.names_content(id, part, named);
+    };
+
+    CHECK(held(k_bible, "verses", good));
+    CHECK_FALSE(held(k_bible, "verses", bad));
+    CHECK_FALSE(held(k_bible, "name", good));
+    CHECK_FALSE(held(k_song, "verses", good));
+    CHECK_FALSE(held({"bibles", uid('9')}, "verses", good));
+
+    CHECK(state_in(test::snapshot_of(sample()), held).contents.empty());
+
+    auto names_bad = sample();
+    names_bad.contents = {{bad, rows}};
+    names_bad.values.at(k_bible).fields.at("verses").value = bad;
+    CHECK_THROWS_AS(state_in(test::snapshot_of(names_bad), held), RefusedFile);
+
+    // For a Bible that is not here it is read, and brought.
+    auto another = sample();
+    const RecordId other{"bibles", uid('9')};
+    another.records[other] = another.records.at(k_bible);
+    another.values[other] = another.values.at(k_bible);
+    another.records.erase(k_bible);
+    another.values.erase(k_bible);
+    CHECK(state_in(test::snapshot_of(another), held).contents == sample().contents);
+
+    db.exec("DELETE FROM state_contents WHERE fingerprint = '" + good + "'");
+    CHECK_FALSE(held(k_bible, "verses", good));
+}
+
 TEST_CASE("A snapshot of another schema is not read past its label", "[sync][snapshot]")
 {
     test::ensure_qt_application();

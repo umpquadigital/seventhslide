@@ -1517,6 +1517,47 @@ TEST_CASE("One that joined by a snapshot gives the next both that and the files 
     check_same(eve, p.church);
 }
 
+TEST_CASE("A Bible that is here comes by a snapshot and is not parsed, and is renamed after", "[sync][pass]")
+{
+    Parish p;
+    const std::string kjv(32, 'b');
+    const nlohmann::json verses{
+        {"columns", {"book", "chapter", "verse_num", "text"}},
+        {"rows", nlohmann::json::array({nlohmann::json::array({"John", 11, 35, "Jesus wept."})})}};
+    REQUIRE(test::write_record(p.church.db, "bibles", kjv, {{"name", "KJV"}, {"verses", verses}}).written);
+    REQUIRE(p.church.sync() == Did::Synced);
+    p.ada.meet(p.church);
+    REQUIRE(p.ada.sync() == Did::Synced);
+    // What both have kept is no JSON, and would be refused.
+    const std::string text = "no JSON";
+    for (auto* computer : {&p.church, &p.ada}) {
+        REQUIRE(computer->db.query_int("SELECT COUNT(*) FROM state_contents") == 1);
+        const auto name = "'" + seventhslide::crypto::sha256_hex(text) + "'";
+        computer->db.exec("UPDATE state_values SET held = replace(held, (SELECT fingerprint FROM state_contents), "
+                          + name + ")");
+        computer->db.exec("UPDATE state_contents SET content = '" + text + "', fingerprint = " + name);
+        computer->start();
+    }
+    write(p.church, k_joy, "Joy");
+    REQUIRE(p.church.sync() == Did::Synced);
+    p.ada.take_snapshot(p.church, p.church.write_snapshot());
+    REQUIRE(p.ada.sync() == Did::Synced);
+    CHECK(title(p.ada, k_joy) == "Joy");
+    CHECK(p.ada.held() == p.church.held());
+    check_same(p.ada, p.church);
+
+    REQUIRE(test::write_record(p.ada.db, "bibles", kjv, {{"name", "King James"}}).written);
+    REQUIRE(p.ada.sync() == Did::Synced);
+    p.church.meet(p.ada);
+    REQUIRE(p.church.sync() == Did::Synced);
+    for (auto* computer : {&p.church, &p.ada}) {
+        const auto bible = db::read_record(computer->db, "bibles", kjv).value();
+        CHECK(bible.at("name") == "King James");
+        CHECK(bible.at("verses") == verses);
+    }
+    check_same(p.ada, p.church);
+}
+
 TEST_CASE("Items added and moved in one service on two computers are all there, in one order", "[sync][pass]")
 {
     Parish p;
