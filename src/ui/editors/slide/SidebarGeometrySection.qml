@@ -1,7 +1,6 @@
 import QtQuick
 import SeventhSlide
 
-// Size and position
 SidebarSection {
     id: sec
     visible: sec.side.has

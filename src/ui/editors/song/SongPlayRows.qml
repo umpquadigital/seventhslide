@@ -4,15 +4,11 @@ import QtQuick
 import QtQml.Models
 import SeventhSlide
 
-// How a song is played, as rows of a form: the key it is played in and the
-// capo, each picked from a menu. A library song's are on its Details page
-// (SongDetailsPanel) and a service item's own on its Key & Capo page
-// (SongPlayPanel), in the GroupList each declares this in (a Repeater, its
-// rows go where it is). The song is SongEditState (`dialog`).
+// The Play in and Capo rows, for the GroupList of the Details page and of the
+// Key & Capo page.
 Repeater {
     id: rows
 
-    /// The song editor's state.
     required property SongEditState dialog
     /// The key Play in moves from. A string of its own, so that the menus are
     /// not made again each time ``keyView`` is.

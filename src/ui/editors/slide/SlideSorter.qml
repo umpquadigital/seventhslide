@@ -6,15 +6,11 @@ import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
 import "../../js/Reorder.js" as Reorder
 
-// The slide editor's sorter: the deck's slides (and cues, under line
-// control) as thumbnails, picked, renamed and dragged into a new order. Shift
-// picks a run of slides, and Ctrl+A every slide, for Copy. Its drag and row
-// geometry are here, next to the list they measure. No header: the slide
-// commands are on the ribbon's Slide tab.
+// The slide editor's sorter: the deck's slides (and cues, under line control)
+// as thumbnails, picked, renamed and dragged into a new order.
 Rectangle {
     id: sorterPane
 
-    /// The editor's state.
     required property SlideEditState dialog
     readonly property bool lineControl: sorterPane.dialog.edit.cues.lineControl
 
@@ -429,7 +425,6 @@ Rectangle {
             }
         }
 
-        // After the last slide.
         DropLine {
             anchors.rightMargin: Style.scrollGutter(sorter)
             y: parent.height - height - 4

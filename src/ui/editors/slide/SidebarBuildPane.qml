@@ -3,11 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// Build: the slide's animations in order, over them Up and Down, Play and
-// Remove. Each has the number of the click it plays on (dimmed when it goes
-// with or after the one above, on that one's click), its object and its effect.
-// Picked to edit on the Animations tab, dragged to reorder, played over the
-// stage.
+// Build: the slide's animations in order, each with the number of the click it
+// plays on (dimmed when it goes with or after the one above, on that one's
+// click). The one picked is edited on the Animations tab.
 ColumnLayout {
     id: buildPane
     required property SlideEditState dialog
@@ -18,7 +16,6 @@ ColumnLayout {
     readonly property var drag: buildPane.dialog.buildDrag
     readonly property var picked: buildPane.dialog.currentAnimation
     readonly property bool playing: buildPane.animations.playing
-    /// The picked one's place in the list; -1 for none.
     readonly property int pickedIndex: buildPane.list.findIndex(a => buildPane.isPicked(a))
     onPickedIndexChanged: {
         if (buildPane.pickedIndex >= 0)

@@ -15,7 +15,6 @@ Rectangle {
     /// one object (``effect``).
     property string sketch: "transition"
     readonly property int cardWidth: 70
-    /// How many cards a page shows.
     readonly property int pageSize: 6
     signal picked(var value)
 

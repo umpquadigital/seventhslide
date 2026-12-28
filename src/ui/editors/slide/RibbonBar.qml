@@ -14,7 +14,6 @@ Rectangle {
     implicitHeight: Style.ribbonEdge + Style.ribbonTallH + Style.ribbonEdge + 1
     color: Style.panelBg
 
-    /// The open tab's width, all its groups.
     property real tabWidth: 0
     // After a resize, no gap at the end of a scrolled tab.
     onTabWidthChanged: bar.scrollTo(strip.contentX)

@@ -13,7 +13,6 @@ Item {
     property real scaleFactor: 1
     /// Back-to-front ``{id,x,y,width,height,rotation,locked}`` in canvas pixels.
     property var objects: []
-    /// The ids of the objects selected.
     property var selectedIds: []
     /// When set, clicks inside that box are left for the in-place TextEdit.
     property string editingId: ""

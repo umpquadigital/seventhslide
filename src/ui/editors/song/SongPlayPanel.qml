@@ -2,13 +2,10 @@ import QtQuick
 import SeventhSlide
 
 // Key & Capo page of the song editor, for a song in a service or a signage
-// program: the key its chords are written in, then the key and capo it is
-// played in there. A library song's are on its Details page. The song is
-// SongEditState (`dialog`).
+// program. A library song's key and capo are on its Details page.
 ScrollPage {
     id: panel
 
-    /// The song editor's state.
     required property SongEditState dialog
 
     PageHeader {

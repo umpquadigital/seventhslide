@@ -3,14 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// General page of the Output window: the output's name, canvas and icon,
-// which stacks and content types it shows, how audio fades on it, whether
-// global Blank / Freeze reach it and whether Blank hides background themes.
-// The output is OutputEditState (`dialog`); its Save saves these.
+// General page of the Output window: the window's Save keeps what is set here.
 ScrollPage {
     id: panel
 
-    /// The output editor's state.
     required property OutputEditState dialog
 
     PageHeader {

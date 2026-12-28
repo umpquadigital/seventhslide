@@ -4,13 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The picked theme change's text and background on each screen, as the
-// right pane of the Lyrics page's well while a theme change is picked in the
-// order. The slots edit the dialog's ThemeMapEditor, which hands the change's
-// map back.
+// The picked theme change's text and background on each screen. The slots edit
+// the dialog's ThemeMapEditor, which hands the change's map back.
 WellPane {
     id: screensPane
-    /// The song being edited.
     required property SongEditState dialog
     readonly property bool picked: screensPane.dialog.selectedThemePlace >= 0
 
@@ -42,8 +39,6 @@ WellPane {
                 hint: qsTr("Add one in Settings › Outputs.")
             }
 
-            // One block per screen: its icon and name, then its text and background
-            // side by side (ThemeMapEditor.slotGroups).
             Repeater {
                 id: screenRepeater
                 model: screensPane.dialog.show ? screensPane.dialog.show.outputs : null

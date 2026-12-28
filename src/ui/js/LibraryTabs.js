@@ -8,7 +8,6 @@
 /// Every tab's id, in the default order.
 const ids = ["songs", "freeform", "bibles", "videos", "images", "audio", "browser", "live"]
 
-/// Every tab's id, in order ``order``.
 function arranged(order) {
     return [...new Set(order.filter(id => ids.indexOf(id) >= 0).concat(ids))]
 }

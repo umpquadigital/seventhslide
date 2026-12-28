@@ -32,7 +32,6 @@ function stored(form) {
     return out
 }
 
-/// ``form`` with field ``key`` typed as ``text``.
 function withField(form, key, text) {
     return Object.assign({}, form, { [key]: text })
 }

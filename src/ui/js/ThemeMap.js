@@ -1,11 +1,7 @@
 .pragma library
 
-// Per-output theme selections ({outputId: {category: {theme, bg}}}) as the
-// song editor and the service settings dialog both hold them. Both screens
-// edit the same shape for different owners (a song, a service), so the rules
-// live here rather than in each dialog. Which categories and fields a map
-// holds is the C++'s (ThemeController.pickSlots); what is stored is read in
-// C++ (theme::OutputThemeMap) on the way in and out.
+// Per-output theme selections ({outputId: {category: {theme, bg}}}), as the
+// song editor and the service settings hold them.
 
 /// The ``category``'s ``field`` ("theme" or "bg") id chosen for ``outputId``,
 /// or "".

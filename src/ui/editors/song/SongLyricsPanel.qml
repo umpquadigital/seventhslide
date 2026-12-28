@@ -7,21 +7,15 @@ import SeventhSlide
 import "../../js/MultiSelect.js" as MultiSelect
 import "../../js/Reorder.js" as Reorder
 
-// Lyrics page of the song editor. In Guided, while a theme change is picked in
-// the order, the well holds the theme changes and the picked one's themes on each
-// screen instead of the verses. The song lives in SongEditState (`dialog`); the
-// verse editor's text handling and the order drags' pointer tracking are here, for
-// the parts that call them (SongVerseEditor, SongVerseTools, SongVerseList,
-// SongTitleOrder).
+// Lyrics page of the song editor. The verse editor's text handling and the
+// order drags' pointer tracking are here, for the parts that call them.
 Item {
     id: panel
 
-    /// The song editor's state.
     required property SongEditState dialog
     /// Where the order-drag ghost is drawn; ``orderGhostX``/``Y`` are in
     /// its coordinates.
     required property Item ghostLayer
-    /// What takes focus when a field lets go of it.
     required property Item focusSink
 
     /// Guided, with a theme change picked in the order: the well holds the
@@ -33,7 +27,6 @@ Item {
     property real orderGhostX: 0
     property real orderGhostY: 0
 
-    // Whether the verse editor's selection is formatted.
     property bool verseFmtBold: false
     property bool verseFmtItalic: false
     property bool verseFmtUnderline: false
@@ -258,12 +251,9 @@ Item {
             panel: panel
         }
 
-        // Guided, over the well as Settings' Stacks has its tools, each over
-        // the pane it works on: over the verses, the selected verse's picker,
-        // then adding a verse, duplicating it, deleting it and adding it to
-        // the order, at the line between the panes; over the editor, the
-        // tools for its words. None over the theme changes: the order's chips
-        // and + add and remove them.
+        // Guided: over the verses, their tools; over the editor, the tools for
+        // its words. None over the theme changes: the order's chips and + add
+        // and remove them.
         RowLayout {
             Layout.fillWidth: true
             visible: panel.dialog.lyricsMode === "guided" && !panel.themesShown

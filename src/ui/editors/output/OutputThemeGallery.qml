@@ -1,18 +1,13 @@
 import QtQuick
 import SeventhSlide
 
-// The Output window's theme gallery pages (one per theme library), with
-// each card's default chips, and on the well's bar Edit Design,
-// Duplicate and Delete for the selected theme, and New.
+// The Output window's theme gallery pages (one per theme library).
 // OutputEditState owns the themes and the selection, which the window's menus
-// and Delete key act on too; the gallery owns how they are browsed, and resets
-// and closes its menus when the state asks.
+// and Delete key act on too.
 ThemeGalleryView {
     id: gallery
 
-    /// The output editor's state.
     required property OutputEditState dialog
-    /// What takes focus when the search field lets go of it.
     required property Item focusSink
 
     show: gallery.dialog.show

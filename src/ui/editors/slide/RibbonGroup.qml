@@ -7,7 +7,6 @@ import SeventhSlide
 // and ``row2`` take the controls; a group with one row leaves ``row2`` empty.
 Item {
     id: group
-    /// Controls on the top row, and the bottom row.
     property alias row1: top.data
     property alias row2: bottom.data
     /// A control as tall as both rows (a gallery), before them.

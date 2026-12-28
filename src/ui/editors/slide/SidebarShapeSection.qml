@@ -1,7 +1,6 @@
 import QtQuick
 import SeventhSlide
 
-// A shape
 SidebarSection {
     id: sec
     visible: sec.side.has && sec.side.type === "shape"

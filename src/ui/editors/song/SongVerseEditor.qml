@@ -10,7 +10,6 @@ import "../../js/TextKeys.js" as TextKeys
 // words (its tools are over the well, SongVersePicker and SongVerseTools).
 WellPane {
     id: verseEditor
-    /// The song being edited.
     required property SongEditState dialog
     /// The lyrics panel, untyped: see tools/panel_refs.py.
     required property var panel // SongLyricsPanel

@@ -18,7 +18,6 @@ QtObject {
 
     /// The refusal shown; "" while there is none.
     readonly property string text: error._text
-    /// What the editor would save, as text; its change clears the error.
     property string form
 
     property string _text: ""

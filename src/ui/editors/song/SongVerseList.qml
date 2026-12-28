@@ -4,13 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 
-// The song editor's verses, in lyric order, as the left pane of the lyrics
-// well: pick one to edit, drag one into the play order or to another place.
-// Add and Order are over the well, in SongLyricsPanel.
-// Each row shows the verse's code and name, then every line of its words.
+// The song editor's verses, in lyric order: pick one to edit, drag one into the
+// play order or to another place.
 WellPane {
     id: listPane
-    /// The song being edited.
     required property SongEditState dialog
     /// The lyrics panel, untyped: see tools/panel_refs.py.
     required property var panel // SongLyricsPanel

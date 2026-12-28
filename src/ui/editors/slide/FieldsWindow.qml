@@ -24,8 +24,6 @@ Item {
     /// A theme: its tokens, read-only.
     readonly property bool tokensOnly: root.dialog.isTheme
     property string selectedName: ""
-    /// Why the last field edit was refused, under the table until a field
-    /// edit goes through.
     readonly property EditorError error: EditorError {
         id: fieldsError
     }

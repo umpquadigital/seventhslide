@@ -1,7 +1,6 @@
 import QtQuick
 import SeventhSlide
 
-// A picture
 SidebarSection {
     id: sec
     visible: sec.side.has && sec.side.type === "image" && sec.dialog.selSupports("fit")

@@ -5,14 +5,11 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
 
-// The song's theme changes, in play order, while one is picked in the order: a
-// card each, with a picture of a slide as the first screen plays it
-// (ThemeController.songChangeLooks). The cards are never narrower than the longest
-// name, so however many there are, each is read whole. The picked one's themes are
-// set beside it (SongThemeScreens).
+// The song's theme changes, in play order: a card each, with a picture of a
+// slide as the first screen plays it. The picked one's themes are set beside it
+// (SongThemeScreens).
 WellPane {
     id: listPane
-    /// The song being edited.
     required property SongEditState dialog
     /// The picked change's place in ``dialog.playOrder.themeChips``, or -1.
     readonly property int selectedIndex: listPane.dialog.playOrder.themeChips.findIndex(
@@ -22,11 +19,9 @@ WellPane {
     readonly property string outputName: listPane.outputs && listPane.outputs.names.length
                                          ? String(listPane.outputs.names[0]) : ""
 
-    /// The picture of each change's look on that screen, in play order, as
-    /// the song is edited: an address for each of
-    /// ``dialog.playOrder.themeChips``. The theme priority and the service's picks
-    /// cannot change while the editor is open, so the chips, the order and
-    /// the themes are all it follows.
+    /// The picture of each change's look on that screen, in play order. The
+    /// theme priority and the service's picks cannot change while the editor is
+    /// open, so the chips, the order and the themes are all it follows.
     readonly property var looks: {
         const themes = listPane.dialog.show ? listPane.dialog.show.themes : null
         // libraryRevision is read so an edited, renamed or deleted theme repaints.
@@ -163,7 +158,6 @@ WellPane {
                     }
                 }
 
-                // Its name, whole: the card is as wide as the longest.
                 Text {
                     anchors.left: parent.left
                     anchors.right: parent.right

@@ -1,7 +1,6 @@
 import QtQuick
 import SeventhSlide
 
-// One of the library's font families, by name.
 SearchOptionField {
     id: fontField
     required property SessionFacade session
