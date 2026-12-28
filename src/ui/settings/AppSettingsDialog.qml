@@ -452,6 +452,7 @@ ModalWindow {
             color: Style.textMuted
         }
         NoteText {
+            id: deletePrompt
             visible: libraryState.deleteFolder
             text: qsTr("Type “%1” to confirm.").arg(libraryState.selectedLibrary?.name ?? "")
             color: Style.textMuted
@@ -459,6 +460,7 @@ ModalWindow {
         DialogField {
             Layout.fillWidth: true
             visible: libraryState.deleteFolder
+            accessibleName: deletePrompt.text
             text: libraryState.deleteTyped
             onEdited: function (v) { libraryState.deleteTyped = v }
             onSubmitted: removeLibraryConfirm.submit()
@@ -559,6 +561,7 @@ ModalWindow {
         onClosed: Qt.callLater(newPasswordDialog.forget)
 
         Text {
+            id: firstLabel
             visible: newPasswordDialog.mode !== "online"
             text: newPasswordDialog.mode === "recover" ? qsTr("Recovery code") : qsTr("Current password")
             color: Style.textMuted
@@ -566,6 +569,7 @@ ModalWindow {
         }
         DialogField {
             id: firstField
+            accessibleName: firstLabel.text
             visible: newPasswordDialog.mode !== "online"
             Layout.fillWidth: true
             // A recovery code is read off paper, and shows while it is typed.
@@ -574,24 +578,28 @@ ModalWindow {
             onSubmitted: newPasswordDialog.submit()
         }
         Text {
+            id: newPasswordLabel
             text: qsTr("New password")
             color: Style.textMuted
             font.pixelSize: Style.fontSmall
         }
         DialogField {
             id: newPasswordField
+            accessibleName: newPasswordLabel.text
             Layout.fillWidth: true
             password: true
             onEdited: function (v) { newPasswordField.text = v }
             onSubmitted: newPasswordDialog.submit()
         }
         Text {
+            id: againLabel
             text: qsTr("The new password again")
             color: Style.textMuted
             font.pixelSize: Style.fontSmall
         }
         DialogField {
             id: againField
+            accessibleName: againLabel.text
             Layout.fillWidth: true
             password: true
             onEdited: function (v) { againField.text = v }

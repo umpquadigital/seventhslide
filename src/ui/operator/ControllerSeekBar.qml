@@ -35,6 +35,7 @@ RowLayout {
 
     AppSlider {
         id: seekSlider
+        Accessible.name: qsTr("Seek")
         Layout.fillWidth: true
         Layout.preferredHeight: 38
         to: {

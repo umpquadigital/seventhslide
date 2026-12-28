@@ -35,6 +35,7 @@
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/util/zip_reader.hpp>
 
+#include <QAccessible>
 #include <QElapsedTimer>
 #include <QLocale>
 #include <QMetaObject>
@@ -549,6 +550,20 @@ TEST_CASE("Settings confirms name the library or profile they remove", "[ui][set
           == QStringLiteral("Permanently delete the profile “Youth Vespers”?"));
 }
 
+namespace {
+
+QStringList field_names(QObject* settings)
+{
+    QStringList names;
+    auto* card = need(qobject_cast<QQuickItem*>(open_dialog(settings, "AppDialog")));
+    for (const auto* field : visible_qml_items_of(card, "DialogField")) {
+        names << field->property("accessibleName").toString();
+    }
+    return names;
+}
+
+}  // namespace
+
 TEST_CASE("Settings deletes a library's folder only once its name is typed", "[ui][settings]")
 {
     const seventhslide::test::TempDir dir;
@@ -569,6 +584,7 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
 
     REQUIRE(state->setProperty("deleteFolder", true));
     CHECK_FALSE(state->property("canConfirmRemove").toBool());
+    CHECK(field_names(dialog) == QStringList{QStringLiteral("Type “Kids” to confirm.")});
     REQUIRE(state->setProperty("deleteTyped", QStringLiteral("kids")));
     CHECK_FALSE(state->property("canConfirmRemove").toBool());
     REQUIRE(state->setProperty("deleteTyped", QStringLiteral("Kids")));
@@ -596,6 +612,21 @@ TEST_CASE("Settings deletes a library's folder only once its name is typed", "[u
     CHECK_FALSE(std::filesystem::exists(data / "libraries" / "youth"));
     CHECK(state->property("selectedLibraryId").toString() == facade.libraries()->activeLibraryId());
     CHECK_FALSE(state->property("deleteFolder").toBool());
+}
+
+TEST_CASE("The fields of the admin password are named by the words over them", "[ui][settings]")
+{
+    InOwnFolder<DiskFacade> facade;
+    OperatorUi ui(facade);
+    QObject* dialog = ui.open_settings("sync");
+    QObject* state = need_qml_object(dialog, "SettingsSyncState");
+    for (const auto& [ask, first] : {std::pair{"changePassword", "Current password"},
+                                     {"recoverPassword", "Recovery code"}}) {
+        call(state, ask);
+        CHECK(field_names(dialog)
+              == QStringList{QString::fromLatin1(first), QStringLiteral("New password"),
+                             QStringLiteral("The new password again")});
+    }
 }
 
 TEST_CASE("Settings asks before adding a library from a cloud folder", "[ui][settings]")
@@ -703,6 +734,7 @@ TEST_CASE("The seek bar follows audio, and a drag seeks to where it lets go",
         }
     }
     REQUIRE(slider != nullptr);
+    CHECK(need(QAccessible::queryAccessibleInterface(slider))->text(QAccessible::Name) == QStringLiteral("Seek"));
     const auto value = [&] { return slider->property("value").toDouble(); };
 
     // Paused at once, before the file has opened: its length still arrives.
