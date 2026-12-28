@@ -118,9 +118,12 @@ public:
     Q_INVOKABLE qint64 exportSongImages(const QVariantList& songIds,
                                         const QString& outputId,
                                         const QString& file);
-    /// Verses of the chapter the Bibles tab shows, as images: one passage
-    /// per ``{verseStart, verseEnd}`` of ``ranges``, as Add makes rows.
-    Q_INVOKABLE qint64 exportBibleImages(const QVariantList& ranges,
+    /// Verses of a chapter, as images: one passage per
+    /// ``{verseStart, verseEnd}`` of ``ranges``, as Add makes rows.
+    Q_INVOKABLE qint64 exportBibleImages(qint64 bibleId,
+                                         const QString& book,
+                                         int chapter,
+                                         const QVariantList& ranges,
                                          const QString& outputId,
                                          const QString& file);
     /// Freeform items ``itemIds``, then the items in ``folderIds`` and in

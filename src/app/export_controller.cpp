@@ -823,14 +823,13 @@ try {
     return refuse(report_entry_error(__func__, ex));
 }
 
-qint64 ExportController::exportBibleImages(const QVariantList& ranges,
+qint64 ExportController::exportBibleImages(qint64 bibleId,
+                                           const QString& book,
+                                           int chapter,
+                                           const QVariantList& ranges,
                                            const QString& outputId,
                                            const QString& file)
 try {
-    const qint64 bible_id = bibles_.selectedBibleId();
-    if (bible_id < 0) {
-        return refuse(refusal::no_bible_chosen());
-    }
     auto job = std::make_shared<StillsJob>();
     if (auto why = prepare_stills(*job, session_, outputId, file); !why.isEmpty()) {
         return refuse(why);
@@ -839,14 +838,12 @@ try {
         const auto range = raw.toMap();
         const int start_verse = range.value(QStringLiteral("verseStart")).toInt();
         const int end_verse = range.value(QStringLiteral("verseEnd")).toInt();
-        if (auto passage = bibles_.bible_passage(bible_id, bibles_.selectedBibleBook(),
-                                                 bibles_.selectedBibleChapter(), start_verse,
-                                                 end_verse)) {
+        if (auto passage = bibles_.bible_passage(bibleId, book, chapter, start_verse, end_verse)) {
             job->entries.push_back({passage->ref, std::move(*passage)});
         }
     }
     if (job->entries.empty()) {
-        return refuse(tr("Choose the verses to export."));
+        return refuse(refusal::passage_not_found());
     }
     return start(job->file.parent_path(), stills_work(job, previews_));
 } catch (const std::exception& ex) {

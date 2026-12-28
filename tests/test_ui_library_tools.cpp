@@ -6,6 +6,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "facade_helpers.hpp"
+#include "export_controller.hpp"
 #include "fake_ffmpeg.hpp"
 #include "fake_live_receiver.hpp"
 #include "fake_pointer_confinement.hpp"
@@ -36,6 +37,7 @@
 #include <QQuickItem>
 #include <QSet>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QVariantList>
 #include <QFileInfo>
 #include <QUrl>
@@ -620,14 +622,23 @@ TEST_CASE("Library toolbar on Bible verses", "[ui][library-tools]")
     call(active_tab(panel), "convertChosen", QStringLiteral("freeform"));
     QObject* prompt = opened(w, "SaveAsFreeformDialog");
     CHECK(prompt->property("value").toString().endsWith(QStringLiteral(" (edit)")));
+    call(active_tab(panel), "exportChosen", QStringLiteral("images"));
+    QObject* ask = opened(w, "ExportImagesDialog");
     // Its Bible switched off meanwhile, as from another computer: the passage
-    // asked about is saved all the same.
+    // asked about is saved and exported all the same.
     REQUIRE(facade.bibles()->setBibleEnabled(facade.bibles()->selectedBibleId(), false).isEmpty());
     REQUIRE(facade.bibles()->bibleVerses()->rowCount() == 0);
     const QString saved = saved_as_freeform(facade, prompt);
     CHECK(saved.contains(QStringLiteral("Verse 16")));
     CHECK(saved.contains(QStringLiteral("Verse 17")));
     CHECK_FALSE(saved.contains(QStringLiteral("Verse 18")));
+    QSignalSpy exported(facade.exporter(), &seventhslide::app::ExportController::exportFinished);
+    const QString zip = QString::fromStdString((facade.open_library().media_root() / "verses.zip").string());
+    REQUIRE(QMetaObject::invokeMethod(ask, "chosen", Q_ARG(QString, QString()), Q_ARG(QString, zip)));
+    REQUIRE(wait_until([&] { return !exported.isEmpty(); }, 60000));
+    const auto outcome = exported.front().at(1).toMap();
+    INFO(outcome.value(QStringLiteral("errors")).toStringList().join(QLatin1Char('\n')).toStdString());
+    CHECK(outcome.value(QStringLiteral("ok")).toBool());
 }
 
 TEST_CASE("The Bibles tab's book suggestions sit evenly in their list", "[ui][library-tools]")
