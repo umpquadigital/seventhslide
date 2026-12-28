@@ -23,6 +23,12 @@ constexpr std::size_t k_longest_text = 256;
     return text.size() <= k_longest_text ? text : std::string();
 }
 
+[[nodiscard]] std::string label_in(const json& j, const std::string& key)
+{
+    const auto label = text_in(j, "label");
+    return label.empty() ? key : label;
+}
+
 /// The size ``j`` holds at ``name``; 0 for none.
 [[nodiscard]] int number_in(const json& j, const char* name)
 {
@@ -36,8 +42,8 @@ constexpr std::size_t k_longest_text = 256;
         if (out.size() == k_most_listed) {
             break;
         }
-        if (!text_in(d, "id").empty()) {
-            out.push_back({text_in(d, "id"), text_in(d, "label")});
+        if (const auto id = text_in(d, "id"); !id.empty()) {
+            out.push_back({id, label_in(d, id)});
         }
     }
     return out;
@@ -74,9 +80,8 @@ MachineHardware MachineHardware::from_json(const json& j)
         if (out.displays.size() == k_most_listed) {
             break;
         }
-        if (!text_in(d, "key").empty()) {
-            out.displays.push_back({text_in(d, "key"), text_in(d, "label"), number_in(d, "width"),
-                                    number_in(d, "height")});
+        if (const auto key = text_in(d, "key"); !key.empty()) {
+            out.displays.push_back({key, label_in(d, key), number_in(d, "width"), number_in(d, "height")});
         }
     }
     out.sound = devices_in(j, "sound");

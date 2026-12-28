@@ -217,17 +217,10 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}};
     lobby.hardware.sound = {{"hdmi-0", "HDMI"}};
     lobby.hardware.decklink = {{"deck-0", "DeckLink Mini"}};
-    // A screen it has no label for goes by its key.
-    lobby.hardware.displays.push_back({"serial:L2", "", 1920, 1080});
     record_lobby();
-    const auto screens = editor.displays();
-    REQUIRE(screens.size() == 2);
-    CHECK(screens[0].toMap()
-          == QVariantMap{{QStringLiteral("key"), QStringLiteral("serial:L1")},
-                         {QStringLiteral("label"), QStringLiteral("Lobby TV")}});
-    CHECK(screens[1].toMap().value(QStringLiteral("label")) == QStringLiteral("serial:L2"));
-    lobby.hardware.displays.pop_back();
-    record_lobby();
+    CHECK(editor.displays()
+          == QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("serial:L1")},
+                                      {QStringLiteral("label"), QStringLiteral("Lobby TV")}}});
 
     // What it can have: screens, NDI sources and streams, and a sound device
     // and a DeckLink device as it has them; never a window or a virtual
@@ -324,6 +317,30 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     editor.setMachine(machine);
     facade.set_read_only(true);
     CHECK_FALSE(editor.setName(ndi, QStringLiteral("Out")).isEmpty());
+}
+
+TEST_CASE_METHOD(Lobby, "A machine's screen or device with no label goes by its key", "[app][signage]")
+{
+    lobby.hardware.displays = {{"serial:L1", "Lobby TV", 1920, 1080}, {"serial:L2", "", 1920, 1080}};
+    lobby.hardware.sound = {{"hdmi-0", ""}};
+    lobby.hardware.decklink = {{"deck-0", ""}};
+    record_lobby();
+    CHECK(values_of(editor.displays(), "label")
+          == QStringList{QStringLiteral("Lobby TV"), QStringLiteral("serial:L2")});
+    CHECK(values_of(editor.blackmagicDevices(), "label") == QStringList{QStringLiteral("deck-0")});
+
+    const auto screen = editor.add(machine, QStringLiteral("display")).value(QStringLiteral("id")).toString();
+    const auto deck = editor.add(machine, QStringLiteral("bmd")).value(QStringLiteral("id")).toString();
+    const auto sound = editor.add(machine, QStringLiteral("audio")).value(QStringLiteral("id")).toString();
+    CHECK(values_of(editor.soundDevices(sound), "label") == QStringList{QStringLiteral("hdmi-0")});
+    CHECK(editor.setTarget(screen, QStringLiteral("serial:L2")).isEmpty());
+    CHECK(editor.setTarget(deck, QStringLiteral("deck-0")).isEmpty());
+    CHECK(editor.setSoundDevice(sound, QStringLiteral("hdmi-0")).isEmpty());
+    for (const auto& [id, name] : {std::pair{screen, "serial:L2"}, {deck, "deck-0"}, {sound, "hdmi-0"}}) {
+        INFO(name);
+        CHECK(row(id).value(QStringLiteral("screenLabel")) == QLatin1String(name));
+        CHECK_FALSE(row(id).value(QStringLiteral("missing")).toBool());
+    }
 }
 
 TEST_CASE_METHOD(Lobby, "A machine's destination keeps the part it shows through an edit",

@@ -60,7 +60,8 @@ struct MachineHardware {
 
     [[nodiscard]] nlohmann::json to_json() const;
     /// ``j`` as hardware: what is not of the shape is left out, never
-    /// refused (a later SeventhSlide's report may say more).
+    /// refused (a later SeventhSlide's report may say more). A screen or
+    /// device with no label goes by its key or id.
     [[nodiscard]] static MachineHardware from_json(const nlohmann::json& j);
 };
 
