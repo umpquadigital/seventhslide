@@ -1,20 +1,28 @@
 name: Compiler cache
 description: >-
   Compiles cached between runs (ccache), by the job that uses this. Use it
-  before the job configures: CMake reads its compiler launchers then.
+  before the job configures: CMake reads its compiler launchers then. Use
+  save-compiler-cache after the build.
 
 runs:
   using: composite
   steps:
-    # Keyed by the job. Only main's runs save the cache, which every branch's
-    # runs start from, and it keeps only what this run compiled.
+    # Where the cache is, for this action, save-compiler-cache and ccache.
+    - name: Name the cache's folder
+      shell: bash
+      run: |
+        {
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache"
+          echo "COMPILER_CACHE_SINCE=$(date +%s)"
+        } >> "$GITHUB_ENV"
+
+    # Keyed by the job.
     - name: Restore the compiler cache
       uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
       with:
         key: ${{ runner.os }}-${{ github.job }}
         max-size: 1G
-        evict-old-files: job
-        save: ${{ github.ref == 'refs/heads/main' }}
+        save: false
 
     - name: Compile through it
       shell: bash

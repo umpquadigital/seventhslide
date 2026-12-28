@@ -46,7 +46,7 @@ LISTS = {
         (RELEASE, "dmg", {}),
     ],
     "MSYS2": [
-        (".github/workflows/windows.yml", "build-and-test", {}),
+        (".github/workflows/windows.yml", "build-and-test", {"ccache:p": "the compiler cache"}),
         (RELEASE, "exe", {}),
     ],
 }

@@ -34,7 +34,10 @@ jobs:
             gcc:p cmake:p ninja:p pkgconf:p
             qt6-base:p qt6-declarative:p qt6-httpserver:p qt6-websockets:p
             qt6-svg:p qt6-tools:p qt6-webengine:p
-            mpv:p ffmpeg:p openssl:p
+            mpv:p ffmpeg:p openssl:p ccache:p
+
+      - name: Compiler cache
+        uses: ./.github/actions/compiler-cache
 
       - name: Configure
         run: cmake --preset windows-ci
@@ -42,6 +45,9 @@ jobs:
       - name: Build
         id: build
         run: cmake --build --preset windows-ci --parallel
+
+      - name: Save the compiler cache
+        uses: ./.github/actions/save-compiler-cache
 
       # The program gathered as the installer carries it, and started from
       # there with nothing of MSYS2 on PATH (packaging/windows/check.ps1), as
