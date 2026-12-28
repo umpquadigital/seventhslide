@@ -1,25 +1,41 @@
-// An SRT stream: the rules its few settings follow, and the streamer end to
-// end - waiting for a receiver, or calling one, with the receiver reading
-// what arrives the way OBS or a decoder does.
+// An SRT or RTMP stream: the rules its few settings follow, and the streamer
+// end to end, with a receiver or a server reading what arrives the way OBS, a
+// decoder or a service does.
+
+extern "C" {
+#include <libavformat/avio.h>
+#include <libavutil/log.h>
+}
+
+#include <openssl/pem.h>
+#include <openssl/x509v3.h>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "srt_test_receiver.hpp"
+#include "stream_test_receiver.hpp"
 #include "test_wait.hpp"
 
+#include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 #include <seventhslide/stream/streamer.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 
+#include <QTemporaryDir>
+
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cmath>
 #include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
+#include <fstream>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <numbers>
@@ -29,7 +45,7 @@
 #include <vector>
 
 using namespace seventhslide::stream;
-using seventhslide::test::SrtTestReceiver;
+using seventhslide::test::StreamTestReceiver;
 using namespace std::chrono_literals;
 
 namespace {
@@ -61,6 +77,90 @@ namespace {
     }
     return s;
 }
+
+/// An RTMP stream to ``server``, which a test runs on a free port. Skips the
+/// test where this computer cannot stream so.
+[[nodiscard]] StreamSettings rtmp_to(const std::string& server)
+{
+    if (!rtmp_supported() || usable_encoders(VideoCodec::H264).empty()) {
+        SKIP("this FFmpeg cannot send RTMP, or no H.264 encoder opens here");
+    }
+    auto s = new_stream(StreamKind::Rtmp);
+    s.server = server;
+    s.stream_key = "abc-def?x=1";
+    return s;
+}
+
+/// ``key``'s own certificate as PEM, for the host "localhost" by its
+/// alternative name: OpenSSL 4 reads no other.
+[[nodiscard]] std::string localhost_certificate(const seventhslide::crypto::SigningKey& key)
+{
+    const auto reading = [](const std::string& pem) {
+        return std::unique_ptr<BIO, decltype(&BIO_free)>(
+            BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size())), &BIO_free);
+    };
+    const std::string plain = key.certificate_pem("localhost");
+    const std::string secret = key.pem();
+    const std::unique_ptr<X509, decltype(&X509_free)> certificate(
+        PEM_read_bio_X509(reading(plain).get(), nullptr, nullptr, nullptr), &X509_free);
+    const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> signer(
+        PEM_read_bio_PrivateKey(reading(secret).get(), nullptr, nullptr, nullptr), &EVP_PKEY_free);
+    const std::unique_ptr<X509_EXTENSION, decltype(&X509_EXTENSION_free)> name(
+        X509V3_EXT_conf_nid(nullptr, nullptr, NID_subject_alt_name, "DNS:localhost"),
+        &X509_EXTENSION_free);
+    REQUIRE(certificate);
+    REQUIRE(signer);
+    REQUIRE(name);
+    REQUIRE(X509_add_ext(certificate.get(), name.get(), -1) == 1);
+    REQUIRE(X509_sign(certificate.get(), signer.get(), nullptr) > 0);
+    const std::unique_ptr<BIO, decltype(&BIO_free)> out(BIO_new(BIO_s_mem()), &BIO_free);
+    REQUIRE(PEM_write_bio_X509(out.get(), certificate.get()) == 1);
+    char* text = nullptr;
+    const long size = BIO_get_mem_data(out.get(), &text);
+    return {text, static_cast<std::size_t>(size)};
+}
+
+/// "127.0.0.1:port", the port free.
+[[nodiscard]] std::string free_server()
+{
+    const int port = seventhslide::test::free_tcp_port();
+    REQUIRE(port > 0);
+    return "127.0.0.1:" + std::to_string(port);
+}
+
+/// FFmpeg's RTMP server takes any application and key, and says in its log
+/// when they are not those it was opened with.
+class RtmpServerLog {
+public:
+    RtmpServerLog()
+    {
+        const std::lock_guard lock(mu_);
+        wrong_ = false;
+        av_log_set_callback(&RtmpServerLog::line);
+    }
+    ~RtmpServerLog() { av_log_set_callback(&av_log_default_callback); }
+
+    [[nodiscard]] static bool wrong_address()
+    {
+        const std::lock_guard lock(mu_);
+        return wrong_;
+    }
+
+private:
+    static void line(void*, int, const char* format, va_list args)
+    {
+        std::array<char, 512> text{};
+        std::vsnprintf(text.data(), text.size(), format, args);
+        const std::string_view said(text.data());
+        if (said.starts_with("Unexpected stream") || said.starts_with("App field don't match")) {
+            const std::lock_guard lock(mu_);
+            wrong_ = true;
+        }
+    }
+
+    static inline std::mutex mu_;
+    static inline bool wrong_ = false;
+};
 
 using seventhslide::test::wait_until;
 
@@ -171,6 +271,35 @@ TEST_CASE("Stream settings check what the operator gave", "[stream]")
     CHECK(validate(s).empty());
 }
 
+TEST_CASE("An RTMP stream's settings are its server's address and its key", "[stream]")
+{
+    auto s = new_stream(StreamKind::Rtmp);
+    // The one codec every service takes.
+    CHECK(s.codec == VideoCodec::H264);
+    // Saved one at a time; it is sent only with both.
+    CHECK(validate(s).empty());
+    CHECK(address_text(s).empty());
+    CHECK(missing_to_send(s) == "Enter the server to stream to.");
+    s.server = "rtmps://a.rtmps.youtube.com/live2";
+    CHECK(validate(s).empty());
+    CHECK(missing_to_send(s) == "Enter the stream key.");
+    s.stream_key = "abcd-efgh";
+    CHECK(missing_to_send(s).empty());
+
+    for (const char* wrong : {"a.rtmps.youtube.com/live2", "https://youtube.com", "rtmp://",
+                              "rtmp:///live2", "rtmp://a host/live2"}) {
+        INFO(wrong);
+        s.server = wrong;
+        CHECK_FALSE(validate(s).empty());
+    }
+
+    // Shown and told without what may be secret: some services put the key
+    // in the path, some servers want a login.
+    s.server = "rtmp://user:secret@live.example.com:1936/app/secret?secret";
+    CHECK(validate(s).empty());
+    CHECK(address_text(s) == "rtmp://live.example.com:1936");
+}
+
 TEST_CASE("A stream's preset trades delay for reliability and bandwidth", "[stream]")
 {
     CHECK(latency_ms(StreamPreset::LowDelay) < latency_ms(StreamPreset::Reliable));
@@ -250,7 +379,7 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     streamer.submit_picture(picture.data(), 320, 180, 320 * 4);
     push_tone(streamer, 4800);
 
-    SrtTestReceiver receiver;
+    StreamTestReceiver receiver;
     REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
                           {{"mode", "caller"}}, 15s));
     CHECK(streamer.status().state == StreamState::Sending);
@@ -288,7 +417,7 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
             Streamer streamer;
             std::string error;
             REQUIRE(streamer.start(s, w, h, error));
-            SrtTestReceiver receiver;
+            StreamTestReceiver receiver;
             REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(s.port),
                                   {{"mode", "caller"}}, 15s));
             INFO(streamer.status().encoder.name << " at " << w << "x" << h);
@@ -315,7 +444,7 @@ TEST_CASE("A stream is sent at its destination's frame rate", "[stream][live]")
     Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error, rate));
-    SrtTestReceiver receiver;
+    StreamTestReceiver receiver;
     REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
                           {{"mode", "caller"}}, 15s));
     // 29.97 as NTSC has it, to the last place.
@@ -339,7 +468,7 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
     CHECK(streamer.status().error.find("srt://127.0.0.1") != std::string::npos);
 
     // The receiver comes up: the next try reaches it.
-    SrtTestReceiver receiver;
+    StreamTestReceiver receiver;
     REQUIRE(receiver.open("srt://0.0.0.0:" + std::to_string(settings.port),
                           {{"mode", "listener"}}, 20s));
     CHECK(wait_until([&] { return streamer.status().state == StreamState::Sending; }, 5s));
@@ -357,12 +486,119 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
     REQUIRE(streamer.start(settings, 320, 180, error));
     const std::string url = "srt://127.0.0.1:" + std::to_string(settings.port);
     {
-        SrtTestReceiver wrong;
+        StreamTestReceiver wrong;
         CHECK_FALSE(wrong.open(url, {{"mode", "caller"}, {"passphrase", "not the passphrase"}}, 5s));
     }
-    SrtTestReceiver right;
+    StreamTestReceiver right;
     REQUIRE(right.open(url, {{"mode", "caller"}, {"passphrase", settings.passphrase}}, 15s));
     CHECK(right.read_until(11, 0, long_enough()).video > 10);
+}
+
+TEST_CASE("An RTMP stream reaches its server's application with its key", "[stream][live]")
+{
+    const std::string host = free_server();
+    // As services give it, some with a slash after it.
+    const auto settings = rtmp_to("rtmp://" + host + "/live2/");
+    // The last two: what the server would say of another key or application.
+    const std::string expected = GENERATE("live2/abc-def?x=1", "live2/other", "other/abc-def?x=1");
+    INFO("a server expecting " << expected);
+    const RtmpServerLog log;
+
+    Streamer streamer(Streamer::Options{.retry_after_ms = 200});
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    // Nobody there yet: it says so, without the key, and keeps trying.
+    REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Retrying; }, 10s));
+    CHECK(streamer.status().error
+          == "rtmp://" + host + " cannot be reached or refused the stream. "
+             "Check the server and the stream key.");
+
+    const std::vector<std::uint8_t> white(320 * 180 * 4, 0xFF);
+    streamer.submit_picture(white.data(), 320, 180, 320 * 4);
+    push_tone(streamer, 4800);
+    auto server = std::make_unique<StreamTestReceiver>();
+    REQUIRE(server->open("rtmp://" + host + "/" + expected, {{"listen", "1"}}, 20s));
+    CHECK(streamer.status().state == StreamState::Sending);
+    CHECK(log.wrong_address() == (expected != "live2/abc-def?x=1"));
+    CHECK(server->info().video_codec == "h264");
+    CHECK(server->info().width == 320);
+    CHECK(server->info().height == 180);
+    CHECK(server->info().audio_codec == "aac");
+    CHECK(server->info().sample_rate == 48000);
+    const auto counts = server->read_until(20, 20, long_enough());
+    CHECK(counts.video >= 20);
+    CHECK(counts.audio >= 20);
+    CHECK(server->first_picture_luma(long_enough()).value_or(0) > 200);
+
+    // Ended by the server so soon, the key is the likely reason.
+    server.reset();
+    REQUIRE(wait_until(
+        [&] { return streamer.status().error.find("ended the stream") != std::string::npos; },
+        long_enough()));
+    CHECK(streamer.status().error.find("abc-def") == std::string::npos);
+}
+
+TEST_CASE("An RTMP server that does not answer is given up on", "[stream][live]")
+{
+    // The system takes the connection; nothing reads it.
+    QTcpServer silent;
+    REQUIRE(silent.listen(QHostAddress::LocalHost));
+    const auto settings =
+        rtmp_to("rtmp://127.0.0.1:" + std::to_string(silent.serverPort()) + "/live");
+    Streamer streamer(Streamer::Options{.rtmp_timeout_ms = 500});
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    CHECK(wait_until([&] { return streamer.status().state == StreamState::Retrying; },
+                     long_enough()));
+}
+
+TEST_CASE("An RTMPS server is sent a stream only when its certificate is trusted", "[stream][live]")
+{
+    const bool trusted = GENERATE(true, false);
+    INFO((trusted ? "trusted" : "not trusted"));
+    const std::string port = std::to_string(seventhslide::test::free_tcp_port());
+    const auto settings = rtmp_to("rtmps://localhost:" + port + "/live");
+
+    const QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::string certificate = dir.filePath(QStringLiteral("cert.pem")).toStdString();
+    const std::string key = dir.filePath(QStringLiteral("key.pem")).toStdString();
+    const auto made = seventhslide::crypto::SigningKey::generate();
+    std::ofstream(certificate) << localhost_certificate(made);
+    std::ofstream(key) << made.pem();
+
+    // What the server is sent, once it has shown its certificate.
+    auto sent = std::async(std::launch::async, [&] {
+        const auto until = std::chrono::steady_clock::now() + long_enough();
+        const AVIOInterruptCB interrupt{
+            [](void* end) {
+                return std::chrono::steady_clock::now()
+                               > *static_cast<const std::chrono::steady_clock::time_point*>(end)
+                           ? 1
+                           : 0;
+            },
+            const_cast<std::chrono::steady_clock::time_point*>(&until)};
+        AVDictionary* options = nullptr;
+        av_dict_set(&options, "listen", "1", 0);
+        av_dict_set(&options, "cert_file", certificate.c_str(), 0);
+        av_dict_set(&options, "key_file", key.c_str(), 0);
+        // The stream has no certificate to show.
+        av_dict_set(&options, "tls_verify", "0", 0);
+        AVIOContext* io = nullptr;
+        std::uint8_t first = 0;
+        const bool some =
+            avio_open2(&io, ("tls://127.0.0.1:" + port).c_str(), AVIO_FLAG_READ, &interrupt, &options) >= 0
+            && avio_read(io, &first, 1) == 1;
+        av_dict_free(&options);
+        avio_closep(&io);
+        return some;
+    });
+    Streamer streamer(Streamer::Options{
+        .retry_after_ms = 200,
+        .certificates = [&] { return trusted ? certificate : std::string(); }});
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    CHECK(sent.get() == trusted);
 }
 
 TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
@@ -371,8 +607,8 @@ TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
     const auto kept_settings = streamable(SrtMode::Listener);
     Streamer stopped;
     Streamer kept;
-    SrtTestReceiver of_stopped;
-    SrtTestReceiver of_kept;
+    StreamTestReceiver of_stopped;
+    StreamTestReceiver of_kept;
     std::string error;
     REQUIRE(stopped.start(stopped_settings, 320, 180, error));
     REQUIRE(kept.start(kept_settings, 320, 180, error));
@@ -404,7 +640,7 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
     };
     grey(0xE0);  // luma 208
     {
-        SrtTestReceiver first;
+        StreamTestReceiver first;
         REQUIRE(first.open(url, {{"mode", "caller"}}, 15s));
         const auto luma = first.first_picture_luma(long_enough());
         REQUIRE(luma.has_value());
@@ -422,10 +658,10 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
     REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Waiting; },
                        long_enough()));
     // It listens a moment after saying so: tried until it answers.
-    std::unique_ptr<SrtTestReceiver> second;
+    std::unique_ptr<StreamTestReceiver> second;
     REQUIRE(wait_until(
         [&] {
-            second = std::make_unique<SrtTestReceiver>();
+            second = std::make_unique<StreamTestReceiver>();
             return second->open(url, {{"mode", "caller"}}, 5s);
         },
         long_enough()));
@@ -467,7 +703,7 @@ TEST_CASE("Stopping a stream does not wait for a connection that will not end", 
     streamer.set_status_listener([&] { ++told; });
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
-    SrtTestReceiver receiver;
+    StreamTestReceiver receiver;
     if (sending) {
         REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(settings.port),
                               {{"mode", "caller"}}, 15s));

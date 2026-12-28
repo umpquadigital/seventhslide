@@ -3316,13 +3316,13 @@
                   "type": "string"
                 },
                 {
-                  "description": "What it is: display (a full screen), window, audio (a sound device), ndi, syphon, srt, bmd (Blackmagic) or vcam (a virtual camera).",
+                  "description": "What it is: display (a full screen), window, audio (a sound device), ndi, syphon, srt, rtmp, bmd (Blackmagic) or vcam (a virtual camera).",
                   "name": "type",
                   "nullable": false,
                   "type": "string"
                 },
                 {
-                  "description": "The screen, device, NDI or Syphon name, or SRT address it sends to; null for a window, and where none is chosen.",
+                  "description": "The screen, device, NDI or Syphon name, or stream's address it sends to; null for a window, and where none is chosen.",
                   "name": "target",
                   "nullable": true,
                   "type": "string"

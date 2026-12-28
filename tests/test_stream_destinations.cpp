@@ -1,5 +1,6 @@
-// SRT destinations: what a new one is, how its stream settings are checked
-// and kept, and a live one whose row follows its stream (waiting, sending).
+// SRT and RTMP destinations: what a new one is, how its stream settings are
+// checked and kept, and a live one whose row follows its stream (waiting,
+// sending).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,21 +10,26 @@
 #include "lan_addresses.hpp"
 #include "output_host_test_helpers.hpp"
 #include "row_values.hpp"
-#include "srt_test_receiver.hpp"
+#include "stream_test_receiver.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/render/output_window_host.hpp>
+#include <seventhslide/render/stream_output.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
 
+#include <QJsonDocument>
 #include <QSignalSpy>
+#include <QSslCertificate>
+#include <QSslConfiguration>
 #include <QStringList>
 #include <QVariantMap>
 
 #include <chrono>
 #include <string>
 
+using seventhslide::render::DestinationKind;
 using seventhslide::render::OutputWindowHost;
 using seventhslide::stream::SrtMode;
 using seventhslide::stream::StreamSettings;
@@ -144,6 +150,87 @@ TEST_CASE("An SRT destination's stream settings are checked and kept with it",
     CHECK(reloaded.registry().find(QStringLiteral("s"))->stream == d->stream);
 }
 
+TEST_CASE("An RTMP destination has its server and key, and shows only the server",
+          "[render][rtmp][destinations]")
+{
+    namespace stream = seventhslide::stream;
+    if (!stream::rtmp_supported()) {
+        SKIP("this FFmpeg cannot send RTMP");
+    }
+    OutputWindowHost host;
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("rtmp"));
+    const auto* d = host.registry().find(id);
+    CHECK(d->stream == stream::new_stream(stream::StreamKind::Rtmp));
+    CHECK(d->target_key.isEmpty());
+    CHECK(d->audio);
+    CHECK(row_of(host, id).value(QStringLiteral("sizable")).toBool());
+    CHECK(row_of(host, id).value(QStringLiteral("audioCapable")).toBool());
+
+    // Given one at a time; it goes on only with both. Pasted with a space.
+    const auto change = [&](const QString& of, const char* what, const QString& to) {
+        const auto changed = seventhslide::app::stream_settings_from(
+            {{QLatin1String(what), to}}, host.registry().find(of)->stream);
+        return host.set_destination_stream(of, *changed);
+    };
+    CHECK_FALSE(host.set_destination_enabled(id, true));
+    CHECK(host.last_error() == QStringLiteral("Enter the server to stream to."));
+    CHECK_FALSE(change(id, "server", QStringLiteral("live.example.com")));
+    REQUIRE(change(id, "server", QStringLiteral(" rtmps://live.example.com/app ")));
+    CHECK_FALSE(host.set_destination_enabled(id, true));
+    CHECK(host.last_error() == QStringLiteral("Enter the stream key."));
+    REQUIRE(change(id, "streamKey", QStringLiteral("secret-key\n")));
+    CHECK(d->stream.stream_key == "secret-key");
+    CHECK(d->target_key == QStringLiteral("rtmps://live.example.com"));
+
+    const auto row = row_of(host, id);
+    const auto shown = row.value(QStringLiteral("stream")).toMap();
+    CHECK(shown.value(QStringLiteral("server")).toString() == QStringLiteral("rtmps://live.example.com/app"));
+    CHECK(shown.value(QStringLiteral("hasKey")).toBool());
+    CHECK_FALSE(QJsonDocument::fromVariant(row).toJson().contains("secret-key"));
+
+    // Not another kind's settings.
+    CHECK_FALSE(host.set_destination_stream(id, StreamSettings{}));
+}
+
+TEST_CASE("Two RTMP destinations stream to one server at once", "[render][rtmp][destinations]")
+{
+    OutputWindowHost host;
+    const nlohmann::json stream{{"stream", {{"server", "rtmp://127.0.0.1:1/live"}, {"stream_key", "a"}}}};
+    host.replace_destinations(nlohmann::json::array(
+        {destination_record("a", "rtmp", stream), destination_record("b", "rtmp", stream)}));
+    const auto& registry = host.registry();
+    CHECK(registry.others_on_target(DestinationKind::Rtmp, QStringLiteral("rtmp://127.0.0.1:1"),
+                                    QStringLiteral("a"))
+              .isEmpty());
+}
+
+TEST_CASE("An RTMP destination's copy has its server, and needs a key of its own",
+          "[render][rtmp][destinations]")
+{
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({destination_record(
+        "a", "rtmp",
+        {{"stream", {{"server", "rtmps://live.example.com/app"}, {"stream_key", "secret-key"},
+                     {"bitrate_kbps", 6000}}}})}));
+    const auto* copy = host.registry().find(host.duplicate_destination(QStringLiteral("a")));
+    REQUIRE(copy != nullptr);
+    auto expected = host.registry().find(QStringLiteral("a"))->stream;
+    REQUIRE(expected.stream_key == "secret-key");
+    expected.stream_key.clear();
+    CHECK(copy->stream == expected);
+    CHECK(copy->target_key == QStringLiteral("rtmps://live.example.com"));
+}
+
+TEST_CASE("The certificates the system trusts are there for FFmpeg to read", "[render][rtmp]")
+{
+    const auto trusted = QSslConfiguration::systemCaCertificates();
+    if (trusted.isEmpty()) {
+        SKIP("this system has none, or Qt cannot read them");
+    }
+    const auto file = QString::fromStdString(seventhslide::render::system_certificates_file());
+    CHECK(QSslCertificate::fromPath(file).size() == trusted.size());
+}
+
 TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live]")
 {
     namespace stream = seventhslide::stream;
@@ -178,7 +265,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     const auto waiting = row_of(host, id).value(QStringLiteral("stream")).toMap();
     CHECK(waiting.value(QStringLiteral("reachAt")).toStringList() == reach);
 
-    seventhslide::test::SrtTestReceiver receiver;
+    seventhslide::test::StreamTestReceiver receiver;
     REQUIRE(receiver.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
     REQUIRE(wait_until([&] { return state() == QStringLiteral("sending"); }, 5000));
     CHECK_FALSE(host.sink_status(id).encoder.isEmpty());
@@ -191,7 +278,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     white.background.color = "#ffffff";
     host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(white));
     REQUIRE(host.set_destination_frame_rate(id, 60));
-    seventhslide::test::SrtTestReceiver again;
+    seventhslide::test::StreamTestReceiver again;
     REQUIRE(again.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
     CHECK(again.info().frame_rate == 60);
     CHECK(again.info().width == 640);
@@ -202,7 +289,7 @@ TEST_CASE("A live SRT destination's row follows its stream", "[render][srt][live
     // A part of the output is sent at the part's size.
     using seventhslide::render::PartShown;
     REQUIRE(host.set_destination_part(id, {.shown = PartShown::Grid, .grid = {.columns = 2, .rows = 1}}));
-    seventhslide::test::SrtTestReceiver half;
+    seventhslide::test::StreamTestReceiver half;
     REQUIRE(half.open("srt://127.0.0.1:" + std::to_string(s.port), {{"mode", "caller"}}, 15s));
     CHECK(half.info().width == 320);
     CHECK(half.info().height == 360);

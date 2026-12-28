@@ -398,6 +398,14 @@ the draft. Then publish it.
 SRT output needs an FFmpeg built with libsrt (`--enable-libsrt`). Ubuntu's
 FFmpeg has it; Homebrew's doesn't.
 
+### RTMP
+
+RTMP and RTMPS output needs an FFmpeg built with TLS and without librtmp, which
+checks no certificate. Fedora's, Ubuntu's and Homebrew's are; MSYS2's isn't, so
+there is no RTMP output on Windows. An FFmpeg older than 8.0 built
+with OpenSSL doesn't check that the certificate is that server's own; one built
+with GnuTLS does.
+
 ### Blackmagic DeckLink
 
 The DeckLink SDK 16.6 headers are vendored in `third_party/decklink`. On

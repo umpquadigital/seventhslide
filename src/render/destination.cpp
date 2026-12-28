@@ -20,12 +20,13 @@ namespace seventhslide::render {
 namespace {
 
 /// In ``DestinationKind`` order.
-constexpr std::array<DestinationKindInfo, 8> k_kinds{{
+constexpr std::array<DestinationKindInfo, 9> k_kinds{{
     {DestinationKind::Display, "display", "Display", true, true, true, false},
     {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true},
     {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false},
     {DestinationKind::Vcam, "vcam", "Virtual camera", false, true, true, false},
-    {DestinationKind::Srt, "srt", "SRT", false, true, true, false},
+    {DestinationKind::Srt, "srt", "SRT", false, true, true, false, stream::StreamKind::Srt},
+    {DestinationKind::Rtmp, "rtmp", "RTMP", false, true, true, false, stream::StreamKind::Rtmp},
     {DestinationKind::Window, "window", "Window", true, true, true, false},
     {DestinationKind::Audio, "audio", "Sound device", false, false, false, false},
     {DestinationKind::Syphon, "syphon", "Syphon", false, true, true, false},
@@ -71,6 +72,8 @@ bool destination_kind_available(DestinationKind kind)
         return virtual_camera_implemented();
     case DestinationKind::Srt:
         return stream::srt_supported();
+    case DestinationKind::Rtmp:
+        return stream::rtmp_supported();
     case DestinationKind::Syphon:
         return syphon_implemented();
     case DestinationKind::Display:
@@ -192,7 +195,7 @@ bool destination_kind_carries_audio(DestinationKind kind)
         return virtual_camera_implemented() && pipewire;
     }
     return kind == DestinationKind::Ndi || kind == DestinationKind::Bmd
-           || kind == DestinationKind::Srt;
+           || destination_kind_info(kind).stream.has_value();
 }
 
 bool destination_kind_is_source(DestinationKind kind)

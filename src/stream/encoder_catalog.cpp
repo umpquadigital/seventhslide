@@ -7,6 +7,7 @@
 
 extern "C" {
 #include <libavformat/avio.h>
+#include <libavutil/opt.h>
 }
 
 #include <cstring>
@@ -17,6 +18,19 @@ extern "C" {
 #include <utility>
 
 namespace seventhslide::stream {
+
+namespace {
+
+/// FFmpeg's ``protocol`` ("rtmp", "rtmps") is its own, which has a ``listen``
+/// option, and not librtmp's in its place.
+bool sends_itself(const char* protocol)
+{
+    const AVClass* options = avio_protocol_get_class(protocol);
+    return options != nullptr
+           && av_opt_find(&options, "listen", nullptr, 0, AV_OPT_SEARCH_FAKE_OBJ) != nullptr;
+}
+
+}  // namespace
 
 bool srt_supported()
 {
@@ -30,6 +44,12 @@ bool srt_supported()
         }
         return false;
     }();
+    return supported;
+}
+
+bool rtmp_supported()
+{
+    static const bool supported = sends_itself("rtmp") && sends_itself("rtmps");
     return supported;
 }
 

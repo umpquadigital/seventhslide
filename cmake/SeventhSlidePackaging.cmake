@@ -13,7 +13,7 @@ set(CPACK_PACKAGE_NAME "seventhslide")
 set(CPACK_PACKAGE_VENDOR "SeventhSlide")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Presentation software for churches, schools and events")
 set(CPACK_PACKAGE_DESCRIPTION "Songs, Bible passages, slides, images and video, sent to \
-any number of outputs: displays, desktop windows, virtual cameras, NDI, Blackmagic and SRT.")
+any number of outputs: displays, desktop windows, virtual cameras, NDI, Blackmagic, SRT and RTMP.")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://seventhslide.org")
 # Who answers for the packages: the deb's Maintainer field.
 set(CPACK_PACKAGE_CONTACT "SeventhSlide <webmaster@seventhslide.org>")

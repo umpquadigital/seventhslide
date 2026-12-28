@@ -38,9 +38,9 @@ public:
     /// target of its kind nothing else uses, with a title of its own.
     Destination& add(const QString& output_id, DestinationKind kind);
     /// Add a disabled copy of ``dest_id``, last, with what it cannot share its
-    /// own: its title, source name and the port it waits on for a
-    /// receiver, and no ``audio_device``. It is still on the same screen or
-    /// device (``move_to_unused``). Null when there is no such destination.
+    /// own: its title, source name and the port it waits on for a receiver,
+    /// and no ``audio_device`` or stream key. It is still on the same screen
+    /// or device (``move_to_unused``). Null when there is no such destination.
     Destination* duplicate(const QString& dest_id);
     void remove(const QString& dest_id);
     /// Move ``dest_id`` past the next destination of its own output, up

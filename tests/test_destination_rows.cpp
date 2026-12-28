@@ -43,6 +43,7 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
     CHECK(types
           == QStringList{QStringLiteral("display"), QStringLiteral("window"), QStringLiteral("audio"),
                          QStringLiteral("ndi"), QStringLiteral("syphon"), QStringLiteral("srt"),
+                         QStringLiteral("rtmp"),
                          QStringLiteral("bmd"), QStringLiteral("vcam")});
 
     const auto shown = [](DestinationKind kind) {
@@ -55,6 +56,7 @@ TEST_CASE("The add-destination menu lists every kind in its order, each with its
     CHECK(shown(DestinationKind::Ndi) == QStringList{"NDI", "ndi"});
     CHECK(shown(DestinationKind::Syphon) == QStringList{"Syphon", "export"});
     CHECK(shown(DestinationKind::Srt) == QStringList{"SRT", "cast"});
+    CHECK(shown(DestinationKind::Rtmp) == QStringList{"RTMP", "globe"});
     CHECK(shown(DestinationKind::Bmd) == QStringList{"Blackmagic", "bmd"});
     CHECK(shown(DestinationKind::Vcam) == QStringList{"Virtual camera", "video"});
 }

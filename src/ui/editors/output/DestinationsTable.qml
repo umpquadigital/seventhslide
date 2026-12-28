@@ -69,6 +69,8 @@ Item {
             return qsTr("Install the NDI® runtime to send over the network.")
         if (type === "srt")
             return qsTr("This build's FFmpeg was made without SRT (libsrt).")
+        if (type === "rtmp")
+            return qsTr("This build's FFmpeg cannot send RTMP securely.")
         return qsTr("Not available on this computer.")
     }
 
@@ -408,7 +410,7 @@ Item {
 
                             OutputStreamSettings {
                                 id: streamSettings
-                                visible: panel.destType === "srt"
+                                visible: !!panel.dest?.stream
                                 width: parent.width
                                 dialog: panel.dialog
                                 dest: panel.dest
@@ -638,7 +640,7 @@ Item {
                                       : qsTr("The device picked is not connected.")
                             }
                             Note {
-                                visible: panel.destType === "srt" && panel.dialog.streamCodecs.length > 0
+                                visible: !!panel.dest?.stream && panel.dialog.streamCodecs.length > 0
                                          && panel.dialog.streamCodecOptions().length === 0
                                 text: qsTr("No H.264 or H.265 encoder works on this computer, so it cannot stream.")
                             }

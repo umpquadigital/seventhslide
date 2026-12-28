@@ -66,8 +66,9 @@ public:
     /// output ``output_id``. Returns {id} or {error}.
     Q_INVOKABLE virtual QVariantMap add(const QString& output_id, const QString& type) = 0;
     /// Add a copy of ``dest_id``, switched off, with its settings but a name
-    /// of its own, no sound device beside a picture, and a screen or device no
-    /// other has where there is one. Returns {id} or {error}.
+    /// of its own, no sound device beside a picture or stream key, and a
+    /// screen or device no other has where there is one. Returns {id} or
+    /// {error}.
     Q_INVOKABLE virtual QVariantMap duplicate(const QString& dest_id) = 0;
     Q_INVOKABLE virtual QString remove(const QString& dest_id) = 0;
     /// Move a destination up (``step`` < 0) or down its output's list.
@@ -113,13 +114,13 @@ public:
     Q_INVOKABLE virtual QString setRotation(const QString& dest_id, int degrees) = 0;
     /// A window on the desktop: keep its output's shape as it is resized.
     Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
-    /// SRT: what changed of how it streams, by a row's ``stream`` names and
-    /// "passphrase".
+    /// SRT and RTMP: what changed of how it streams, by a row's ``stream``
+    /// names, "passphrase" and "streamKey".
     Q_INVOKABLE virtual QString setStream(const QString& dest_id, const QVariantMap& changes) = 0;
-    /// The video codecs an SRT stream can use (stream_codec_rows); empty
+    /// The video codecs a stream can use (stream_codec_rows); empty
     /// until known, then ``streamCodecsReady``.
     Q_INVOKABLE [[nodiscard]] virtual QVariantList streamCodecs() const = 0;
-    /// The bitrate Automatic picks for SRT destination ``dest_id`` and a
+    /// The bitrate Automatic picks for stream ``dest_id`` and a
     /// picture ``width`` x ``height``, in kb/s; 0 for no such destination.
     Q_INVOKABLE [[nodiscard]] virtual int automaticBitrate(const QString& dest_id, int width,
                                                            int height) const = 0;

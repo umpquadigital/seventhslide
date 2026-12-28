@@ -118,7 +118,7 @@ ModalWindow {
                     title: qsTr("Destinations")
                     text: qsTr("Where this output’s picture goes: a monitor or projector, a window on "
                                + "the desktop, an NDI® source on the network, a Syphon source for other "
-                               + "macOS apps, an SRT stream, a Blackmagic card or a virtual camera.")
+                               + "macOS apps, an SRT or RTMP stream, a Blackmagic card or a virtual camera.")
                 }
 
                 DestinationsTable {

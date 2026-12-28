@@ -223,6 +223,7 @@ try {
             break;
         case DestinationKind::Ndi:
         case DestinationKind::Srt:
+        case DestinationKind::Rtmp:
             there = d.target_key;
             break;
         case DestinationKind::Syphon:
@@ -232,7 +233,7 @@ try {
         }
         // An NDI source or a stream is a name or an address: nothing to be
         // plugged in.
-        const bool named = d.kind == DestinationKind::Ndi || d.kind == DestinationKind::Srt;
+        const bool named = d.kind == DestinationKind::Ndi || render::destination_kind_info(d.kind).stream;
         row.insert(QStringLiteral("screenLabel"), there.isEmpty() ? d.label : there);
         row.insert(QStringLiteral("missing"), !named && there.isEmpty());
         row.insert(QStringLiteral("live"), false);
@@ -412,8 +413,10 @@ QVariantList MachineDestinations::types() const
     const auto hardware = machines_.hardware(machine_.toStdString());
     QVariantList out;
     for (const auto kind : k_destination_menu_kinds) {
+        // Its settings reach it through the library, which keeps them as
+        // text: no place for an RTMP stream's key.
         const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam
-                           && kind != DestinationKind::Syphon;
+                           && kind != DestinationKind::Syphon && kind != DestinationKind::Rtmp;
         // Why the machine cannot have one; empty when it can.
         QString lacks;
         if (kind == DestinationKind::Bmd && hardware.decklink.empty()) {

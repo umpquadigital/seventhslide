@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 namespace seventhslide::stream {
 namespace {
@@ -30,7 +31,62 @@ constexpr std::size_t k_passphrase_max = 79;
 constexpr int k_min_bitrate_kbps = 500;
 constexpr int k_max_bitrate_kbps = 50'000;
 
+/// ``server``'s host and port, without its login; empty when it is not an
+/// RTMP address.
+std::string_view rtmp_host(std::string_view server)
+{
+    const auto scheme = server.find("://");
+    if (scheme == std::string_view::npos
+        || (server.substr(0, scheme) != "rtmp" && server.substr(0, scheme) != "rtmps")) {
+        return {};
+    }
+    server.remove_prefix(scheme + 3);
+    server = server.substr(0, server.find_first_of("/?#"));
+    const auto login = server.rfind('@');
+    return login == std::string_view::npos ? server : server.substr(login + 1);
+}
+
+std::string validate_srt(const StreamSettings& settings)
+{
+    if (settings.port < 1 || settings.port > 65535) {
+        return "The port must be a number from 1 to 65535.";
+    }
+    // Only a caller's is used. One colon is a port typed into the address;
+    // IPv6 has several.
+    if (settings.mode == SrtMode::Caller
+        && (settings.host.find_first_of(" /?#@") != std::string::npos
+            || std::count(settings.host.begin(), settings.host.end(), ':') == 1)) {
+        return "Enter the address as a host name or IP address, without srt:// or a port.";
+    }
+    if (!settings.passphrase.empty()
+        && (settings.passphrase.size() < k_passphrase_min
+            || settings.passphrase.size() > k_passphrase_max)) {
+        return "A passphrase must be 10 to 79 characters long.";
+    }
+    return {};
+}
+
+std::string validate_rtmp(const StreamSettings& settings)
+{
+    if (!settings.server.empty()
+        && (rtmp_host(settings.server).empty() || settings.server.find(' ') != std::string::npos)) {
+        return "Enter the server as the service gives it, starting with rtmp:// or rtmps://.";
+    }
+    return {};
+}
+
 }  // namespace
+
+StreamSettings new_stream(StreamKind kind)
+{
+    StreamSettings s;
+    s.kind = kind;
+    if (kind == StreamKind::Rtmp) {
+        s.preset = StreamPreset::Reliable;
+        s.codec = VideoCodec::H264;
+    }
+    return s;
+}
 
 std::string_view mode_name(SrtMode mode)
 {
@@ -64,31 +120,22 @@ std::optional<VideoCodec> codec_from_name(std::string_view name)
 
 std::string validate(const StreamSettings& settings)
 {
-    if (settings.port < 1 || settings.port > 65535) {
-        return "The port must be a number from 1 to 65535.";
-    }
-    // Only a caller's is used. One colon is a port typed into the address;
-    // IPv6 has several.
-    if (settings.mode == SrtMode::Caller
-        && (settings.host.find_first_of(" /?#@") != std::string::npos
-            || std::count(settings.host.begin(), settings.host.end(), ':') == 1)) {
-        return "Enter the address as a host name or IP address, without srt:// or a port.";
-    }
-    if (!settings.passphrase.empty()
-        && (settings.passphrase.size() < k_passphrase_min
-            || settings.passphrase.size() > k_passphrase_max)) {
-        return "A passphrase must be 10 to 79 characters long.";
-    }
     if (settings.bitrate_kbps != 0
         && (settings.bitrate_kbps < k_min_bitrate_kbps
             || settings.bitrate_kbps > k_max_bitrate_kbps)) {
         return "The bitrate must be from 0.5 to 50 Mb/s.";
     }
-    return {};
+    return settings.kind == StreamKind::Rtmp ? validate_rtmp(settings) : validate_srt(settings);
 }
 
 std::string missing_to_send(const StreamSettings& settings)
 {
+    if (settings.kind == StreamKind::Rtmp) {
+        if (settings.server.empty()) {
+            return "Enter the server to stream to.";
+        }
+        return settings.stream_key.empty() ? "Enter the stream key." : "";
+    }
     if (settings.mode == SrtMode::Caller && settings.host.empty()) {
         return "Enter the address of the receiver to send to.";
     }
@@ -140,6 +187,12 @@ int bitrate_kbps(const StreamSettings& settings, int width, int height, double f
 
 std::string address_text(const StreamSettings& settings)
 {
+    if (settings.kind == StreamKind::Rtmp) {
+        const auto host = rtmp_host(settings.server);
+        return host.empty() ? std::string()
+                            : settings.server.substr(0, settings.server.find("://") + 3)
+                                  + std::string(host);
+    }
     const std::string port = std::to_string(settings.port);
     if (settings.mode == SrtMode::Listener) {
         return "srt://:" + port;

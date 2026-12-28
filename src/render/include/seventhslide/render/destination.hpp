@@ -1,8 +1,8 @@
 #pragma once
 
 // One place an output is sent: a screen, a window on the desktop, an NDI or
-// Syphon source, a DeckLink output, a virtual camera, an SRT stream or a sound
-// device. The record and what each kind is.
+// Syphon source, a DeckLink output, a virtual camera, an SRT or RTMP stream or
+// a sound device. The record and what each kind is.
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
@@ -22,7 +22,7 @@ namespace seventhslide::render {
 /// ``Window`` is an ordinary window on the desktop, which the operator moves
 /// and resizes; ``Display`` covers a whole screen. ``Audio`` is a sound
 /// device (a sound card, an audio interface) playing the output's mix alone.
-enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Window, Audio, Syphon };
+enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Rtmp, Window, Audio, Syphon };
 
 struct DestinationKindInfo {
     DestinationKind kind;
@@ -43,11 +43,13 @@ struct DestinationKindInfo {
     /// Can be sent as sound alone (its ``video`` off): NDI only, as a sound
     /// device has no picture to leave out.
     bool sound_alone;
+    /// What a StreamSink sends it as (its ``stream``); none for the rest.
+    std::optional<stream::StreamKind> stream = std::nullopt;
 };
 [[nodiscard]] const DestinationKindInfo& destination_kind_info(DestinationKind kind);
 
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
-/// "vcam", "srt", "window", "audio", "syphon".
+/// "vcam", "srt", "rtmp", "window", "audio", "syphon".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
 /// Its sound plays on a sound device of its own, placed and delayed as its
@@ -56,9 +58,9 @@ struct DestinationKindInfo {
 [[nodiscard]] bool destination_kind_has_sound_device(DestinationKind kind);
 /// This build and machine can add one: a virtual camera on Linux, Syphon on
 /// macOS, NDI and Blackmagic where their runtime or driver is installed, SRT
-/// where FFmpeg was built with it, the rest always. Not whether a device is
-/// there: a driver with no card is an enabled kind whose destination reports
-/// its device missing.
+/// and RTMP where FFmpeg can send them, the rest always. Not whether a device
+/// is there: a driver with no card is an enabled kind whose destination
+/// reports its device missing.
 [[nodiscard]] bool destination_kind_available(DestinationKind kind);
 /// This build can have a destination of this kind at all, whatever is
 /// installed: not a virtual camera off Linux, nor Syphon off macOS. One it
@@ -108,7 +110,7 @@ struct Destination {
     bool ignore_live = false;
     /// What it sends to, by kind: a screen key for a display, a /dev/video*
     /// path for a virtual camera, the source name for NDI and Syphon, a
-    /// DeckLink device id for Blackmagic, for SRT where its stream goes or waits
+    /// DeckLink device id for Blackmagic, for a stream where it goes or waits
     /// (``stream::address_text`` of ``stream``), and for a sound device its
     /// ``audio::playback_devices`` id.
     QString target_key;
@@ -116,7 +118,7 @@ struct Destination {
     /// The target's own name when last seen, not the operator title: a
     /// screen's QScreen::name() (to find it again after an unplug), or a
     /// camera's, DeckLink device's or sound device's label. Not set for NDI,
-    /// Syphon and SRT.
+    /// Syphon and streams.
     QString label;
     /// "x,y,w,h" logical: a display's screen when last seen, a desktop
     /// window's own place and size, as the operator left it.
@@ -131,8 +133,8 @@ struct Destination {
     bool external_key = false;
     /// bmd fill and key: the fill is premultiplied ("shaped"), else straight.
     bool premultiplied = true;
-    /// The kinds ``destination_kind_carries_audio`` names (ndi / bmd / srt /
-    /// vcam): send the output's sound from the Audio Mixer with its pictures
+    /// The kinds ``destination_kind_carries_audio`` names (ndi / bmd / vcam /
+    /// streams): send the output's sound from the Audio Mixer with its pictures
     /// (a virtual camera as a microphone beside it). On unless turned off;
     /// always on for a sound device.
     bool audio = true;
@@ -147,7 +149,7 @@ struct Destination {
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on. Always off for a sound device, which has none.
     bool video = true;
-    /// srt: how it streams, and to where.
+    /// srt, rtmp: how it streams, and to where. Of its kind's ``StreamKind``.
     stream::StreamSettings stream;
     /// display, window: the sound device (a ``audio::playback_devices`` id) its
     /// output's mix plays on while its window is open, such as the

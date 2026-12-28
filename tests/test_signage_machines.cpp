@@ -223,8 +223,8 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
                                       {QStringLiteral("label"), QStringLiteral("Lobby TV")}}});
 
     // What it can have: screens, NDI sources and streams, and a sound device
-    // and a DeckLink device as it has them; never a window or a virtual
-    // camera.
+    // and a DeckLink device as it has them; never a window, a virtual camera
+    // or an RTMP stream, whose key the library would show.
     QStringList kinds;
     for (const auto& v : editor.types()) {
         if (v.toMap().value(QStringLiteral("available")).toBool()) {
@@ -236,6 +236,7 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
                          QStringLiteral("srt"), QStringLiteral("bmd")});
     CHECK(editor.add(machine, QStringLiteral("vcam")).contains(QStringLiteral("error")));
     CHECK(editor.add(machine, QStringLiteral("syphon")).contains(QStringLiteral("error")));
+    CHECK(editor.add(machine, QStringLiteral("rtmp")).contains(QStringLiteral("error")));
 
     // Each on a screen or device of its own that it has, on; an NDI source by
     // a name of its own.

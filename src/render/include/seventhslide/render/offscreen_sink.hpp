@@ -90,7 +90,7 @@ public:
         QString mode_name;
         /// The transport's own keyer is on (Blackmagic).
         bool keying = false;
-        /// A stream's (SRT): where it is ("waiting", "sending", ... as
+        /// A stream's: where it is ("waiting", "sending", ... as
         /// stream::state_name says), the encoder it opened, its bitrate, and
         /// why it is retrying or failed.
         QString stream_state;

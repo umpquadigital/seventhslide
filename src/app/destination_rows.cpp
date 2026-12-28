@@ -40,19 +40,28 @@ namespace {
 
 QVariantMap stream_row(const stream::StreamSettings& s)
 {
-    // The passphrase itself stays in C++: the editor needs only to know
-    // there is one.
-    return {{QStringLiteral("mode"), QString::fromUtf8(stream::mode_name(s.mode))},
-            {QStringLiteral("host"), QString::fromStdString(s.host)},
-            {QStringLiteral("port"), s.port},
-            {QStringLiteral("preset"), QString::fromUtf8(stream::preset_name(s.preset))},
-            {QStringLiteral("codec"), QString::fromUtf8(stream::codec_name(s.codec))},
-            {QStringLiteral("bitrateKbps"), s.bitrate_kbps},
-            {QStringLiteral("encrypted"), !s.passphrase.empty()},
-            {QStringLiteral("address"), QString::fromStdString(stream::address_text(s))},
-            {QStringLiteral("reachAt"), s.mode == stream::SrtMode::Listener
-                                            ? reach_addresses(s.port)
-                                            : QStringList{}}};
+    QVariantMap m{{QStringLiteral("codec"), QString::fromUtf8(stream::codec_name(s.codec))},
+                  {QStringLiteral("bitrateKbps"), s.bitrate_kbps},
+                  {QStringLiteral("address"), QString::fromStdString(stream::address_text(s))}};
+    // A passphrase or a stream key itself stays in C++: the editor needs only
+    // to know there is one.
+    switch (s.kind) {
+    case stream::StreamKind::Srt:
+        m.insert(QStringLiteral("mode"), QString::fromUtf8(stream::mode_name(s.mode)));
+        m.insert(QStringLiteral("host"), QString::fromStdString(s.host));
+        m.insert(QStringLiteral("port"), s.port);
+        m.insert(QStringLiteral("preset"), QString::fromUtf8(stream::preset_name(s.preset)));
+        m.insert(QStringLiteral("encrypted"), !s.passphrase.empty());
+        m.insert(QStringLiteral("reachAt"), s.mode == stream::SrtMode::Listener
+                                                ? reach_addresses(s.port)
+                                                : QStringList{});
+        break;
+    case stream::StreamKind::Rtmp:
+        m.insert(QStringLiteral("server"), QString::fromStdString(s.server));
+        m.insert(QStringLiteral("hasKey"), !s.stream_key.empty());
+        break;
+    }
+    return m;
 }
 
 std::optional<stream::StreamSettings> stream_settings_from(const QVariantMap& changes,
@@ -60,6 +69,10 @@ std::optional<stream::StreamSettings> stream_settings_from(const QVariantMap& ch
 {
     const auto text = [&changes](const char* key) {
         return changes.value(QLatin1String(key)).toString().toStdString();
+    };
+    // Copied from elsewhere, often with a space or a line end.
+    const auto pasted = [&changes](const char* key) {
+        return changes.value(QLatin1String(key)).toString().trimmed().toStdString();
     };
     if (changes.contains(QStringLiteral("mode"))) {
         const auto mode = stream::mode_from_name(text("mode"));
@@ -83,7 +96,7 @@ std::optional<stream::StreamSettings> stream_settings_from(const QVariantMap& ch
         base.codec = *codec;
     }
     if (changes.contains(QStringLiteral("host"))) {
-        base.host = QString::fromStdString(text("host")).trimmed().toStdString();
+        base.host = pasted("host");
     }
     if (changes.contains(QStringLiteral("port"))) {
         bool ok = false;
@@ -97,6 +110,12 @@ std::optional<stream::StreamSettings> stream_settings_from(const QVariantMap& ch
     }
     if (changes.contains(QStringLiteral("passphrase"))) {
         base.passphrase = text("passphrase");
+    }
+    if (changes.contains(QStringLiteral("server"))) {
+        base.server = pasted("server");
+    }
+    if (changes.contains(QStringLiteral("streamKey"))) {
+        base.stream_key = pasted("streamKey");
     }
     return base;
 }
@@ -141,6 +160,8 @@ QVariantMap destination_kind_row(render::DestinationKind kind)
         return row(QCoreApplication::translate("DestinationRows", "Syphon"), "export");
     case render::DestinationKind::Srt:
         return row(QCoreApplication::translate("DestinationRows", "SRT"), "cast");
+    case render::DestinationKind::Rtmp:
+        return row(QCoreApplication::translate("DestinationRows", "RTMP"), "globe");
     case render::DestinationKind::Bmd:
         return row(QCoreApplication::translate("DestinationRows", "Blackmagic"), "bmd");
     case render::DestinationKind::Vcam:
@@ -241,6 +262,7 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
         m.insert(QStringLiteral("keepAspect"), d.keep_aspect);
         break;
     case render::DestinationKind::Srt:
+    case render::DestinationKind::Rtmp:
         m.insert(QStringLiteral("stream"), stream_row(d.stream));
         break;
     case render::DestinationKind::Ndi:
@@ -303,6 +325,7 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
         case render::DestinationKind::Vcam:
             break;
         case render::DestinationKind::Srt:
+        case render::DestinationKind::Rtmp:
             m.insert(QStringLiteral("streamState"),
                      status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
             m.insert(QStringLiteral("encoderText"), stream_encoder_text(status.encoder));
@@ -352,7 +375,7 @@ namespace {
     if (host.output_is_off(d.output_id) || (!host.live() && !d.ignore_live)) {
         return QStringLiteral("held");
     }
-    if (d.kind == Kind::Srt && !status.stream_state.isEmpty()) {
+    if (render::destination_kind_info(d.kind).stream && !status.stream_state.isEmpty()) {
         return status.stream_state;
     }
     const bool sends = d.kind == Kind::Audio ? host.sound_state(d.id).playing : open;

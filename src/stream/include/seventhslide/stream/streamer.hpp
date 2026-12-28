@@ -1,7 +1,8 @@
 #pragma once
 
-// One SRT stream: pictures and sound encoded (H.264 or H.265, and AAC) into
-// MPEG-TS and sent to a receiver, or to whichever receiver connects.
+// One stream: pictures and sound encoded (H.264 or H.265, and AAC) and sent
+// over SRT, to a receiver or whichever receiver connects, or over RTMP, to a
+// service or a server.
 //
 // A thread of its own does everything that can wait - connecting, waiting
 // for a receiver, encoding, sending - so neither the GUI thread (which hands
@@ -29,12 +30,12 @@ namespace seventhslide::stream {
 
 enum class StreamState {
     Stopped,
-    /// Listener: waiting for a receiver to connect.
+    /// An SRT listener: waiting for a receiver to connect.
     Waiting,
-    /// Caller: connecting to the receiver.
+    /// Connecting to the receiver or the server.
     Connecting,
     Sending,
-    /// The receiver went or could not be reached; trying again shortly.
+    /// The other end went or could not be reached; trying again shortly.
     Retrying,
     /// It cannot stream at all (no encoder opens); ``error`` says why.
     Failed,
@@ -63,8 +64,15 @@ public:
         /// How long after losing a receiver, or failing to reach one, it
         /// tries again.
         int retry_after_ms = 2000;
-        /// How long a caller waits for the receiver to answer.
+        /// How long an SRT caller waits for the receiver to answer.
         int connect_timeout_ms = 3000;
+        /// How long an RTMP server may take to answer, or to take what is
+        /// sent, before it is given up on.
+        int rtmp_timeout_ms = 10000;
+        /// The certificates an RTMPS server's is checked against, as the path
+        /// of a PEM file, for an FFmpeg whose TLS library does not know the
+        /// system's. Asked on the streaming thread; empty for none.
+        std::function<std::string()> certificates;
         /// Tests: called on the streaming thread before each step that may
         /// block for long, opening a connection and closing it.
         std::function<void()> before_blocking;
