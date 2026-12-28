@@ -332,6 +332,8 @@ public:
     [[nodiscard]] int done(StoreOp op, std::string_view under = {}) const;
     /// Likewise, begun on the plan's own thread, whatever rule they met.
     [[nodiscard]] int on_window_thread(StoreOp op, std::string_view under = {}) const;
+    /// Whether a rule there is now may fail an ``op``, or hold one.
+    [[nodiscard]] bool asks_of(StoreOp op) const;
     /// How many calls rule ``rule`` failed (each of every rule, for -1).
     [[nodiscard]] int fired(int rule = -1) const;
     /// How many calls rule ``rule``, ``Slow`` or ``Held``, would have slowed
@@ -341,6 +343,8 @@ public:
     [[nodiscard]] std::vector<Touched> touched() const;
     /// Every call, in the order begun.
     [[nodiscard]] std::vector<Call> calls_made() const;
+    /// How many shared log entries each ``write_log`` was given, in turn.
+    [[nodiscard]] std::vector<std::size_t> log_writes() const;
     /// ``calls_made``, a line each.
     [[nodiscard]] std::string trace() const;
 
@@ -392,6 +396,7 @@ private:
     int next_id_ = 0;
     std::vector<Rule> rules_;
     std::vector<Call> calls_;
+    std::vector<std::size_t> log_writes_;
     std::vector<Touched> touched_;
     std::map<std::tuple<StoreOp, std::string, StoreRole, std::filesystem::path>, int> earlier_;
     /// By rule id, kept once a rule goes.
@@ -428,6 +433,8 @@ public:
     [[nodiscard]] std::string read(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override;
     void write(sync::Numbered kind, std::string_view machine, std::int64_t sequence,
                std::string_view contents) override;
+    /// Each a ``write``, written together while no rule asks of one.
+    [[nodiscard]] std::vector<util::NewFile> write_log(std::span<const sync::LogFile> entries) override;
     void set_aside(sync::Numbered kind, std::string_view machine, std::int64_t sequence) override;
     void set_aside_snapshot(const sync::SnapshotName& name) override;
     /// ``StoreOp::Machines`` of "members/". An entry is "members/<machine>/<number>".

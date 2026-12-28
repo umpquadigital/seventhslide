@@ -255,6 +255,8 @@ struct Peer::Waiting {
     std::string machine;
     std::int64_t files = 0;
     std::shared_ptr<const std::string> text;
+    /// What it says of itself.
+    std::shared_ptr<const sync::SnapshotLabel> label;
     /// The parts not here yet: their sizes, by SHA-256, as the index says.
     std::map<std::string, std::int64_t> needs;
 
@@ -286,8 +288,9 @@ struct Peer::FileCheck {
     std::set<std::string> let_in;
     /// The media a change file declares that was not on the disk.
     std::vector<db::MediaDigest> absent;
-    /// The parts a snapshot's index names that are not in the store, and
-    /// their sizes.
+    /// What a snapshot's index says of itself.
+    std::shared_ptr<const sync::SnapshotLabel> label;
+    /// The parts it names that are not in the store, and their sizes.
     std::map<std::string, std::int64_t> parts_absent;
 };
 

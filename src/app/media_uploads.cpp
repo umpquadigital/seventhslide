@@ -186,7 +186,9 @@ void MediaUploads::receive(const std::string& id, std::uint64_t offset, std::str
             return write_part(staged, offset, part, picture);
         },
         [this, id, size, answer](const OffGui<Written>& told) {
-            answer(on_written(id, size, told.value.value_or(Written::No)));
+            facade_.open_library().once_free(this, [this, id, size, answer, written = told.value.value_or(Written::No)] {
+                answer(on_written(id, size, written));
+            });
         });
 }
 

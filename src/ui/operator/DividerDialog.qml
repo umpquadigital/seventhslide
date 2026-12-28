@@ -6,6 +6,8 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    saves: true
+
     required property ShowConsole show
     /// The divider edited; -1 while one is added.
     property var itemId: -1

@@ -605,9 +605,16 @@ bool Outbox::read_file_job(std::deque<FileJob>& queue)
                 case StoreFile::EditionPart:
                     return nullptr;  // held, never read
                 }
-                auto text = std::make_shared<const std::string>(store->read_part(name));
+                // Damaged here, it is set aside: not to be blamed on this computer.
+                std::shared_ptr<const std::string> text;
+                try {
+                    text = std::make_shared<const std::string>(store->read_part(name));
+                } catch (const std::exception&) {
+                    store->set_aside_part(name);
+                    return nullptr;
+                }
                 if (crypto::sha256_hex(*text) != name) {
-                    store->set_aside_part(name);  // damaged here: not to be blamed on this computer
+                    store->set_aside_part(name);
                     return nullptr;
                 }
                 return text;

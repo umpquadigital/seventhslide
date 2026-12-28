@@ -16,12 +16,18 @@
 // view holds it. So whoever hears of a write sees it.
 //
 // The first read is made where the object is made, before it returns, so
-// there is always a view to read.
+// there is always a view to read. It reads names and the member list alone: what
+// the change files and snapshots say of themselves (``sync::StoreLabels``) is read
+// on the worker, from the next read on (``StoreView::labeled``).
 //
 // Seam: Qt Core (a thread pool), the sync store and member list.
 
+#include "seventhslide/link/fetch_plan.hpp"
 #include "seventhslide/link/put.hpp"
+#include "seventhslide/sync/gate.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/sync/replicated_state.hpp"
+#include "seventhslide/sync/store_labels.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <QObject>
@@ -34,7 +40,9 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::link {
@@ -56,7 +64,20 @@ struct StoreView {
     /// How far each computer's change files were let go of here, for those
     /// let go of at all.
     std::map<std::string, std::int64_t> dropped;
-    std::vector<sync::SnapshotName> snapshots;
+    /// Whether what the change files and snapshots say of themselves was read
+    /// (by the member list, so not while it cannot be). Until then nothing can be
+    /// said of what is here.
+    bool labeled = false;
+    /// The snapshots here that can be read, and how many files of each computer
+    /// each holds.
+    std::vector<SnapshotCounts> snapshots;
+    /// How many files of each computer those that may be joined hold together.
+    sync::FileCounts in_snapshots;
+    /// A change file here is damaged: the library's next sync sets it aside, for it
+    /// to be fetched again.
+    bool damaged = false;
+    /// Something of the folder could not be read just now: it is at the next read.
+    bool unread = false;
     /// The fingerprints of the locked admin keys here.
     std::vector<std::string> admin_keys;
 
@@ -81,6 +102,9 @@ public:
     [[nodiscard]] const std::string& uid() const noexcept { return uid_; }
     /// The newest view. Any thread; reads no file.
     [[nodiscard]] std::shared_ptr<const StoreView> view() const;
+    /// How far the files here vouch for each computer's, for every gate, as the
+    /// newest view has it. Any thread; it may outlive this.
+    [[nodiscard]] std::shared_ptr<sync::Vouches> vouches() const;
     /// Read the folder again, on the worker; ``then``, on this object's thread
     /// while ``context`` lives, once the view holds what was in the folder
     /// when this was called (a read that fails past saying why leaves the
@@ -97,11 +121,31 @@ public:
     /// for then. Puts and reads run in the order asked.
     void put(std::function<Taken(sync::SyncStore& store)> work, QObject* context,
              std::function<void(const Taken&)> done);
+    /// A shared log entry another computer sent.
+    struct LogEntryIn {
+        std::string machine;
+        std::int64_t sequence = 0;
+        std::shared_ptr<const std::string> text;
+        /// Set to the member list it was let in by, or not.
+        std::shared_ptr<sync::MemberList> by;
+        /// Told what came of it.
+        std::function<void(const Taken&)> done;
+    };
+    /// ``put`` of ``entry``, if the gate lets it in. Entries put while the worker is
+    /// busy are written together, unless another ``put`` came between: after years a
+    /// log has tens of thousands.
+    void put_log(LogEntryIn entry, QObject* context);
     /// Whether a read or a put is waiting or under way.
     [[nodiscard]] bool busy() const noexcept { return reads_ > 0 || puts_ > 0; }
     /// Wait for every read and put asked so far to end. Their replies come
     /// once this thread goes back to its events.
     void wait_for_writes();
+
+signals:
+    /// A read of the folder just now could not tell the member list
+    /// (``sync::MemberList::now``), or something else of it (``StoreView::unread``).
+    /// Before those who asked for it are told.
+    void not_all_read();
 
 private:
     /// What the worker reads with: shared with each read, so none needs this
@@ -111,9 +155,16 @@ private:
         std::shared_ptr<sync::SyncStore> store;
         mutable std::mutex mutex;
         std::shared_ptr<const StoreView> view;
+        /// Only the worker touches it, but for its vouches.
+        sync::StoreLabels labels;
 
-        /// Read the folder and publish what was found.
-        void read();
+        Core(std::string uid_, std::shared_ptr<sync::SyncStore> store_)
+            : uid(std::move(uid_)), store(std::move(store_)), labels(*store, nullptr)
+        {
+        }
+        /// Read the folder and publish what was found; ``labeled``, what its files
+        /// say of themselves too.
+        void read(bool labeled);
     };
     /// What waits for a read: told while its context lives, when it was
     /// given one. A put's (``anyway``) is told even if this store goes
@@ -131,12 +182,26 @@ private:
         std::vector<Then> then;
     };
 
+    /// Shared log entries that wait to be written.
+    struct LogBatch {
+        std::mutex mutex;
+        /// The worker has them: no more come to it.
+        bool begun = false;
+        std::vector<LogEntryIn> entries;
+        /// Of each entry, once written.
+        std::vector<Taken> taken;
+    };
+    /// On the worker.
+    static void write_log(const Core& core, LogBatch& batch);
+
     /// ``refresh``; ``anyway`` as ``Then``'s.
     void read_then(QObject* context, std::function<void()> then, bool anyway);
 
     std::string uid_;
     std::shared_ptr<Core> core_;
     std::shared_ptr<Waiting> waiting_;
+    /// Null once something else was put after it.
+    std::shared_ptr<LogBatch> log_;
     /// Every read asked whose reply has not come.
     std::vector<std::shared_ptr<Waiting>> asked_;
     int reads_ = 0;

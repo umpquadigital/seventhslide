@@ -47,8 +47,12 @@ auto StoreLabels::reading(const FileId& file, Read read) -> std::optional<declty
     try {
         return read();
     } catch (const DamagedFile&) {
-        on_damaged_(file);
-        store_.set_aside(Numbered::Changes, file.machine, file.sequence);
+        if (on_damaged_) {
+            on_damaged_(file);
+            store_.set_aside(Numbered::Changes, file.machine, file.sequence);
+        } else {
+            left_damaged_ = true;
+        }
     } catch (const RefusedFile& ex) {
         refused_.emplace(file, ex.what());
     }
@@ -57,6 +61,8 @@ auto StoreLabels::reading(const FileId& file, Read read) -> std::optional<declty
 
 void StoreLabels::look(const Members& list)
 {
+    left_damaged_ = false;
+    unread_ = false;
     look_at_files(list);
     look_at_snapshots(list);
     vouches_.forget();
@@ -77,6 +83,7 @@ void StoreLabels::look_at_files(const Members& list)
             try {
                 text = store_.read(Numbered::Changes, machine, sequence);
             } catch (const StoreUnreadable&) {
+                unread_ = true;
                 continue;
             }
             if (auto label = reading(file, [&] { return read_change_file_label(list.library, file, *key, text); })) {
@@ -108,7 +115,8 @@ void StoreLabels::look_at_snapshots(const Members& list)
         } catch (const RefusedFile&) {
             // Nobody gives one, and it would be in the way of one so named.
             store_.set_aside_snapshot(name);
-        } catch (const StoreUnreadable&) {  // NOLINT(bugprone-empty-catch): tried at the next look
+        } catch (const StoreUnreadable&) {
+            unread_ = true;
         }
     }
     knows_every_snapshot_ = std::ranges::all_of(here, [this](const auto& name) { return snapshots_.contains(name); });
@@ -189,6 +197,7 @@ std::optional<ReplicatedState> StoreLabels::read_state(const SnapshotName& name)
     } catch (const StoreUnreadable&) {
         snapshots_.erase(name);
         knows_every_snapshot_ = false;
+        unread_ = true;
         return std::nullopt;
     }
 }

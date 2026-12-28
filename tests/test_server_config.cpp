@@ -154,7 +154,7 @@ json a_status()
             {"libraries",
              json::array({{{"uid", "abcdef0123456789abcdef0123456789"},
                            {"standing", "member"},
-                           {"joined", true},
+                           {"arrived", true},
                            {"problem", ""},
                            {"size_limit", 0},
                            {"computers",

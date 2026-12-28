@@ -106,4 +106,8 @@ private:
     db::Database& db_;
 };
 
+/// How many change files of each computer the library in ``db`` holds, as kept
+/// (``ReplicatedState::absorbed``).
+[[nodiscard]] FileCounts counts_held(db::Database& db);
+
 }  // namespace seventhslide::sync

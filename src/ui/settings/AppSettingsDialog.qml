@@ -63,9 +63,10 @@ ModalWindow {
         }
         onAttachAsked: libraryFolderDialog.open()
         onJoinAsked: joinDialog.open = true
-        onNameAsked: function (title, acceptLabel, initial, act) {
+        onNameAsked: function (title, acceptLabel, initial, saves, act) {
             libraryNamePrompt.title = title
             libraryNamePrompt.acceptLabel = acceptLabel
+            libraryNamePrompt.saves = saves
             libraryNamePrompt.act = act
             libraryNamePrompt.ask(initial)
         }
@@ -482,6 +483,7 @@ ModalWindow {
         id: syncPasswordPrompt
         label: qsTr("The library’s admin password")
         acceptLabel: qsTr("OK")
+        saves: false
         password: true
         onAccepted: syncState.submitPassword(syncPasswordPrompt.value)
     }

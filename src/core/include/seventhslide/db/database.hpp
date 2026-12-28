@@ -35,6 +35,8 @@ private:
     int code_ = -1;
 };
 
+/// How long a connection waits for another's write, unless told otherwise
+/// (``Database::set_busy_timeout``).
 inline constexpr int k_busy_timeout_ms = 5000;
 inline constexpr int k_wal_autocheckpoint_pages = 400;
 
@@ -68,6 +70,10 @@ public:
 
     /// Execute a statement that returns no rows. Throws DatabaseError on failure.
     void exec(std::string_view sql);
+
+    /// Wait at most ``ms`` for another connection's write from now on; a write then
+    /// fails with a ``DatabaseError`` that says the library is busy.
+    void set_busy_timeout(int ms);
 
     /// ``SELECT`` a single integer column from the first row; ``fallback`` if no row.
     [[nodiscard]] int query_int(std::string_view sql, int fallback = 0);

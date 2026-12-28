@@ -174,6 +174,11 @@ struct SyncPass::State {
         if (to_go_on) {
             announce();
         }
+        // One that is not there is not to be read.
+        for (const auto& path : paths) {
+            std::error_code ec;
+            media_unread = media_unread || (!digests.contains(path) && std::filesystem::exists(with.media / path, ec));
+        }
         return digests;
     }
     void announce()
@@ -245,6 +250,8 @@ struct SyncPass::State {
     /// The change files of what was sent in one go and is no such thing, and why;
     /// and those that cannot be read now, with nothing.
     std::map<FileId, std::string> passed_over;
+    /// A media file that is there could not be read.
+    bool media_unread = false;
     /// Also of the runs before that did not come to their end.
     std::set<std::string> media_let_go;
     /// The id a move was written from.
@@ -279,6 +286,7 @@ Outcome SyncPass::State::run(const Heard& what_was_heard)
                   .in_snapshots = std::move(out.in_snapshots),
                   .snapshot_bytes = out.snapshot_bytes};
     passed_over.clear();
+    media_unread = false;
     moved_from.clear();
     const auto ended = [this](Outcome::End end, const std::exception& ex) {
         out.end = end;
@@ -304,6 +312,8 @@ Outcome SyncPass::State::run(const Heard& what_was_heard)
         out.arrived = out.arrived || !out.held.empty();
     } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): said already
     }
+    out.unread = labels.unread() || media_unread
+                 || std::ranges::any_of(passed_over, [](const auto& file) { return file.second.empty(); });
     return out;
 }
 
@@ -939,6 +949,11 @@ SyncPass::~SyncPass() = default;
 Outcome SyncPass::run(const Heard& heard)
 {
     return state_->run(heard);
+}
+
+void SyncPass::set_computer_name(std::string name)
+{
+    state_->me.computer = std::move(name);
 }
 
 }  // namespace seventhslide::sync

@@ -421,6 +421,51 @@ Window {
     CHECK(card->property("open").toBool());
 }
 
+TEST_CASE("A card that saves waits with what was typed while a sync holds the library", "[ui][keyboard]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+Window {
+    id: win
+    width: 600; height: 400
+    property bool libraryHeld: false
+    Binding { target: Ui.Modals; property: "libraryHeld"; value: win.libraryHeld }
+    Ui.AppPromptDialog { objectName: "saving" }
+    Ui.AppDialog { objectName: "asking"; acceptLabel: "Go" }
+}
+)QML");
+    const QString busy = QStringLiteral("The library is busy with another change. Try again in a moment.");
+    auto* saving = item(window, "saving");
+    const QSignalSpy saved(saving, SIGNAL(accepted()));
+    REQUIRE(saving->setProperty("open", true));
+    QCoreApplication::processEvents();
+    laid_out(window);
+    REQUIRE(text_input_in(saving)->hasActiveFocus());
+    type_text(window, QStringLiteral("doxology"));
+    CHECK(visible_text_under(window->contentItem(), busy) == nullptr);
+
+    REQUIRE(window->setProperty("libraryHeld", true));
+    QTest::keyClick(window, Qt::Key_Return);
+    CHECK(saved.isEmpty());
+    CHECK(saving->property("open").toBool());
+    CHECK(visible_text_under(window->contentItem(), busy) != nullptr);
+
+    REQUIRE(window->setProperty("libraryHeld", false));
+    CHECK(visible_text_under(window->contentItem(), busy) == nullptr);
+    QTest::keyClick(window, Qt::Key_Return);
+    REQUIRE(saved.count() == 1);
+    CHECK(saving->property("value").toString() == QStringLiteral("doxology"));
+
+    // One that saves nothing goes on.
+    REQUIRE(window->setProperty("libraryHeld", true));
+    auto* asking = item(window, "asking");
+    const QSignalSpy accepted(asking, SIGNAL(accepted()));
+    REQUIRE(asking->setProperty("open", true));
+    laid_out(window);
+    REQUIRE(QMetaObject::invokeMethod(asking, "submit"));
+    CHECK(accepted.count() == 1);
+}
+
 TEST_CASE("Escape closes the dialog on top and no other", "[ui][keyboard]")
 {
     // Each is declared before those it opens over: the dialog opened last is on

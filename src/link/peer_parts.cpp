@@ -5,6 +5,7 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/crypto/sha256.hpp"
 #include "seventhslide/link/off_thread.hpp"
 
 #include <QPointer>
@@ -52,17 +53,22 @@ void Peer::settle_waiting(const std::string& uid)
         return;
     }
     auto& st = found->second;
-    // One no newer than a snapshot stored meanwhile, through any connection,
-    // holds nothing more.
-    const auto newest = newest_snapshot(*lib);
+    // One stored meanwhile, through any connection, or of no use any more beside
+    // those that were.
+    const auto view = lib->files->view();
     let_go_waiting(
-        uid, [&](const Waiting& w) { return newest && !sync::older(*newest, {w.machine, w.files}); }, nullptr);
+        uid,
+        [&](const Waiting& w) {
+            return !sync::of_use(sync::counts_in(*w.label), view->in_snapshots)
+                   || std::ranges::find(view->snapshots, w.label->name(), &SnapshotCounts::name) != view->snapshots.end();
+        },
+        nullptr);
     for (auto it = st.waiting.begin(); it != st.waiting.end();) {
         if (!it->needs.empty()) {
             ++it;
             continue;
         }
-        store_file(*lib, true, it->machine, it->files, it->text);
+        store_file(*lib, it->machine, it->files, it->text, it->label);
         it = st.waiting.erase(it);
     }
 }
@@ -113,8 +119,13 @@ void Peer::part_came(const SyncedLibrary& lib, const std::string& sha256, std::s
         &shared_.context, shared_.files,
         [store = lib.store, sha256, text = std::move(text)] {
             PartCheck out;
-            out.taken = put([] { return true; }, [&](bool) { sync::Gate::snapshot_part(sha256, text); },
-                            [&](bool) { store->write_checked_part(sha256, text); });
+            // Read as the snapshot's when the library joins it.
+            const auto check = [&](bool) {
+                if (crypto::sha256_hex(text) != sha256) {
+                    throw sync::DamagedFile("A part of a sync snapshot is not the one its name says: " + sha256);
+                }
+            };
+            out.taken = put([] { return true; }, check, [&](bool) { store->write_checked_part(sha256, text); });
             return out;
         },
         [this, here = QPointer(this), shared = &shared_, uid = lib.uid, sha256](const PartCheck& checked) {

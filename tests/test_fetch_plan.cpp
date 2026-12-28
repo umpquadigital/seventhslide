@@ -17,9 +17,9 @@
 using seventhslide::link::FetchTable;
 using seventhslide::link::Have;
 using seventhslide::link::k_want_batch;
+using seventhslide::link::SnapshotCounts;
 using seventhslide::link::StoreView;
 using seventhslide::link::WantPlan;
-using seventhslide::sync::SnapshotName;
 using Said = FetchTable::Said;
 using Stage = FetchTable::Stage;
 
@@ -54,6 +54,18 @@ Files operator+(Files a, const Files& b)
 std::shared_ptr<const std::vector<std::int64_t>> numbers(std::vector<std::int64_t> n)
 {
     return std::make_shared<const std::vector<std::int64_t>>(std::move(n));
+}
+
+/// ``machine``'s snapshot of ``files``.
+SnapshotCounts snapshot_of(const std::string& machine, const std::map<std::string, std::int64_t>& files)
+{
+    SnapshotCounts out;
+    out.name.machine = machine;
+    for (const auto& [of, count] : files) {
+        out.name.files += count;
+        out.files[of] = count;
+    }
+    return out;
 }
 
 struct Flags {
@@ -200,10 +212,12 @@ TEST_CASE("What a connection said of a file holds back what is asked of it, each
     }
 }
 
-TEST_CASE("A connection is asked a batch of numbered files at a time, the shared log first", "[link][fetchplan]")
+TEST_CASE("A connection is asked a batch of numbered files at a time, the shared log in the room the others leave",
+          "[link][fetchplan]")
 {
     Ask a;
-    a.there.log = {{"church", 150}};
+    a.there.log = {{"church", 1000}};
+    a.there.snapshots = {snapshot_of("office", {{"church", 5}})};
     for (int n = 0; n < 100; ++n) {
         a.entries.push_back("e" + std::to_string(n));
     }
@@ -211,9 +225,10 @@ TEST_CASE("A connection is asked a batch of numbered files at a time, the shared
     a.there.admin_keys = {"aa", "bb"};
     a.here.admin_keys = {"aa"};
     const auto p = a.plan({.admin_keys = true});
-    CHECK(p.log == run("church", 1, 150));
-    CHECK(p.members == Entries(a.entries.begin(), a.entries.begin() + (k_want_batch - 150)));
-    CHECK(p.changes.empty());
+    CHECK(p.members == a.entries);
+    CHECK(p.changes == run("church", 1, 10));
+    CHECK(p.snapshot);
+    CHECK(p.log == run("church", 1, k_want_batch - 110));
     // Admin keys are counted apart.
     CHECK(p.admin_keys == std::vector<std::string>{"bb"});
     CHECK(a.plan().admin_keys.empty());
@@ -227,7 +242,7 @@ TEST_CASE("Halted, only the shared log is asked for; at a signage machine, only 
     a.there.log = {{"church", 1}};
     a.entries = {"e1"};
     a.there.changes = {{"church", 1}};
-    a.there.snapshots = {{"church", 1}};
+    a.there.snapshots = {snapshot_of("church", {{"church", 1}})};
     a.there.admin_keys = {"aa"};
     const auto halted = a.plan({.log_only = true, .admin_keys = true});
     CHECK(halted.log == run("church", 1, 1));
@@ -244,33 +259,49 @@ TEST_CASE("Halted, only the shared log is asked for; at a signage machine, only 
     CHECK(a.gate_asked == 0);
 }
 
-TEST_CASE("Only the newest snapshot that may be asked for is, newer than any here, and one at a time",
+TEST_CASE("Of the snapshots that hold a file those here do not, the newest that may be asked for is, one at a time",
           "[link][fetchplan]")
 {
     Ask a;
-    const SnapshotName old{"church", 10};
-    const SnapshotName newer{"office", 20};
-    const SnapshotName newest{"church", 30};
+    const auto old = snapshot_of("church", {{"church", 10}});
+    const auto newer = snapshot_of("office", {{"church", 5}, {"office", 15}});
+    const auto newest = snapshot_of("church", {{"church", 30}});
     a.there.snapshots = {old, newest, newer};
-    CHECK(a.plan().snapshot == newest);
+    CHECK(a.plan().snapshot == newest.name);
     SECTION("one said missing is passed over for the next newest")
     {
         a.table.say(k_lib, k_one, "snapshot/church/30", Said::Missing);
-        CHECK(a.plan().snapshot == newer);
+        CHECK(a.plan().snapshot == newer.name);
     }
     SECTION("none, while another connection fetches the newest")
     {
         REQUIRE(a.table.claim(k_lib, "snapshot/church/30", k_other, k_start));
         CHECK_FALSE(a.plan().snapshot);
+        CHECK(a.plan({.coming = true}).snapshot == newest.name);
     }
     SECTION("none, while one is fetched over this connection")
     {
         REQUIRE(a.table.claim(k_lib, "snapshot/office/20", k_one, k_start, Stage::Held));
         CHECK_FALSE(a.plan().snapshot);
     }
-    SECTION("none, when one here is as new")
+    SECTION("an older one, when the newest here lacks a file it holds")
     {
         a.here.snapshots = {newest};
+        a.here.in_snapshots = newest.files;
+        CHECK(a.plan().snapshot == newer.name);
+    }
+    SECTION("none, when those here hold all of it together")
+    {
+        a.here.snapshots = {newest, newer};
+        a.here.in_snapshots = {{"church", 30}, {"office", 15}};
+        CHECK_FALSE(a.plan().snapshot);
+        CHECK(a.plan({.coming = true}).empty());
+    }
+    SECTION("one here already is not, though none may join by it")
+    {
+        a.here.snapshots = {newest, newer};
+        CHECK(a.plan().snapshot == old.name);
+        a.there.snapshots = {newest, newer};
         CHECK_FALSE(a.plan().snapshot);
     }
 }

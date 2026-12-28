@@ -448,46 +448,68 @@ std::string describe_library_state(const json& lib)
         return "Problem: this server was removed from the library. To let it go: "
                "seventhslide --server leave " + uid.substr(0, 8) + ". It can join again by a new invite.";
     }
+    const auto end = text(lib, "end");
+    const std::string let_go = "Let it go (seventhslide --server leave " + uid.substr(0, 8)
+                               + "), then join it again by a new invite.";
+    if (standing == "ran_out") {
+        return "Problem: the invite ran out before the library could be reached. " + let_go;
+    }
+    if (standing == "left_out") {
+        return "Problem: the other computers don't share this library with this server: they haven't heard that it "
+               "joined, or it was removed. Connect every computer of the library. If that doesn't help: "
+               + let_go;
+    }
+    if (end == "put_back") {
+        return "Problem: this library was put back from an older copy. " + let_go;
+    }
+    if (end == "not_empty") {
+        return "Problem: this library already held something, so the shared one can't be put into it. " + let_go;
+    }
+    if (const auto title = text(lib, "too_large"); end == "too_large") {
+        return "Problem: " + (title.empty() ? std::string("a record") : "\"" + title + "\"")
+               + " is too large to sync, so this library doesn't sync on this server.";
+    }
     if (!problem.empty()) {
         return "Problem: " + problem;
     }
-    if (!lib.value("joined", false)) {
+    // A wait is said once no computer connected has more to give, and is a problem
+    // once it has lasted a day.
+    const auto since = QDateTime::fromString(QString::fromStdString(text(lib, "waiting_since")), Qt::ISODate);
+    const std::string long_waited =
+        since.isValid() && since.addDays(1) <= QDateTime::currentDateTimeUtc() ? "Problem: " : "";
+    const bool arrived = lib.value("arrived", false);
+    const bool more_comes = lib.value("more_comes", false);
+    if (!text(lib, "not_kept").empty()) {
+        return "Problem: this server couldn't save what the other computers sent. Make sure its disk isn't full. It "
+               "keeps trying.";
+    }
+    if (!arrived && more_comes) {
         return "Getting the library.";
     }
-    if (lib.value("apart", false)) {
-        return "Problem: this server and the others were apart too long to combine their changes, so it no longer "
-               "syncs this library. Let it go (seventhslide --server leave " + uid.substr(0, 8)
-               + "), then join it again by a new invite.";
+    if (!arrived && !lib.value("connected", false)) {
+        return long_waited + "Waiting for another computer that shares this library. Open SeventhSlide there.";
     }
-    if (const auto waiting = lib.find("waiting_on");
-        waiting != lib.end() && waiting->is_array() && !waiting->empty()) {
-        std::string names;
-        int unnamed = 0;
-        for (const auto& computer : *waiting) {
-            const auto name = computer.is_object() ? text(computer, "name") : std::string();
-            if (name.empty()) {
-                ++unnamed;
-                continue;
-            }
-            names += (names.empty() ? "\"" : ", \"") + name + "\"";
-        }
-        if (unnamed > 0) {
-            names += names.empty() ? "" : ", ";
-            names += unnamed == 1 ? std::string("another computer")
-                                  : std::to_string(unnamed) + " other computers";
-        }
-        return "Problem: waiting on changes from " + names
-               + ", which this server can't accept. They come once another computer with this version "
-                 "of SeventhSlide or later sends a copy of the whole library.";
+    if (end == "waits_for_move") {
+        return long_waited + "Waiting to hear from the other computers.";
     }
-    if (const auto it = lib.find("not_applied"); it != lib.end() && it->is_array() && !it->empty()) {
-        auto why = shown(it->front());
-        if (why.ends_with('.')) {
-            why.pop_back();
-        }
-        const auto more = std::max<std::int64_t>(number(lib, "not_applied_count"), 1) - 1;
-        return "Problem: " + why + (more > 0 ? " (and " + std::to_string(more) + " more)" : std::string())
-               + ". The rest syncs meanwhile.";
+    if (const auto& refused = field(lib, "refused"); refused.is_array() && !refused.empty()) {
+        const auto newer = std::ranges::find_if(refused, [](const json& r) { return r.value("newer", false); });
+        const auto& one = newer != refused.end() ? *newer : refused.front();
+        const auto name = text(one, "name");
+        const auto from = name.empty() ? std::string("another computer") : "\"" + name + "\"";
+        return newer != refused.end()
+                   ? "Problem: a change from " + from
+                         + " was made by a newer version of SeventhSlide. Update SeventhSlide on this server."
+                   : "Problem: a change from " + from
+                         + " can't be read. Nothing newer from it arrives here. Stop syncing there, then join again "
+                           "with a new invite.";
+    }
+    if (const auto viewer = text(lib, "only_viewer"); !viewer.empty() && !more_comes) {
+        return "Problem: some changes are only on \"" + viewer
+               + "\", which only views this library. Make it an editor to get them.";
+    }
+    if ((!arrived || lib.value("waits", false)) && !more_comes) {
+        return long_waited + "Waiting for another computer that can edit this library. Open SeventhSlide there.";
     }
     if (number(lib, "over_limit") > 0) {
         return "Over its size limit: " + std::to_string(number(lib, "over_limit"))

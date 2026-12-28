@@ -174,7 +174,7 @@ public:
         sync::MemberLog::remove(target, held(), admin);
     }
     void join(const sync::SignedInvite& invite) { sync::MemberLog::join(made_for(machine_, invite)); }
-    void leave() { sync::MemberLog::leave(sync::files_here(store_, members())[machine_]); }
+    void leave() { sync::MemberLog::leave(sync::files_here(store_, members(), {})[machine_]); }
     [[nodiscard]] std::string invite(sync::Role role, std::string_view expires, const crypto::SigningKey& admin,
                                      std::string_view name = {},
                                      const std::optional<sync::ComputerAddress>& from = std::nullopt)
@@ -187,7 +187,7 @@ private:
     [[nodiscard]] std::map<std::string, std::int64_t> held() const
     {
         const auto list = members();
-        auto out = sync::files_here(store_, list);
+        auto out = sync::files_here(store_, list, {});
         if (const auto founder = std::ranges::find_if(list.members, [](const auto& m) { return m.second.founded; });
             out.empty() && founder != list.members.end()) {
             out.emplace(founder->first, 1);

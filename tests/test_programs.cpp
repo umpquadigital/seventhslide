@@ -7,10 +7,14 @@
 #include "session_facade_fixture.hpp"
 
 #include "live_library_controller.hpp"
+#include "mixer_controller.hpp"
+#include "other_write.hpp"
+#include "test_temp_dir.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/render/output_window_host.hpp>
@@ -19,6 +23,7 @@
 #include <seventhslide/theme/theme_library.hpp>
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -193,6 +198,78 @@ TEST_CASE("A program's outputs, stacks and themes are its own, and the library's
           == std::vector<std::string>{"Main", "Window"});
     CHECK(theme_count(facade.shown_show().session().outputs()) == themes);
     CHECK(facade.shown_show().session().stack_defs().size() == 2);
+}
+
+TEST_CASE("A program's levels changed while a sync holds the library are kept after it, and at a close in any case",
+          "[app][signage]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path);
+    const auto id = make_program(facade, QStringLiteral("Lobby"));
+    REQUIRE(facade.openProgram(id).isEmpty());
+    auto& mixer = *facade.shown_show().mixer();
+    const auto output = QString::fromStdString(facade.shown_show().session().outputs().front().id);
+    const auto kept = [&] { return programs_of(facade).get_program(id)->mix.output(output.toStdString()).gain_db; };
+    const QSignalSpy errors(&mixer, &seventhslide::app::MixerController::errorOccurred);
+    seventhslide::test::OtherWrite sync(
+        seventhslide::library::database_file(facade.libraries()->active_library_path().toStdString()));
+    facade.set_library_held(true);
+    REQUIRE(facade.libraryHeld());
+    REQUIRE(mixer.setGainDb(QStringLiteral("output"), output, -6.0).isEmpty());
+
+    SECTION("tried until the sync is done, and nothing said meanwhile")
+    {
+        QTest::qWait(1500);
+        CHECK(kept() == 0.0);
+        CHECK(errors.isEmpty());
+        sync.end();
+        facade.set_library_held(false);
+        REQUIRE(QTest::qWaitFor([&] { return kept() == -6.0; }, 5000));
+        CHECK(errors.isEmpty());
+    }
+    SECTION("the program closed, it waits for the sync as long as ever")
+    {
+        sync.end_after(std::chrono::seconds(1));
+        facade.closeProgram();
+        CHECK(kept() == -6.0);
+        CHECK(errors.isEmpty());
+        // What is written after it waits a moment only, as before.
+        CHECK(facade.libraryHeld());
+    }
+}
+
+TEST_CASE("While a sync holds the library a write is refused at once, and otherwise waits for one that ends in time",
+          "[app][library]")
+{
+    const seventhslide::test::TempDir dir;
+    LibrariesFacade facade(dir.path);
+    const auto file = seventhslide::library::database_file(facade.libraries()->active_library_path().toStdString());
+    {
+        // An ordinary sync: one of its batches takes a second.
+        seventhslide::test::OtherWrite sync(file);
+        sync.end_after(std::chrono::seconds(1));
+        CHECK_NOTHROW(insert_song(facade, "Doxology", "[V1]\nline"));
+    }
+    seventhslide::test::OtherWrite sync(file);
+    facade.set_library_held(true);
+    QElapsedTimer waited;
+    waited.start();
+    CHECK_THROWS_AS(insert_song(facade, "Be Thou My Vision", "[V1]\nline"), seventhslide::db::DatabaseError);
+    CHECK(waited.elapsed() < seventhslide::db::k_busy_timeout_ms / 2);
+
+    // Work already done is not lost: its rows are written once it is over.
+    int done = 0;
+    facade.open_library().once_free(&facade, [&] { ++done; });
+    {
+        QObject gone;
+        facade.open_library().once_free(&gone, [&] { done += 100; });
+    }
+    CHECK(done == 0);
+    facade.set_library_held(false);
+    CHECK(done == 1);
+    // And a write waits again.
+    sync.end_after(std::chrono::seconds(1));
+    CHECK_NOTHROW(insert_song(facade, "Be Thou My Vision", "[V1]\nline"));
 }
 
 TEST_CASE("A program opened has its theme galleries' thumbs made ahead, as the library has",

@@ -20,6 +20,7 @@
 // Seam: Qt Network.
 
 #include "seventhslide/crypto/signing.hpp"
+#include "seventhslide/link/heard_of.hpp"
 #include "seventhslide/link/peer.hpp"
 #include "seventhslide/link/synced_library.hpp"
 #include "seventhslide/sync/identity.hpp"
@@ -138,14 +139,17 @@ public:
     /// Whether a computer connected has yet to say what it has, since this one
     /// went on after a pause (``Peer::yet_to_say``).
     [[nodiscard]] bool others_yet_to_say() const;
-    /// Whether this computer has all of ``library`` the connected computers
-    /// have: one of them at least has said what it has, and nothing of it is
-    /// still to come from any (``Peer::coming``). A library joined here may
-    /// be opened only then.
+    /// Whether this computer has every member list entry, change file and
+    /// snapshot of ``library`` that those connected have to give: one of them that
+    /// holds the library (not a signage machine, with its member list alone) has
+    /// said what it has, and nothing of it is still to come from any
+    /// (``Peer::coming``). False while what came could not be kept or read here.
+    [[nodiscard]] bool settled(const std::string& library);
+    /// ``settled``, and has all else of it too but its shared log: its media, for
+    /// one. A library joined here may be opened only then.
     [[nodiscard]] bool has_all_of(const std::string& library);
-    /// ``has_all_of``, as told by a computer that holds the library: a
-    /// signage machine, which holds its member list alone, does not count.
-    [[nodiscard]] bool caught_up(const std::string& library);
+    /// What the computers connected said of ``library``, for a sync.
+    [[nodiscard]] HeardOf heard(const std::string& library);
     /// Whether anything of ``library`` is going over any connection now,
     /// either way (``Peer::moving``).
     [[nodiscard]] bool moving(const std::string& library) const;
@@ -170,6 +174,10 @@ public:
     /// came, while it waits to be tried again (``Peer::not_taken``); empty
     /// when nothing waits so.
     [[nodiscard]] std::string trouble(const std::string& library) const;
+    /// Why this computer cannot keep what comes of ``library``, once it has failed at
+    /// that again after a while; empty again once something was kept, and while no
+    /// computer is connected that shares it.
+    [[nodiscard]] std::string failing(const std::string& library) const;
     /// The name of a connected computer ``path`` of ``library`` is on its way
     /// to, if one has said so; nullopt if none.
     [[nodiscard]] std::optional<std::string> coming_through(const std::string& library,
@@ -244,11 +252,17 @@ signals:
     /// (``Peer::progress``).
     void progress(const std::string& library, const std::string& machine,
                   const std::map<std::string, std::int64_t>& applied);
+    /// A computer connected said what it has of ``library``, or a connection closed:
+    /// what ``heard`` says may have changed.
+    void heard_from(const std::string& library);
     void peer_ready(Peer* peer);
     /// ``peer``'s opening was read: what the other end runs (``Peer::app``),
     /// whatever protocol it speaks, before a connection of another protocol
     /// closes.
     void opening_read(seventhslide::link::Peer* peer);
+    /// The other end of ``peer`` does not share ``library`` with this computer, by its
+    /// hello (``Peer::left_out``).
+    void left_out(seventhslide::link::Peer* peer, const std::string& library);
     /// The other end of ``peer`` said to update to ``version``
     /// (``Peer::update_now``).
     void update_asked(seventhslide::link::Peer* peer, const std::string& version);
@@ -278,6 +292,8 @@ signals:
     /// Something of ``library`` that came could not be kept, and this
     /// computer is why (``PeerShared::not_kept``): why.
     void troubled(const std::string& library, const QString& why);
+    /// Something of ``library`` was kept, as nothing could be before (``failing``).
+    void keeps_again(const std::string& library);
     /// A connected computer said it has not got something of ``library``.
     void not_there(const std::string& library);
     /// The computer with key ``by``, connected, said the one with key
@@ -287,10 +303,8 @@ signals:
                     const std::string& address);
 
 private:
-    /// Read what ``uid``'s store now vouches for, off this thread, then let
-    /// every connection ask for what that lets in. Only one refresh runs per
-    /// library; one asked for while it runs is done once, after it.
-    void refresh_vouches(const std::string& uid);
+    /// ``settled`` when ``records_only``, else ``has_all_of``.
+    [[nodiscard]] bool none_to_come(const std::string& library, bool records_only);
     /// Whether a connection from ``address`` may be taken on now, closing the
     /// one waiting longest when that makes the room (``k_max_unadmitted``).
     [[nodiscard]] bool make_room_for(const QHostAddress& address);
@@ -342,9 +356,6 @@ private:
     std::vector<SyncedLibrary> libraries_;
     /// The folders read for libraries given with none, by uid.
     std::map<std::string, std::unique_ptr<LibraryStore>> own_files_;
-    /// Libraries whose vouches are being refreshed, and whether they were
-    /// asked for again meanwhile (``refresh_vouches``).
-    std::map<std::string, bool> refreshing_;
     PeerShared shared_;
     std::vector<Peer*> peers_;
     /// Every second: the others hear what is on its way here, if it changed.

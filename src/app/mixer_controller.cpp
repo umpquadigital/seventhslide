@@ -60,7 +60,13 @@ MixerController::MixerController(const session::Session& session, audio::Mixer& 
     connect(meter_timer_, &QTimer::timeout, this, &MixerController::metersTick);
     save_timer_->setSingleShot(true);
     save_timer_->setInterval(k_save_delay_ms);
-    connect(save_timer_, &QTimer::timeout, this, &MixerController::save_now);
+    connect(save_timer_, &QTimer::timeout, this, [this] {
+        if (setup_->mix_waits()) {
+            save_timer_->start();
+        } else {
+            save_now();
+        }
+    });
 }
 
 MixerController::~MixerController()

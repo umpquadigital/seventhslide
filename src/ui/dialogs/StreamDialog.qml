@@ -7,6 +7,8 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    saves: true
+
     required property SessionFacade session
 
     /// The address of the stream edited; empty for a new one.

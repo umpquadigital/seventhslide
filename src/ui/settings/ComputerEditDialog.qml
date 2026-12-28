@@ -330,6 +330,7 @@ ModalWindow {
         placeholder: qsTr("A name or address, with :port if not the usual one")
         cardWidth: Style.modalWideW
         acceptLabel: qsTr("Add")
+        saves: false
         acceptEnabled: !!addressPrompt.read && !addressPrompt.read.error
         onAccepted: card.addAddress(addressPrompt.read)
 

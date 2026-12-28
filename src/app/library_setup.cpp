@@ -49,7 +49,7 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
     for (auto& oc : outputs) {
         changed = theme::seed_default_themes(oc) || changed;
     }
-    outputs_unwritten_ = changed && library_.read_only();
+    outputs_unwritten_ = changed && (library_.read_only() || library_.held());
     if (changed && !outputs_unwritten_) {
         config->save_outputs(outputs);
     }

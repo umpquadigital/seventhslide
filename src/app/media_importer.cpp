@@ -235,7 +235,9 @@ qint64 MediaImporter::import_files(db::MediaKind kind,
     auto batch = batch_for(kind, media_dir / db::media_subdir(kind), local_paths);
     const qint64 id = batch.id;
     files_.start(std::move(batch), [this, kind, folder](ImportBatch done) {
-        finish_import(kind, folder, std::move(done));
+        media_.library_.once_free(&media_, [this, kind, folder, done = std::move(done)] {
+            finish_import(kind, folder, done);
+        });
     });
     return id;
 }

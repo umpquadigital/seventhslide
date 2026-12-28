@@ -127,14 +127,37 @@ WantPlan plan(const PlanAsk& ask)
             }
         }
     };
+    // The newest that holds a file those here that may be joined do not hold
+    // together: no snapshot holds all of every other. Fetched by another
+    // connection, none is, nor an older one.
+    const auto snapshot_of_use = [&]() -> std::optional<sync::SnapshotName> {
+        const auto name_of = [](const SnapshotCounts& s) {
+            return item(StoreFile::Snapshot, s.name.machine, s.name.files);
+        };
+        const SnapshotCounts* newest = nullptr;
+        for (const auto& there : ask.there.snapshots) {
+            if ((newest == nullptr || sync::older(newest->name, there.name))
+                && std::ranges::find(ask.here.snapshots, there.name, &SnapshotCounts::name) == ask.here.snapshots.end()
+                && sync::of_use(there.files, ask.here.in_snapshots) && !table.blocked(uid, ask.by, name_of(there))) {
+                newest = &there;
+            }
+        }
+        if (newest == nullptr || (!ask.coming && table.claimed(uid, name_of(*newest)))) {
+            return std::nullopt;
+        }
+        return newest->name;
+    };
     if (ask.coming) {
         numbered(sync::Numbered::Changes, store_file_name(StoreFile::Change), out.changes);
+        if (out.changes.empty()) {
+            out.snapshot = snapshot_of_use();
+        }
         return out;
     }
-    if (!ask.members_only) {
-        numbered(sync::Numbered::Log, "log", out.log);
-    }
     if (ask.log_only) {
+        if (!ask.members_only) {
+            numbered(sync::Numbered::Log, "log", out.log);
+        }
         return out;
     }
     for (const auto& digest : ask.entries) {
@@ -168,26 +191,12 @@ WantPlan plan(const PlanAsk& ask)
         }
     }
     numbered(sync::Numbered::Changes, store_file_name(StoreFile::Change), out.changes);
-    // Only the newest snapshot they have that may be asked for, newer than any
-    // here (``sync::older``), and one at a time: an older one holds nothing
-    // more, and each waits here, index and all, for its parts. Fetched by
-    // another connection, it is not; nor an older one.
+    // One at a time: each waits here, index and all, for its parts.
     if (!table.any(ask.by, uid, item(store_file_name(StoreFile::Snapshot), ""))) {
-        const auto snapshot = [](const sync::SnapshotName& name) {
-            return item(StoreFile::Snapshot, name.machine, name.files);
-        };
-        std::optional<sync::SnapshotName> newest;
-        for (const auto& name : ask.there.snapshots) {
-            if ((!newest || sync::older(*newest, name)) && !table.blocked(uid, ask.by, snapshot(name))) {
-                newest = name;
-            }
-        }
-        const auto& all = ask.here.snapshots;
-        const auto here = std::ranges::max_element(all, sync::older);
-        if (newest && (here == all.end() || sync::older(*here, *newest)) && !table.claimed(uid, snapshot(*newest))) {
-            out.snapshot = newest;
-        }
+        out.snapshot = snapshot_of_use();
     }
+    // In what room the others leave: nothing waits for it, and it only grows.
+    numbered(sync::Numbered::Log, "log", out.log);
     return out;
 }
 

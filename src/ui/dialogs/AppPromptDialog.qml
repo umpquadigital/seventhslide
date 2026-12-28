@@ -16,6 +16,9 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    /// Off for one whose answer is not saved to the library.
+    saves: true
+
     /// Muted label above the field. Omit for a bare one-field prompt.
     property string label: ""
     property string placeholder: ""

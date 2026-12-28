@@ -5302,6 +5302,22 @@ TEST_CASE("A member list entry or an invite of an earlier SeventhSlide is refuse
                       ContainsSubstring("no files"));
 }
 
+TEST_CASE("An invite of another version says which computer to update", "[sync][members]")
+{
+    Founded f;
+    auto invite = f.invited().invite.to_json();
+    const auto read = [&] { return read_invite(seal(invite, {{k_signed_as_admin, &f.admin()}})); };
+    CHECK_NOTHROW(read());
+    invite["format"] = seventhslide::sync::k_invite_format + 1;
+    invite.erase("seen");
+    CHECK_THROWS_WITH(read(), "This invite was made by a newer SeventhSlide. Update SeventhSlide on this computer, "
+                              "then use the invite again.");
+    invite.erase("format");
+    invite["seen"] = {{"church", 3}};
+    CHECK_THROWS_WITH(read(), "This invite was made by an earlier SeventhSlide. Update SeventhSlide on the computer "
+                              "that made it, then ask for a new one.");
+}
+
 TEST_CASE("An entry that saw one not here waits for it", "[sync][members]")
 {
     Founded f;
@@ -6188,7 +6204,13 @@ TEST_CASE("An admin's computer has another's files up to the first that is missi
     f.admit(ada);
     f.wrote(ada.machine, 3);
     f.store.write(Numbered::Changes, ada.machine, 5, "{}");
-    CHECK(seventhslide::sync::files_here(f.store, f.members()) == Counts{{ada.machine, 3}});
+    CHECK(seventhslide::sync::files_here(f.store, f.members(), {}) == Counts{{ada.machine, 3}});
+    // Held by a snapshot through 4, the fifth comes after them; a computer off the
+    // list counts nothing.
+    CHECK(seventhslide::sync::files_here(f.store, f.members(), {{ada.machine, 4}, {"stranger", 9}})
+          == Counts{{ada.machine, 5}});
+    CHECK(seventhslide::sync::files_here(f.store, f.members(), {{ada.machine, 2}}) == Counts{{ada.machine, 3}});
+    CHECK(seventhslide::sync::files_here(f.store, f.members(), {{ada.machine, 50}}) == Counts{{ada.machine, 50}});
 }
 
 TEST_CASE("A computer that joins again by an invite made once it was removed keeps the files its removal counted",

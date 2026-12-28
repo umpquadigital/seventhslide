@@ -8,7 +8,6 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
 #include <seventhslide/db/schema.hpp>
-#include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/library_sync.hpp>
 #include <seventhslide/library/machine_store.hpp>
@@ -18,8 +17,7 @@
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/now_utc.hpp>
-#include <seventhslide/sync/snapshot.hpp>
-#include <seventhslide/sync/sync_engine.hpp>
+#include <seventhslide/sync/sync_pass.hpp>
 
 #include "link_test_helpers.hpp"
 #include "store_file_helpers.hpp"
@@ -50,14 +48,27 @@
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::link::LibrarySync;
 using namespace seventhslide::test::link_fixture;
+using seventhslide::sync::count_of;
 using seventhslide::test::Fault;
 using seventhslide::test::FaultPlan;
 using seventhslide::test::FaultStore;
 using seventhslide::test::moved_machine_of;
+using seventhslide::test::scaled;
 using seventhslide::test::StoreOp;
+using seventhslide::test::StoreRole;
 using seventhslide::test::wait_until;
+using End = Outcome::End;
 
 namespace {
+
+/// What a computer connected said: all is here if ``settled``.
+seventhslide::link::HeardOf heard(bool settled)
+{
+    seventhslide::link::HeardOf out;
+    out.connected = true;
+    out.heard.settled = settled;
+    return out;
+}
 
 LibrarySync::Options quick()
 {
@@ -105,7 +116,6 @@ private:
 /// A library put online: ``FoundedLibrary``, synced, everything in it shared.
 struct Online : FoundedLibrary {
     std::unique_ptr<LibrarySync> sync{std::make_unique<LibrarySync>(root, uid, me, nullptr, quick())};
-    Online() { sync->share_everything(); }
 };
 
 /// ``FoundedLibrary`` with a laptop on its list that has said nothing yet, so
@@ -124,23 +134,22 @@ struct HeldBack : FoundedLibrary {
     void make_sync()
     {
         auto options = quick();
-        options.prune_every_ms = 0;
+        options.now_and_then_ms = 0;
+        options.snapshot_after = 2;
         options.store = seventhslide::test::faulty(faults);
         sync = std::make_unique<LibrarySync>(root, uid, me, nullptr, options);
     }
     /// Its first change file is sent.
     void share()
     {
-        sync->share_everything();
         REQUIRE(wait_until([&] { return sent().size() == 1 && !sync->busy(); }));
     }
-    /// A second is, and a snapshot holds both (written here as any computer
-    /// due one would).
+    /// A second is, and a snapshot holds both.
     void edit_and_snapshot()
     {
         window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
         REQUIRE(wait_until([&] { return sent().size() == 2 && !sync->busy(); }));
-        SyncEngine(window, store, root / "media", me).snapshot();
+        REQUIRE(store.snapshots().size() == 1);
     }
 };
 
@@ -238,6 +247,17 @@ void copy_files(seventhslide::sync::SyncStore& from, seventhslide::sync::SyncSto
     }
 }
 
+/// The snapshots ``from`` has are put in ``to``.
+void copy_snapshots(seventhslide::sync::SyncStore& from, seventhslide::sync::SyncStore& to)
+{
+    for (const auto& part : from.parts()) {
+        to.write_part(part.sha256, from.read_part(part.sha256));
+    }
+    for (const auto& name : from.snapshots()) {
+        to.write_snapshot(name, from.read_snapshot(name));
+    }
+}
+
 /// ``church``'s member list entries and admin keys, put in ``to``: what the link
 /// brings a computer joining first.
 void bring_list(Computer& church, seventhslide::sync::SyncStore& to)
@@ -254,7 +274,7 @@ TEST_CASE("A library put online sends everything, then each edit made in the win
 {
     Online o;
     REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
-    CHECK(o.sync->report().joined);
+    CHECK(o.sync->report().arrived);
     CHECK_FALSE(o.sync->report().unsent);
 
     // An edit in the window, on its own connection: sent once it settles.
@@ -285,7 +305,6 @@ TEST_CASE("A library's size, which a computer joining is told, is its newest sna
     auto options = quick();
     options.snapshot_after = 1;
     LibrarySync sync(o.root, o.uid, o.me, nullptr, options);
-    sync.share_everything();
     REQUIRE(wait_until([&] { return sync.report().snapshots_written > 0 && !sync.busy(); }));
 
     const auto report = sync.report();
@@ -350,32 +369,28 @@ TEST_CASE("What a library cannot do is said in words for people", "[librarysync]
     }
 }
 
-TEST_CASE("A record too large to sync is said once, is not left to send, and goes from the report once fixed",
-          "[librarysync]")
+TEST_CASE("While a record is too large to sync nothing goes, and all does once it is smaller", "[librarysync]")
 {
     Online o;
     REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
-    const LoggedWarnings logged;
     // Some 13 MB of lyrics: past the largest record.
     o.window.exec("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', "
                   "'[V1]\n' || substr(hex(randomblob(6600000)), 1, 13000000))");
-    REQUIRE(wait_until([&] { return o.sync->report().too_large.size() == 1 && !o.sync->busy(); }));
-    CHECK(o.sync->report().too_large.front().title == "Psalm 119");
-    // Marked still, but nothing it can send.
-    CHECK_FALSE(o.sync->report().unsent);
-
-    // Another edit is sent; the record is not said again.
+    REQUIRE(wait_until([&] { return o.sync->report().end == End::TooLarge && !o.sync->busy(); }));
+    REQUIRE(o.sync->report().too_large.has_value());
+    CHECK(o.sync->report().too_large->title == "Psalm 119");
+    CHECK_FALSE(o.sync->report().problem.empty());
+    CHECK(o.sync->report().unsent);
     o.window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
-    REQUIRE(wait_until([&] { return o.sent().size() == 2 && !o.sync->busy(); }));
-    CHECK(o.sync->report().too_large.size() == 1);
-    INFO(logged.all());
-    CHECK(logged.count({"too large to sync", "Psalm 119"}) == 1);
+    o.sync->sync_now();
+    REQUIRE(wait_until([&] { return !o.sync->busy(); }));
+    CHECK(o.sent().size() == 1);
 
-    // Made smaller, it goes, and so does what the report says of it.
     o.window.exec("UPDATE songs SET lyrics = '[V1]\nGreat peace' WHERE title = 'Psalm 119'");
-    REQUIRE(wait_until([&] { return o.sent().size() == 3 && !o.sync->busy(); }));
-    CHECK(o.sync->report().too_large.empty());
-    CHECK(logged.count({"too large to sync", "Psalm 119"}) == 1);
+    REQUIRE(wait_until([&] { return o.sent().size() == 2 && !o.sync->busy(); }));
+    CHECK_FALSE(o.sync->report().too_large.has_value());
+    CHECK(o.sync->report().problem.empty());
+    CHECK_FALSE(o.sync->report().unsent);
 }
 
 TEST_CASE("A library's sync clears the temp files a crash left in its store", "[librarysync]")
@@ -469,14 +484,13 @@ TEST_CASE("A library that could not be put online says so, and goes on from wher
 {
     FoundedLibrary o;
     // As one that synced before is left: with nothing marked.
-    seventhslide::db::SyncBookkeeping(o.window).clear_marks();
+    o.window.exec("DELETE FROM sync_outbox");
     auto options = quick();
     options.watch_edits = false;
     auto sync = std::make_unique<LibrarySync>(o.root, o.uid, o.me, nullptr, options);
     sync->set_paused(true);
     wait_for_library_thread(*sync);
     DamagedTable outbox(o.window, "sync_outbox");
-    sync->share_everything();
     sync->set_paused(false);
     REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
     CHECK(sync->report().problem == k_damaged);
@@ -497,7 +511,7 @@ TEST_CASE("A library that could not be put online says so, and goes on from wher
     CHECK(sync->report().problem.empty());
     CHECK(o.window.query_int("SELECT COUNT(*) FROM songs", 0) > 0);
     CHECK(o.window.query_int("SELECT COUNT(*) FROM songs WHERE uid NOT IN "
-                             "(SELECT record_key FROM sync_shared WHERE record_table = 'songs')",
+                             "(SELECT record_key FROM state_records WHERE record_table = 'songs')",
                              -1)
           == 0);
 }
@@ -507,7 +521,7 @@ TEST_CASE("Changes from another computer are applied, and said by record", "[lib
     Computer church{"church", "Church PC"};
     const auto founded = put_online(church);
     church.db.exec("UPDATE services SET name = 'Divine Service'");
-    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(church.sync().sent.size() == 1);
 
     // The laptop's copy: its store holds what the link would have brought.
     seventhslide::test::TempDir dir;
@@ -522,7 +536,7 @@ TEST_CASE("Changes from another computer are applied, and said by record", "[lib
     bring_list(church, sync->store());
     copy_files(church.store, sync->store(), Numbered::Changes);
     sync->schedule_sync();
-    REQUIRE(wait_until([&] { return sync->report().joined && !changed.empty(); }));
+    REQUIRE(wait_until([&] { return sync->report().arrived && !changed.empty(); }));
     // Each song by its uid, so a window reads again only those.
     std::set<std::string> songs;
     for (auto q = seventhslide::db::exec(church.db, QStringLiteral("SELECT uid FROM songs"), {}, "uids");
@@ -555,7 +569,7 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
     // The link is never done: a large snapshot still coming, or stalled.
     auto options = quick();
     options.join_wait_ms = 1000;
-    auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [] { return true; }, options);
+    auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [] { return heard(false); }, options);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
     bring_list(church, sync->store());
@@ -572,15 +586,15 @@ TEST_CASE("Joining waits while the library's files go on coming, and not once th
             last = timer.elapsed();
             sync->files_coming();
             run_events_for(200);
-            REQUIRE_FALSE(sync->report().joined);
+            REQUIRE_FALSE(sync->report().arrived);
         }
         // Then nothing: it joins once the wait is up.
-        REQUIRE(wait_until([&] { return sync->report().joined; }));
+        REQUIRE(wait_until([&] { return sync->report().arrived; }));
         CHECK(timer.elapsed() >= last + options.join_wait_ms);
     }
     SECTION("nothing coming")
     {
-        REQUIRE(wait_until([&] { return sync->report().joined; }));
+        REQUIRE(wait_until([&] { return sync->report().arrived; }));
         CHECK(timer.elapsed() >= options.join_wait_ms);
         CHECK(timer.elapsed() < 3000);
     }
@@ -602,7 +616,7 @@ TEST_CASE("Nothing but sync writes a library before it has arrived: a signage ma
     auto options = quick();
     const auto start = std::chrono::steady_clock::now();
     options.clock = [start] { return start; };
-    auto sync = std::make_unique<LibrarySync>(root, church.uid, laptop, [busy] { return busy->load(); }, options);
+    auto sync = std::make_unique<LibrarySync>(root, church.uid, laptop, [busy] { return heard(!busy->load()); }, options);
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
     bring_list(church, sync->store());
@@ -628,7 +642,7 @@ TEST_CASE("Nothing but sync writes a library before it has arrived: a signage ma
     {
         CHECK_THAT(send_stop(*sync), ContainsSubstring("not all arrived"));
     }
-    CHECK_FALSE(sync->report().joined);
+    CHECK_FALSE(sync->report().arrived);
     CHECK(count_in(root, "SELECT COUNT(*) FROM signage_machines") == 0);
     CHECK(count_in(root, "SELECT COUNT(*) FROM signage_sends") == 0);
 
@@ -637,11 +651,10 @@ TEST_CASE("Nothing but sync writes a library before it has arrived: a signage ma
     sync->schedule_sync();
     REQUIRE(wait_until([&] {
         const auto report = sync->report();
-        return report.joined || !report.problem.empty();
+        return report.arrived || !report.problem.empty();
     }));
     CHECK(sync->report().problem.empty());
-    REQUIRE(sync->report().joined);
-    CHECK(sync->report().arrived);
+    REQUIRE(sync->report().arrived);
     // From now on what a machine has is written.
     const auto foyer = "SELECT COUNT(*) FROM signage_machines WHERE machine_id = 'foyer'";
     REQUIRE(count_in(root, foyer) == 0);
@@ -666,9 +679,9 @@ TEST_CASE("A library joined with nothing yet to take in has not arrived, and is 
     sync->schedule_sync();
     REQUIRE(wait_until([&] {
         const auto report = sync->report();
-        return report.joined || !report.problem.empty();
+        return report.end.has_value();
     }));
-    REQUIRE(sync->report().joined);
+    REQUIRE(sync->report().end == End::Arriving);
     REQUIRE_FALSE(sync->report().arrived);
     // It offers a computer joining no size of its own yet.
     CHECK(sync->size() == 0);
@@ -880,7 +893,7 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
                    "INSERT INTO songs (id, title, lyrics) SELECT 1000 + i, 'Hymn ' || i, "
                    "'[V1]\n' || substr(replace(hex(randomblob(1000)), '0', ' '), 1, 2000) FROM n");
     const auto founded = put_online(church);
-    REQUIRE(church.engine.snapshot());
+    church.snapshot();
     REQUIRE(church.store.parts().size() >= 3);
     // The church's link reads each file it sends only when this test lets it,
     // once it has read each change file and snapshot through for itself
@@ -975,12 +988,12 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
             REQUIRE(wait_until(
                 [&] {
                     const auto report = lib.report();
-                    return have_all() || looked > looked_before || report.joined || !report.problem.empty();
+                    return have_all() || looked > looked_before || report.arrived || !report.problem.empty();
                 },
                 deadline.left()));
         }
         const auto report = lib.report();
-        if (!early && (report.joined || !report.problem.empty())) {
+        if (!early && (report.arrived || !report.problem.empty())) {
             early = true;
             problem = report.problem;
         }
@@ -995,13 +1008,94 @@ TEST_CASE("A large join through the node keeps waiting while its snapshot's part
     REQUIRE(waiting_since.has_value());
     CHECK(now - *waiting_since > 2 * std::chrono::milliseconds(options.library.join_wait_ms));
     CHECK_FALSE(early);
-    // Then it joins from the snapshot: no change file is replayed.
-    REQUIRE(wait_until([&] { return lib.report().joined; }, deadline.left()));
+    // Then it joins.
+    REQUIRE(wait_until([&] { return lib.report().arrived; }, deadline.left()));
     CHECK(lib.report().problem.empty());
-    CHECK(lib.report().files_applied == 0);
 }
 
-TEST_CASE("Old files go once every member has said it has them, and what each said is kept; old snapshots go",
+TEST_CASE("A computer that joined by a snapshot invites and removes by all that it holds, more than it has files of",
+          "[librarysync]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().files_sent == 1);
+    // One that was never heard from: no file is let go of for its sake.
+    MemberLog(church.store, named("pew", "Pew"), church.uid)
+        .join(seventhslide::sync::read_invite(church.members().invite(Role::Viewer, k_expires, founded.admin)));
+    church.changed();
+    church.snapshot();
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "laptop";
+    const Identity laptop{named("laptop", "Laptop")};
+    LibrarySync sync(root, church.uid, laptop, nullptr, quick());
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(sync.store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
+    bring_list(church, sync.store());
+    copy_snapshots(church.store, sync.store());
+    sync.schedule_sync();
+    REQUIRE(wait_until([&] { return sync.report().arrived && !sync.busy(); }));
+    REQUIRE(sync.store().sequences(Numbered::Changes, "church").empty());
+    REQUIRE(sync.store().dropped_through("church") == 0);
+    REQUIRE(count_of(sync.held_files(), "church") == 2);
+
+    const auto done = [&](nlohmann::json request) {
+        std::optional<nlohmann::json> got;
+        request["password"] = k_passphrase;
+        sync.admin(std::move(request), [&](const nlohmann::json& reply) { got = reply; });
+        REQUIRE(wait_until([&] { return got.has_value(); }));
+        INFO(got->dump());
+        REQUIRE(got->value("ok", false));
+        return *got;
+    };
+    const auto invited = done({{"action", "invite"}, {"role", "editor"}});
+    // One more of the church's came, and is not folded in yet: it counts too.
+    church.db.exec("UPDATE songs SET key = 'B' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().files_sent == 1);
+    sync.set_paused(true);
+    sync.store().write(Numbered::Changes, "church", 3, church.store.read(Numbered::Changes, "church", 3));
+    done({{"action", "remove"}, {"computer", "church"}});
+    const auto list = seventhslide::sync::read_members(sync.store(), church.uid);
+    REQUIRE(list.find("church")->removed);
+    CHECK(seventhslide::sync::Gate(list).counted("church") == 3);
+
+    // A third computer has all of it, of what the laptop has.
+    sync.set_paused(false);
+    sync.sync_now();
+    REQUIRE(wait_until([&] { return count_of(sync.held_files(), "church") == 3 && !sync.busy(); }));
+    const auto third = dir.path / "tablet";
+    const Identity tablet{named("tablet", "Tablet")};
+    LibrarySync other(third, church.uid, tablet, nullptr, quick());
+    MemberLog(other.store(), tablet, church.uid)
+        .join(seventhslide::sync::read_invite(invited["code"].get<std::string>()));
+    copy_member_entries(sync.store(), other.store());
+    copy_snapshots(sync.store(), other.store());
+    copy_files(sync.store(), other.store(), Numbered::Changes);
+    other.schedule_sync();
+    REQUIRE(wait_until([&] { return other.report().arrived && !other.busy(); }));
+    CHECK(count_of(other.held_files(), "church") == 3);
+    CHECK(count_in(third, "SELECT COUNT(*) FROM songs WHERE key = 'B'") == 1);
+}
+
+TEST_CASE("A computer whose library cannot be opened signs for nothing it holds", "[librarysync]")
+{
+    FoundedLibrary o;
+    std::filesystem::create_directories(o.dir.path / "damaged");
+    std::filesystem::copy(o.root / "sync", o.dir.path / "damaged" / "sync", std::filesystem::copy_options::recursive);
+    std::ofstream(seventhslide::library::database_file(o.dir.path / "damaged"), std::ios::binary)
+        << std::string(8192, 'x');
+    LibrarySync sync(o.dir.path / "damaged", o.uid, o.me, nullptr, quick());
+    REQUIRE(wait_until([&] { return !sync.report().problem.empty(); }));
+    REQUIRE_FALSE(sync.report().opened);
+    std::optional<nlohmann::json> got;
+    sync.admin({{"action", "invite"}, {"role", "editor"}, {"password", k_passphrase}},
+               [&](const nlohmann::json& reply) { got = reply; });
+    REQUIRE(wait_until([&] { return got.has_value(); }));
+    CHECK_FALSE(got->value("ok", true));
+    CHECK_THAT(got->value("error", std::string()), ContainsSubstring("could not be opened on this computer"));
+}
+
+TEST_CASE("Old files go once every member has said it has them, and what each said is kept",
           "[librarysync][housekeeping]")
 {
     HeldBack o;
@@ -1009,44 +1103,30 @@ TEST_CASE("Old files go once every member has said it has them, and what each sa
     auto& store = o.store;
     auto& faults = o.faults;
 
-    // Snapshots of the format before parts, which nothing reads.
-    const auto old_snapshots = seventhslide::library::sync_root(o.root) / "snapshots";
-    std::filesystem::create_directories(old_snapshots / "church");
-    std::ofstream(old_snapshots / "church" / "0000000002.json") << "{}";
-
     o.make_sync();
     o.share();
-    // They go, once.
-    CHECK_FALSE(std::filesystem::exists(old_snapshots));
-    CHECK_FALSE(store.remove_old_snapshots());
     o.edit_and_snapshot();
 
     // The laptop, never heard from, holds them.
     sync->sync_now();
     REQUIRE(wait_until([&] { return !sync->busy(); }));
     CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
-    std::atomic<int> told = 0;
-    QObject::connect(sync.get(), &LibrarySync::synced, sync.get(),
-                     [&](int, bool, const QString& problem) { told += problem.isEmpty() ? 0 : 1; });
     sync->heard_progress(machine_of("laptop"), {{"church", 2}});
     // It says it has them, but what went cannot be noted (its folder takes no
-    // new file): said as it stands, and logged here alone, not by whoever
-    // logs what a sync did.
+    // new file): they stay, and the library syncs all the same.
     {
         const auto no_new_file = faults->scoped(
             {.ops = {StoreOp::DropChangesThrough}, .under = "changes/church/", .fault = Fault::WriteFails});
         sync->sync_now();
-        REQUIRE(wait_until([&] { return !sync->report().problem.empty() && !sync->busy(); }));
-        CHECK(sync->report().problem.starts_with("Old sync files could not be let go of. A sync folder could not note"));
-        CHECK(told == 0);
-        CHECK(faults->fired(no_new_file.ids().front()) > 0);
+        REQUIRE(wait_until([&] { return faults->fired(no_new_file.ids().front()) > 0 && !sync->busy(); }));
+        CHECK(sync->report().end == End::Synced);
         CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
     }
     // It can: they go.
     sync->sync_now();
     REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty(); }));
     CHECK(store.dropped_through("church") == 2);
-    CHECK(sync->applied_files()->at("church") == 2);
+    CHECK(count_of(sync->held_files(), "church") == 2);
 
     // What it said is kept, for after a restart.
     sync.reset();
@@ -1066,88 +1146,17 @@ void send_edits(FolderStore& store, const std::string& uid, const Identity& who,
     copy_member_entries(store, theirs);
     copy_files(store, theirs, Numbered::Changes);
     auto db = new_library();
-    SyncEngine engine(db, theirs, there.path / "media", who);
-    engine.join(uid);
-    REQUIRE(engine.sync().files_applied > 0);
+    seventhslide::sync::SyncPass pass(db, theirs, uid, who,
+                                      {.media = there.path / "media",
+                                       .pieces = seventhslide::sync::PieceHashes(there.path / "pieces")});
+    REQUIRE(pass.run({.settled = true}).arrived);
     for (const auto& edit : edits) {
         db.exec(edit);
-        REQUIRE(engine.sync().changes_sent == 1);
+        REQUIRE(pass.run({.settled = true}).files_sent == 1);
     }
     copy_files(theirs, store, Numbered::Changes);
 }
-void send_edit(FolderStore& store, const std::string& uid, const Identity& who, const std::string& edit)
-{
-    send_edits(store, uid, who, {edit});
-}
-
 }  // namespace
-
-TEST_CASE("A snapshot that came while the link was busy is caught up from once the link has nothing more on its way",
-          "[librarysync]")
-{
-    Computer church{"church", "Church PC"};
-    const auto founded = put_online(church);
-    seventhslide::test::TempDir dir;
-    Identity laptop{named("laptop", "Laptop")};
-    bool busy = false;
-    auto options = quick();
-    options.watch_edits = false;  // nothing else asks for a sync
-    auto sync = std::make_unique<LibrarySync>(dir.path / "laptop", church.uid, laptop, [&busy] { return busy; }, options);
-    int turns = 0;
-    QObject::connect(sync.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
-    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
-    MemberLog(sync->store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
-    // Joined with the member list alone.
-    bring_list(church, sync->store());
-    sync->sync_now();
-    REQUIRE(wait_until([&] { return sync->report().joined && !sync->busy(); }));
-    REQUIRE_FALSE(sync->report().arrived);
-
-    // A snapshot comes, and the church's change files do not: only the
-    // snapshot is brought. The link has something else on its way as the
-    // library syncs.
-    REQUIRE(church.engine.snapshot());
-    for (const auto& part : church.store.parts()) {
-        sync->store().write_part(part.sha256, church.store.read_part(part.sha256));
-    }
-    for (const auto& name : church.store.snapshots()) {
-        sync->store().write_snapshot(name, church.store.read_snapshot(name));
-    }
-    busy = true;
-    turns = 0;
-    sync->sync_now();
-    REQUIRE(wait_until([&] { return turns == 1; }));
-    CHECK_FALSE(sync->report().arrived);
-
-    SECTION("the link is done")
-    {
-        busy = false;
-        CHECK(sync->busy());  // not in step yet
-        REQUIRE(wait_until([&] { return !sync->busy(); }));
-        CHECK(turns == 2);
-    }
-    SECTION("synced again while the link is still busy, it still catches up once the link is done")
-    {
-        sync->sync_now();
-        REQUIRE(wait_until([&] { return turns == 2; }));
-        CHECK_FALSE(sync->report().arrived);
-        busy = false;
-        REQUIRE(wait_until([&] { return !sync->busy(); }));
-        CHECK(turns == 3);
-    }
-    SECTION("paused as the link is done, it goes on after the pause")
-    {
-        sync->set_paused(true);
-        busy = false;
-        REQUIRE(wait_until([&] { return !sync->busy(); }));
-        CHECK(turns == 1);
-        sync->set_paused(false);
-        REQUIRE(wait_until([&] { return !sync->busy(); }));
-    }
-    CHECK(sync->report().problem.empty());
-    CHECK(sync->report().arrived);
-    CHECK(sync->applied_files()->at("church") == 1);
-}
 
 TEST_CASE("Of a removed computer's files here already, those its removal does not count are not taken in",
           "[librarysync]")
@@ -1163,123 +1172,498 @@ TEST_CASE("Of a removed computer's files here already, those its removal does no
     seventhslide::sync::MemberLog(o.store, o.me, o.uid)
         .remove(pew.machine, {{"church", 1}, {pew.machine, 1}}, o.founded.admin);
     o.sync->sync_now();
-    REQUIRE(wait_until([&] { return o.sync->applied_files()->contains(pew.machine) && !o.sync->busy(); }));
-    CHECK(o.sync->applied_files()->at(pew.machine) == 1);
+    REQUIRE(wait_until([&] { return count_of(o.sync->held_files(), pew.machine) > 0 && !o.sync->busy(); }));
+    CHECK(count_of(o.sync->held_files(), pew.machine) == 1);
     CHECK(count_in(o.root, "SELECT COUNT(*) FROM songs WHERE key = 'A'") == 1);
 }
 
-TEST_CASE("A computer whose join does not count holds up no one: its files go in a snapshot "
-          "at once, and a computer that waits on them, not having heard of it, says so",
+namespace {
+
+/// ``FoundedLibrary`` synced by what a test says the computers connected said.
+struct Told : FoundedLibrary {
+    seventhslide::link::HeardOf now;
+    LibrarySync::Options options{quick()};
+    std::shared_ptr<FaultPlan> faults{std::make_shared<FaultPlan>()};
+    std::unique_ptr<LibrarySync> sync;
+    int turns = 0;
+
+    Told()
+    {
+        options.watch_edits = false;  // nothing else asks for a sync
+        options.store = seventhslide::test::faulty(faults);
+    }
+    Told(const Told&) = delete;
+    Told& operator=(const Told&) = delete;
+    ~Told() { faults->clear(); }
+    void start()
+    {
+        sync = std::make_unique<LibrarySync>(root, uid, me, [this] { return now; }, options);
+        QObject::connect(sync.get(), &LibrarySync::turn_ended, [this] { ++turns; });
+    }
+    void run_out() { REQUIRE(wait_until([&] { return !sync->busy(); })); }
+};
+
+}  // namespace
+
+TEST_CASE("No sync runs until every computer connected has said what it has, and then the one held back does",
           "[librarysync]")
 {
-    Online o;
-    auto& church = o.sync;
-    auto& window = o.window;
-    auto& store = o.store;
-    const auto& uid = o.uid;
-    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !church->busy(); }));
+    Told o;
+    o.now = heard(true);
+    o.now.yet_to_say = true;
+    o.start();
+    REQUIRE(wait_until([&] { return o.sync->report().opened; }));
+    o.sync->sync_now();
+    CHECK(o.sync->busy());  // Sync Now waits for it too
+    run_events_for(1500);
+    CHECK(o.turns == 0);
+    CHECK(o.sent().empty());
+    SECTION("it says what it has")
+    {
+        o.now.yet_to_say = false;
+        o.sync->heard_from();
+    }
+    SECTION("its connection ends, which says nothing here") { o.now = seventhslide::link::HeardOf{.heard = {.settled = true}}; }
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+    CHECK(o.turns == 1);
+}
 
-    // ``who``, with all the church has, makes ``edit`` and sends it to the church.
-    const auto send_from = [&](const Identity& who, const std::string& edit) { send_edit(store, uid, who, edit); };
-    // What a laptop joining has heard before all of the below, by its invite.
-    Identity pew{named("pew", "Pew PC")};
-    o.add_member(pew);
-    const auto laptops = seventhslide::sync::read_invite(o.invite());
-    FolderStore heard(o.dir.path / "heard");
-    copy_member_entries(store, heard);
-    // "fedora" joined by an invite withdrawn meanwhile, by an admin who had not heard of
-    // it. The church had its first file before the withdrawal.
-    Identity fedora{named("fedora", "Fedora")};
-    const auto invite = seventhslide::sync::read_invite(o.invite());
-    const auto unheard = seventhslide::sync::member_list(store, uid).ends();
-    MemberLog(store, fedora, uid).join(invite);
-    send_from(fedora, "UPDATE songs SET key = 'F' WHERE title = 'Amazing Grace'");
-    seventhslide::test::write_member_entry(store, uid, o.me, entry_numbers(store, "church").back() + 1, unheard,
-                                           "withdraw", {{"invite", invite.invite.id}},
-                                           {{seventhslide::sync::k_signed_as_admin, &o.founded.admin}});
-    REQUIRE(seventhslide::sync::read_members(store, uid).find(machine_of("fedora")) == nullptr);
-    CHECK(church->store().snapshots().empty());
-    church->sync_now();
-    // Taken in here, it goes in a snapshot straight away: the others refuse it.
-    REQUIRE(wait_until([&] { return !church->store().snapshots().empty() && !church->busy(); }));
-    CHECK(church->applied_files()->at(machine_of("fedora")) == 1);
-    CHECK(window.query_int("SELECT COUNT(*) FROM songs WHERE key = 'F'", -1) == 1);
-    const auto snapshots = church->store().snapshots();
-    REQUIRE(snapshots.size() == 1);
-    const auto label = seventhslide::test::read_index(church->store(), snapshots.front());
-    CHECK(label.files.at(machine_of("fedora")) == 1);
-    // Once is enough.
-    church->sync_now();
-    REQUIRE(wait_until([&] { return !church->busy(); }));
-    CHECK(church->store().snapshots() == snapshots);
-    window.exec("UPDATE songs SET title = 'It Is Well With My Soul' WHERE id = 2");
-    REQUIRE(wait_until([&] { return o.sent().size() == 2 && !church->busy(); }));
-    // A member's file, which the church builds on too.
-    send_from(pew, "UPDATE songs SET lyrics = '[V1]\nfrom the pew' WHERE title = 'Amazing Grace'");
-    church->sync_now();
-    REQUIRE(wait_until([&] { return church->applied_files()->contains(machine_of("pew")) && !church->busy(); }));
-    window.exec("UPDATE services SET name = 'Divine Service'");
-    REQUIRE(wait_until([&] { return o.sent().size() == 3 && !church->busy(); }));
-    CHECK(church->store().snapshots() == snapshots);  // the one it wrote holds the fedora's
+TEST_CASE("A sync that ran while more was to come runs once more when it is here, however often a computer comes "
+          "and goes",
+          "[librarysync]")
+{
+    Told o;
+    o.now = heard(false);
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1; }));
+    CHECK_FALSE(o.sync->report().settled);
 
-    // A laptop joining gets every file but the fedora's, which its gate
-    // does not know, and the pew's, not come yet; and no snapshot yet: the
-    // church's second file waits.
-    const auto laptop_root = o.dir.path / "laptop";
-    Identity laptop{named("laptop", "Laptop")};
-    bool busy = false;
-    auto joiner = std::make_unique<LibrarySync>(laptop_root, uid, laptop, [&busy] { return busy; }, quick());
+    SECTION("it is here")
+    {
+        o.now = heard(true);
+        CHECK(o.sync->busy());
+        o.run_out();
+        CHECK(o.turns == 2);
+        CHECK(o.sync->report().settled);
+    }
+    SECTION("here while paused, it goes on after the pause")
+    {
+        o.sync->set_paused(true);
+        o.now = heard(true);
+        o.sync->heard_from();
+        run_events_for(1200);
+        CHECK(o.turns == 1);
+        o.sync->set_paused(false);
+        o.run_out();
+        CHECK(o.turns == 2);
+    }
+    SECTION("a computer that connects and leaves again and again")
+    {
+        for (int i = 0; i < 20; ++i) {
+            o.now = i % 2 == 0 ? seventhslide::link::HeardOf{} : heard(false);
+            o.sync->heard_from();
+            run_events_for(50);
+        }
+        CHECK(o.turns == 1);
+        for (int i = 0; i < 20; ++i) {
+            o.now = heard(i % 2 == 0);
+            o.sync->heard_from();
+            run_events_for(50);
+        }
+        o.run_out();
+        CHECK(o.turns == 2);
+    }
+    CHECK(o.sent().size() == 1);
+}
+
+TEST_CASE("A change that could not be read just now shows after a moment, with nothing else happening", "[librarysync]")
+{
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    seventhslide::test::TempDir dir;
+    const auto root = dir.path / "laptop";
+    const Identity laptop{named("laptop", "Laptop")};
+    const auto faults = std::make_shared<FaultPlan>();
+    auto options = quick();
+    options.watch_edits = false;
+    options.store = seventhslide::test::faulty(faults);
+    LibrarySync sync(root, church.uid, laptop, nullptr, options);
     int turns = 0;
-    QObject::connect(joiner.get(), &LibrarySync::turn_ended, [&turns] { ++turns; });
-    MemberLog(joiner->store(), laptop, uid).join(laptops);
-    copy_member_entries(heard, joiner->store());
-    joiner->sync_now();
-    REQUIRE(wait_until([&] { return joiner->report().joined && !joiner->busy(); }));
-    for (const auto n : store.sequences(Numbered::Changes, "church")) {
-        joiner->store().write(Numbered::Changes, "church", n, store.read(Numbered::Changes, "church", n));
-    }
-    // Not said while the link has more on its way, which may be what it waits
-    // for; then without being asked again.
-    busy = true;
+    QObject::connect(&sync, &LibrarySync::turn_ended, [&] { ++turns; });
+    const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
+    MemberLog(sync.store(), laptop, church.uid).join(seventhslide::sync::read_invite(code));
+    bring_list(church, sync.store());
+    copy_files(church.store, sync.store(), Numbered::Changes);
+    sync.schedule_sync();
+    REQUIRE(wait_until([&] { return sync.report().arrived && !sync.busy(); }));
+    CHECK_FALSE(sync.report().unread);
+
+    church.db.exec("UPDATE services SET name = 'Divine Service'");
+    REQUIRE(church.sync().sent.size() == 1);
+    const auto file = "changes/church/" + std::to_string(church.store.sequences(Numbered::Changes, "church").back());
+    copy_files(church.store, sync.store(), Numbered::Changes);
+    const auto shown = [&] {
+        return count_in(root, "SELECT COUNT(*) FROM services WHERE name = 'Divine Service'") > 0;
+    };
     turns = 0;
-    joiner->sync_now();
-    REQUIRE(wait_until([&] { return turns == 1; }));
-    CHECK(joiner->report().waiting_on.empty());
-    busy = false;
-    REQUIRE(wait_until([&] { return !joiner->report().waiting_on.empty() && !joiner->busy(); }));
-    const auto waiting = joiner->report().waiting_on;
-    REQUIRE(waiting.size() == 1);
-    CHECK(waiting.front().machine == machine_of("fedora"));
-    CHECK(waiting.front().name.empty());
-    CHECK(joiner->applied_files()->at("church") == 1);
-
-    // The snapshot comes, its parts first: it catches up from it, and has all
-    // the church has.
-    for (const auto& part : church->store().parts()) {
-        joiner->store().write_part(part.sha256, church->store().read_part(part.sha256));
+    SECTION("read the next time")
+    {
+        const int rule = faults->add({.ops = {StoreOp::Read}, .under = file, .stores = {StoreRole::Library}, .times = 1,
+                                      .fault = Fault::Unreadable});
+        sync.schedule_sync();
+        REQUIRE(wait_until([&] { return turns == 1 && !sync.busy(); }));
+        CHECK(faults->fired(rule) == 1);
+        CHECK_FALSE(shown());
+        CHECK(sync.report().unread);
+        CHECK(sync.report().problem.empty());
+        CHECK(wait_until(shown, scaled(5000)));
+        REQUIRE(wait_until([&] { return !sync.busy(); }));
+        CHECK(turns == 2);
+        CHECK_FALSE(sync.report().unread);
     }
-    for (const auto& name : church->store().snapshots()) {
-        joiner->store().write_snapshot(name, church->store().read_snapshot(name));
+    SECTION("never read: tried less and less often, and nothing is written")
+    {
+        const auto fault = faults->scoped({.ops = {StoreOp::Read}, .under = file, .fault = Fault::Unreadable});
+        int wrote = 0;
+        QObject::connect(&sync, &LibrarySync::wrote, [&] { ++wrote; });
+        QElapsedTimer since;
+        since.start();
+        sync.schedule_sync();
+        REQUIRE(wait_until([&] { return turns == 3 && !sync.busy(); }, scaled(15000)));
+        CHECK(since.elapsed() >= 6000);  // 2 s, then 4 s
+        CHECK(sync.report().end == End::Synced);
+        CHECK(sync.report().problem.empty());
+        CHECK(wrote == 0);
+        CHECK_FALSE(shown());
     }
-    // Heard from the church, which says it has what its snapshot holds.
-    joiner->heard_progress("church", church->applied_files().value_or(std::map<std::string, std::int64_t>{}));
-    joiner->sync_now();
-    REQUIRE(wait_until([&] { return joiner->applied_files()->contains(machine_of("fedora")) && !joiner->busy(); }));
-    CHECK(joiner->applied_files()->at("church") == 2);
-    CHECK(joiner->applied_files()->at(machine_of("fedora")) == 1);
-    // The church's third file waits for the pew's, which this computer would
-    // take in once it comes: nothing to say.
-    CHECK(joiner->report().waiting_on.empty());
+}
 
-    copy_files(store, joiner->store(), Numbered::Changes, machine_of("fedora"));
-    joiner->sync_now();
-    REQUIRE(wait_until([&] { return joiner->applied_files()->contains(machine_of("pew")) && !joiner->busy(); }));
-    CHECK(joiner->applied_files()->at("church") == 3);
-    CHECK(joiner->report().waiting_on.empty());
-    joiner.reset();
-    church.reset();
-    auto copy = Database::open_file(seventhslide::library::database_file(laptop_root));
-    seventhslide::test::check_same_records(copy, window);
+TEST_CASE("A snapshot that the connections could not read just now is among what is here after a moment",
+          "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    o.options.snapshot_after = 1;
+    const int rule = o.faults->add({.ops = {StoreOp::ReadSnapshot}, .stores = {StoreRole::Link}, .times = 1,
+                                    .fault = Fault::Unreadable});
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+    CHECK(o.store.snapshots().size() == 1);
+    CHECK(o.faults->fired(rule) == 1);
+    CHECK(o.sync->files().view()->snapshots.empty());
+    CHECK(wait_until([&] { return o.sync->files().view()->snapshots.size() == 1; }, scaled(5000)));
+}
+
+TEST_CASE("Another computer that waits for something new asks for a sync, once", "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+    CHECK(o.store.snapshots().empty());
+    o.now.heard.waits = {{"church", 1}};
+    for (int i = 0; i < 5; ++i) {
+        o.sync->heard_from();
+        run_events_for(50);
+    }
+    o.run_out();
+    CHECK(o.turns == 2);
+    // What it waits for goes by a snapshot.
+    CHECK(o.store.snapshots().size() == 1);
+    o.sync->heard_from();
+    run_events_for(500);
+    CHECK(o.turns == 2);
+}
+
+TEST_CASE("A computer that let go of files the library lacks has it sync, once for each", "[librarysync]")
+{
+    Told o;
+    const Identity laptop{named("laptop", "Laptop")};
+    o.add_member(laptop);
+    o.now = heard(true);
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+    CHECK(o.sync->report().waits.empty());
+    // It comes and goes.
+    for (int i = 0; i < 5; ++i) {
+        o.now.heard.let_go = i % 2 == 0 ? seventhslide::sync::FileCounts{{laptop.machine, 1}}
+                                        : seventhslide::sync::FileCounts{};
+        o.sync->heard_from();
+        run_events_for(50);
+    }
+    REQUIRE(wait_until([&] { return !o.sync->report().waits.empty() && !o.sync->busy(); }));
+    CHECK(o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 1}});
+    const auto turns = o.turns;
+    CHECK(turns <= 3);
+    o.now.heard.let_go = {{"church", 1}, {laptop.machine, 1}};  // the first is held
+    o.sync->heard_from();
+    run_events_for(500);
+    CHECK(o.turns == turns);
+    o.now.heard.let_go[laptop.machine] = 2;
+    o.sync->heard_from();
+    REQUIRE(wait_until([&] { return o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 2}}; }));
+}
+
+TEST_CASE("A member list entry read badly for once, or damaged after it was read, stops no library for good",
+          "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    SECTION("read badly once, as the library is opened")
+    {
+        const int rule = o.faults->add({.under = "members/church/", .times = 1, .fault = Fault::MisRead});
+        o.start();
+        REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+        CHECK(o.sync->report().problem.empty());
+        CHECK(o.faults->fired(rule) == 1);
+    }
+    SECTION("damaged on the disk once it had been read")
+    {
+        o.start();
+        REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+        const auto name = o.store.entries().front();
+        const auto whole = o.store.read_entry(name);
+        seventhslide::test::write_file_bytes(seventhslide::library::sync_root(o.root) / "members" / name.machine
+                                                 / seventhslide::test::entry_file_name(name.sequence, name.digest),
+                                             "{");
+        const auto turns = o.turns;
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns > turns && !o.sync->busy(); }));
+        CHECK(o.sync->report().problem.empty());
+        CHECK(wait_until([&] { return o.sync->files().view()->members.now() != nullptr; }));
+        // Started again, it is lost, until another computer gives it.
+        o.start();
+        REQUIRE(wait_until([&] { return o.sync->report().end == End::ListUnreadable; }));
+        CHECK(wait_until([&] { return o.sync->files().view()->members.lost(); }));
+        seventhslide::sync::EntryGate gate(o.sync->store(), o.uid, o.me.machine);
+        gate.check(name.digest, whole);
+        gate.keep();
+        REQUIRE(wait_until([&] { return o.sync->report().end == End::Synced; }));
+        CHECK(o.sync->report().problem.empty());
+        CHECK(wait_until([&] { return o.sync->files().view()->members.now() != nullptr; }));
+    }
+}
+
+TEST_CASE("A member list that could not be read for a while is read again with nobody connected, where the list alone "
+          "is kept too",
+          "[librarysync]")
+{
+    Told o;
+    o.options.list_only = GENERATE(false, true);
+    o.now.heard.settled = true;
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns > 0 && !o.sync->busy(); }));
+    // In a pause too: reading it moves nothing.
+    o.sync->set_paused(GENERATE(false, true));
+    int readable = 0;
+    QObject::connect(o.sync.get(), &LibrarySync::listReadable, [&] { ++readable; });
+    const auto list = [&] { return o.sync->files().view()->members.now(); };
+    REQUIRE(list() != nullptr);
+    {
+        // Read by nothing of the library's own: as a computer that comes and goes has it read.
+        const auto fault =
+            o.faults->scoped({.ops = {StoreOp::Machines}, .under = "members/", .fault = Fault::Unreadable});
+        o.sync->files().refresh();
+        REQUIRE(wait_until([&] { return list() == nullptr; }));
+    }
+    CHECK(wait_until([&] { return list() != nullptr && readable == 1; }));
+}
+
+TEST_CASE("A library syncs now and then with nothing new", "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    o.options.now_and_then_ms = 700;
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns >= 3; }));
+    CHECK(o.sent().size() == 1);
+}
+
+TEST_CASE("A library says that its first share is under way, and no longer however that ends", "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    std::vector<bool> said;
+    const auto listen = [&] {
+        QObject::connect(o.sync.get(), &LibrarySync::reportChanged, [&] {
+            if (const bool now = o.sync->report().first_share; said.empty() || said.back() != now) {
+                said.push_back(now);
+            }
+        });
+    };
+    SECTION("well")
+    {
+        o.start();
+        listen();
+        REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+        CHECK(o.sync->report().shared);
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 2; }));
+        CHECK(said == std::vector<bool>{false, true, false});
+    }
+    SECTION("on a full disk, and again once there is room")
+    {
+        auto full = o.faults->scoped({.ops = {StoreOp::Write}, .under = "changes/", .fault = Fault::WriteFails});
+        o.start();
+        listen();
+        REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+        CHECK_FALSE(o.sync->report().problem.empty());
+        CHECK_FALSE(o.sync->report().first_share);
+        CHECK_FALSE(o.sync->report().holds_long);
+        CHECK_FALSE(o.sync->report().shared);
+        // It can be edited, and what is written goes with the rest.
+        o.window.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
+        full.end();
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+        CHECK(o.sync->report().problem.empty());
+        CHECK_FALSE(o.sync->report().unsent);
+        CHECK(said == std::vector<bool>{false, true, false, true, false});
+    }
+    SECTION("and by itself a while later")
+    {
+        auto full = o.faults->scoped({.ops = {StoreOp::Write}, .under = "changes/", .fault = Fault::WriteFails});
+        o.start();
+        REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+        REQUIRE_FALSE(o.sync->report().problem.empty());
+        full.end();
+        REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }, scaled(20000)));
+        CHECK(o.sync->report().problem.empty());
+    }
+}
+
+TEST_CASE("A library let go of ends its sync at the next step, and the next start goes on", "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    o.sync = nullptr;
+    o.start();
+    o.sync->stop();
+    REQUIRE(wait_until([&] { return o.turns == 1; }));
+    CHECK(o.sync->report().end == End::Interrupted);
+    CHECK(o.sync->report().problem.empty());
+    CHECK(o.sent().empty());
+    o.start();
+    REQUIRE(wait_until([&] { return o.sent().size() == 1 && !o.sync->busy(); }));
+}
+
+TEST_CASE("A sync owed or asked for in a pause is put off until it ends, and none is under way meanwhile",
+          "[librarysync]")
+{
+    Told o;
+    o.now = heard(true);
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+    CHECK_FALSE(o.sync->put_off());
+    SECTION("owed: the last one ran while more was to come, which is here now")
+    {
+        o.now = heard(false);
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 2 && !o.sync->busy(); }));
+        CHECK_FALSE(o.sync->put_off());
+        o.sync->set_paused(true);
+        o.now = heard(true);
+    }
+    SECTION("asked for")
+    {
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 2 && !o.sync->busy(); }));
+        o.sync->set_paused(true);
+        CHECK_FALSE(o.sync->put_off());
+        o.sync->sync_now();
+    }
+    CHECK(o.sync->put_off());
+    CHECK_FALSE(o.sync->busy());
+    CHECK(o.turns == 2);
+    o.sync->set_paused(false);
+    CHECK_FALSE(o.sync->put_off());
+    CHECK(o.sync->busy());
+    REQUIRE(wait_until([&] { return o.turns == 3 && !o.sync->busy(); }));
+}
+
+TEST_CASE("What a library waits for is said with who else has it, and since when, over a restart", "[librarysync]")
+{
+    Told o;
+    const Identity laptop{named("laptop", "Laptop")};
+    const Identity server{named("server", "Server")};
+    o.add_member(laptop);
+    o.add_member(server);
+    o.now = heard(true);
+    // The laptop let its first file go, which no computer connected has.
+    o.now.heard.let_go = {{laptop.machine, 1}};
+    o.start();
+    REQUIRE(wait_until([&] { return o.turns == 1 && !o.sync->busy(); }));
+    CHECK(o.sync->report().end == End::Synced);
+    CHECK(o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 1}});
+    CHECK(o.sync->only_viewer().empty());
+    const auto since = o.sync->report().waiting_since;
+    REQUIRE(since.isValid());
+
+    SECTION("a restart, and a sync before anyone is connected")
+    {
+        o.now = seventhslide::link::HeardOf{};
+        o.start();
+        REQUIRE(wait_until([&] { return o.turns == 2; }));
+        CHECK(o.sync->report().end == End::Synced);
+        CHECK(o.sync->report().waiting_since.toSecsSinceEpoch() == since.toSecsSinceEpoch());
+        o.now = heard(true);
+        o.now.heard.let_go = {{laptop.machine, 1}};
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 3 && !o.sync->busy(); }));
+        CHECK(o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 1}});
+        CHECK(o.sync->report().waiting_since.toSecsSinceEpoch() == since.toSecsSinceEpoch());
+        // An edit made while alone leaves it waiting.
+        o.now = seventhslide::link::HeardOf{};
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 4; }));
+        CHECK(o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 1}});
+        // And no longer once nothing is waited for.
+        o.now = heard(true);
+        o.sync->sync_now();
+        REQUIRE(wait_until([&] { return o.turns == 5 && !o.sync->busy(); }));
+        CHECK(o.sync->report().waits.empty());
+        CHECK_FALSE(o.sync->report().waiting_since.isValid());
+        o.start();
+        REQUIRE(wait_until([&] { return o.sync->report().opened; }));
+        CHECK_FALSE(o.sync->report().waiting_since.isValid());
+    }
+    SECTION("only a viewer has it")
+    {
+        const auto run_again = [&] {
+            const auto turns = o.turns;
+            o.sync->sync_now();
+            REQUIRE(wait_until([&] { return o.turns == turns + 1 && !o.sync->busy(); }));
+        };
+        const auto views_only = [&](const Identity& who, const seventhslide::sync::FileCounts& counts) {
+            seventhslide::sync::MemberLog(o.store, o.me, o.uid).set_role(who.machine, Role::Viewer, counts, o.founded.admin);
+        };
+        views_only(server, {{"church", 1}});
+        o.now.heard.has[server.machine] = {{laptop.machine, 1}};
+        run_again();
+        // The laptop made it, and edits still: it is the one that is waited for.
+        CHECK(o.sync->only_viewer().empty());
+        o.now.heard.has.erase(server.machine);
+        const Identity tablet{named("tablet", "Tablet")};
+        o.add_member(tablet);
+        views_only(laptop, {{"church", 1}, {laptop.machine, 1}});
+        run_again();
+        CHECK(o.sync->report().waits == seventhslide::sync::FileCounts{{laptop.machine, 1}});
+        // It has what it made itself, connected or not.
+        CHECK(o.sync->only_viewer() == "Laptop");
+        CHECK_FALSE(o.sync->waits_nearby());
+        o.now.heard.has[laptop.machine] = {{laptop.machine, 1}};
+        run_again();
+        CHECK(o.sync->only_viewer() == "Laptop");
+        CHECK(o.sync->waits_nearby());
+        // It goes off: known at once, with no sync.
+        const auto had = std::exchange(o.now.heard.has, {});
+        CHECK_FALSE(o.sync->waits_nearby());
+        o.now.heard.has = had;
+        // One that edits has it too.
+        o.now.heard.has[tablet.machine] = {{laptop.machine, 1}};
+        run_again();
+        CHECK(o.sync->only_viewer().empty());
+    }
 }
 
 namespace {
@@ -1309,7 +1693,6 @@ struct ManyOnline {
             options.watch_edits = false;
             options.turns = turns;
             syncs.push_back(std::make_unique<LibrarySync>(root, uid, me, nullptr, options));
-            syncs.back()->share_everything();
             roots.push_back(root);
         }
     }
@@ -1361,175 +1744,19 @@ TEST_CASE("Measure many libraries", "[.pi]")
               << " ms, at most " << turns->most_at_once() << " at once\n";
 }
 
-namespace {
-
-/// Every file ``from``'s store has that ``to``'s lacks, as the link brings
-/// them: member list entries, change files not let go of there, snapshots
-/// (their parts first).
-void bring(FolderStore& from, FolderStore& to)
+TEST_CASE("A copy of a synced library made under an earlier machine id of this computer is not held", "[librarysync]")
 {
-    copy_member_entries(from, to);
-    for (const auto& machine : from.machines(Numbered::Changes)) {
-        const auto have = to.sequences(Numbered::Changes, machine);
-        for (const auto n : from.sequences(Numbered::Changes, machine)) {
-            if (n > to.dropped_through(machine) && std::ranges::find(have, n) == have.end()) {
-                to.write(Numbered::Changes, machine, n, from.read(Numbered::Changes, machine, n));
-            }
-        }
-    }
-    const auto there = to.snapshots();
-    for (const auto& name : from.snapshots()) {
-        if (std::ranges::find(there, name) != there.end()) {
-            continue;
-        }
-        for (const auto& part : seventhslide::test::read_index(from, name).parts) {
-            to.write_part(part.sha256, from.read_part(part.sha256));
-        }
-        to.write_snapshot(name, from.read_snapshot(name));
-    }
-}
-
-/// A library in a folder, its engine as ``me``.
-struct Folder {
-    std::filesystem::path root;
-    FolderStore store;
-    Identity me;
-    Database db;
-    SyncEngine engine;
-
-    Folder(const std::filesystem::path& at, Identity who)
-        : root(at), store(seventhslide::library::sync_root(at)), me(std::move(who)),
-          db((std::filesystem::create_directories(at), Database::open_file(seventhslide::library::database_file(at)))),
-          engine((seventhslide::db::ensure_schema(db), db), store, seventhslide::library::media_root(at), me)
-    {
-    }
-    std::int64_t count(const std::string& sql) { return db.query_int64(sql, -1); }
-    /// Add a song titled ``title``, and send it.
-    void add_song(const std::string& title)
-    {
-        db.exec("INSERT INTO songs (title, lyrics) VALUES ('" + title + "', '[V1]\nline')");
-        REQUIRE(engine.sync().changes_sent > 0);
-    }
-    /// Write a snapshot, then let go of what it holds as housekeeping does
-    /// with every other member away for long.
-    void snapshot_and_let_go(const std::string& uid)
-    {
-        REQUIRE(engine.snapshot());
-        const auto members = seventhslide::sync::read_members(store, uid);
-        std::map<std::string, seventhslide::sync::Progress> heard;
-        for (const auto& [machine, m] : members.members) {
-            heard[machine] = {{}, "2026-01-01T00:00:00Z"};
-        }
-        seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
-                                                                        seventhslide::db::SyncBookkeeping(db).applied(),
-                                                                        seventhslide::db::SyncBookkeeping(db).counter(),
-                                                                        heard, "2099-01-01T00:00:00Z"));
-    }
-};
-
-}  // namespace
-
-namespace {
-
-/// A laptop apart from the church: the church put a library online, the
-/// laptop joined it, then each changed it apart for long and let go of its
-/// files, the church more; the church's snapshot has reached the laptop. The
-/// laptop's sync node, not holding it yet.
-struct ApartLaptop {
-    seventhslide::test::QtBootstrap qt;
-    seventhslide::test::TempDir dir;
-    Folder church{dir.path / "church", named("church", "Church PC")};
-    std::string uid;
-    Folder laptop{dir.path / "laptop", named("laptop", "Laptop")};
-    seventhslide::library::MachineStore machines{dir.path / "node"};
-    std::unique_ptr<seventhslide::link::SyncNode> node;
-
-    ApartLaptop()
-    {
-        seventhslide::test::fill_library(church.db);
-        uid = seventhslide::db::library_uid(church.db);
-        const auto founded = MemberLog(church.store, church.me, uid).found(k_passphrase, k_quick);
-        church.engine.share_everything();
-        REQUIRE(church.engine.sync().changes_sent > 0);
-        MemberLog(laptop.store, laptop.me, uid)
-            .join(seventhslide::sync::read_invite(
-                MemberLog(church.store, church.me, uid).invite(Role::Editor, k_expires, founded.admin)));
-        bring(laptop.store, church.store);
-        bring(church.store, laptop.store);
-        laptop.engine.join(uid);
-        REQUIRE(laptop.engine.sync().files_applied == 1);
-
-        church.add_song("Church 0");
-        church.add_song("Church 1");
-        church.snapshot_and_let_go(uid);
-        laptop.add_song("Laptop 0");
-        laptop.snapshot_and_let_go(uid);
-        bring(church.store, laptop.store);
-        // The church said over a connection what it applied.
-        std::ofstream(seventhslide::library::sync_root(laptop.root) / "progress.json")
-            << nlohmann::json{{"church",
-                               {{"applied", seventhslide::db::SyncBookkeeping(church.db).applied()},
-                                {"at", seventhslide::sync::now_utc()}}}}
-                   .dump();
-
-        machines.load();
-        REQUIRE(machines.set_machine_id_in(uid, machine_of("laptop")));
-        node = std::make_unique<seventhslide::link::SyncNode>(Identity{"node", "Laptop", laptop.me.key},
-                                                              node_options(machines, dir.path / "node"));
-    }
-
-    /// Held, the library syncs once, and is apart.
-    LibrarySync* held_apart()
-    {
-        auto* held = node->hold(uid, laptop.root);
-        REQUIRE(held != nullptr);
-        REQUIRE(wait_until([&] { return held->report().apart && !held->busy(); }));
-        return held;
-    }
-};
-
-}  // namespace
-
-TEST_CASE("A library apart from the others syncs nothing, and says nothing of what it has applied, after a restart "
-          "as before",
-          "[librarysync][apart]")
-{
-    ApartLaptop a;
-    for (int start = 0; start < 2; ++start) {
-        auto* held = a.held_apart();
-        CHECK_FALSE(held->applied_files());
-        CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Church 0'") == 0);
-        CHECK(a.laptop.count("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == 1);
-        a.node->let_go(a.uid);
-    }
-}
-
-TEST_CASE("A copy of a synced library made under an earlier machine id of this computer is not held", "[librarysync][apart]")
-{
-    // This computer goes by another id there now: the old copy, sending as
-    // the laptop's id still, is refused.
-    ApartLaptop a;
-    REQUIRE(a.machines.set_machine_id_in(a.uid, moved_machine_of("laptop")));
-    CHECK(a.node->hold(a.uid, a.laptop.root) == nullptr);
-    CHECK(a.machines.machine_id_in(a.uid) == moved_machine_of("laptop"));
-}
-
-TEST_CASE("A problem syncing a library apart leaves it apart", "[librarysync][apart]")
-{
-    ApartLaptop a;
-    auto* held = a.held_apart();
-    // The newest snapshot, of a newer SeventhSlide's, cannot be read: a
-    // problem until it goes.
-    const seventhslide::sync::SnapshotName newer{"zz", 1000};
-    a.laptop.store.write_snapshot(newer, R"({"format":999}
-{})");
-    held->sync_now();
-    REQUIRE(wait_until([&] { return !held->report().problem.empty() && !held->busy(); }));
-    CHECK(held->report().apart);
-    REQUIRE(a.laptop.store.remove_snapshot(newer));
-    held->sync_now();
-    REQUIRE(wait_until([&] { return held->report().problem.empty() && !held->busy(); }));
-    CHECK(held->report().apart);
+    // This computer goes by another id there now: the old copy, sending as the
+    // first still, is refused.
+    const FoundedLibrary o;
+    seventhslide::library::MachineStore machines(o.dir.path / "node");
+    machines.load();
+    const auto now = moved_machine_of("church");
+    REQUIRE(machines.set_machine_id_in(o.uid, now));
+    seventhslide::link::SyncNode node(Identity{"node", "Church PC", o.me.key},
+                                      node_options(machines, o.dir.path / "node"));
+    CHECK(node.hold(o.uid, o.root) == nullptr);
+    CHECK(machines.machine_id_in(o.uid) == now);
 }
 
 TEST_CASE("A library whose member list cannot be listed lets no file go, says why, and syncs once it can",
@@ -1604,64 +1831,23 @@ TEST_CASE("A store option that gives no store is refused as the library is made"
                     std::invalid_argument);
 }
 
-TEST_CASE("A member list that cannot be read again after a sync applied files lets no file go by the list read before",
-          "[librarysync]")
-{
-    HeldBack o;
-    auto& sync = o.sync;
-    auto& store = o.store;
-    auto& faults = o.faults;
-    o.make_sync();
-    std::optional<seventhslide::test::Scoped> unreadable;
-    const auto release = qScopeGuard([&] {
-        unreadable.reset();
-        faults->clear();
-    });
-    o.share();
-    o.edit_and_snapshot();
-    // The laptop has said it holds both: by the list, they may go.
-    sync->heard_progress(machine_of("laptop"), {{"church", 2}});
-    send_edit(store, o.uid, o.laptop, "UPDATE songs SET key = 'F' WHERE title = 'It Is Well'");
-
-    // The list reads as the sync begins; once it has read the laptop's file
-    // to apply it, the list's folder cannot be read.
-    std::atomic<bool> armed = false;
-    const int laptops_file = faults->add({.ops = {StoreOp::Read},
-                                          .under = "changes/" + machine_of("laptop") + "/",
-                                          .times = 1,
-                                          .before = [&](StoreOp, const std::string&) {
-                                              unreadable.emplace(seventhslide::test::unlistable(*faults, "members/"));
-                                              armed = true;
-                                          }});
-    sync->sync_now();
-    REQUIRE(wait_until([&] { return armed && !sync->busy(); }));
-    CHECK(faults->fired(laptops_file) == 1);
-    CHECK(o.window.query_int("SELECT COUNT(*) FROM songs WHERE key = 'F'", -1) == 1);
-    CHECK(sync->applied_files()->at(machine_of("laptop")) == 1);
-    // The list was read again after, and could not be.
-    CHECK(faults->fired(unreadable->ids().front()) > 0);
-    // Nothing went by the list read before.
-    CHECK(faults->calls(StoreOp::DropChangesThrough) == 0);
-    CHECK(store.dropped_through("church") == 0);
-    CHECK(store.sequences(Numbered::Changes, "church").size() == 2);
-
-    // Read again, by the list now: they go.
-    unreadable.reset();
-    sync->sync_now();
-    REQUIRE(wait_until([&] { return store.sequences(Numbered::Changes, "church").empty() && !sync->busy(); }));
-    CHECK(store.dropped_through("church") == 2);
-}
-
 TEST_CASE("A held library whose member list cannot be read is shown so, and the node's timers go on", "[librarysync]")
 {
     seventhslide::test::ensure_qt_application();
     seventhslide::test::TempDir dir;
     seventhslide::library::MachineStore machines(dir.path / "node");
     machines.load();
-    const std::string uid(32, 'a');
+    const auto root = dir.path / "library";
+    std::filesystem::create_directories(root);
+    std::string uid;
+    {
+        auto db = Database::open_file(seventhslide::library::database_file(root));
+        seventhslide::db::ensure_schema(db);
+        uid = seventhslide::db::library_uid(db);
+    }
     seventhslide::link::SyncNode node({"laptop", "Laptop", SigningKey::generate()},
                                       node_options(machines, dir.path / "node", true));
-    auto* lib = node.hold_new(uid, dir.path / uid);
+    auto* lib = node.hold_new(uid, root);
     REQUIRE(lib != nullptr);
     MemberLog(lib->store(), node.identity(uid), uid).found(k_passphrase, k_quick);
     const auto status_of = [&] {
@@ -1672,7 +1858,7 @@ TEST_CASE("A held library whose member list cannot be read is shown so, and the 
     REQUIRE(wait_until([&] { return status_of()["standing"] == "member"; }));
 
     // An entry of another computer's that no read gets: a folder in its place.
-    const auto entry = seventhslide::test::unread_entry(seventhslide::library::sync_root(dir.path / uid) / "members");
+    const auto entry = seventhslide::test::unread_entry(seventhslide::library::sync_root(root) / "members");
     std::filesystem::create_directories(entry);
     CHECK_NOTHROW((void)node.status());
     CHECK_NOTHROW(node.reach().check());
@@ -1728,8 +1914,8 @@ TEST_CASE("A computer let go of while a library's member list could not be read 
         const auto* peer = node.link().peer_with(church.key());
         return peer != nullptr && peer->ready() && peer->libraries().contains(church.uid);
     };
-    REQUIRE(wait_until([&] { return lib.report().joined && lib.report().problem.empty() && shared(); },
-                       seventhslide::test::scaled(30000)));
+    REQUIRE(wait_until([&] { return lib.report().arrived && lib.report().problem.empty() && shared(); },
+                       scaled(30000)));
 
     auto members = seventhslide::test::unlistable(*faults, "members/");
     lib.sync_now();
@@ -1746,7 +1932,7 @@ TEST_CASE("A computer let go of while a library's member list could not be read 
     REQUIRE(wait_until([&] { return unshared > 0 && node.link().peer_with(church.key()) == nullptr; }));
 
     members.end();
-    REQUIRE(wait_until([&] { return lib.report().problem.empty() && shared(); }, seventhslide::test::scaled(30000)));
+    REQUIRE(wait_until([&] { return lib.report().problem.empty() && shared(); }, scaled(30000)));
 }
 
 TEST_CASE("Work run on a library's thread is in the library's view before it is said to be done", "[librarysync]")

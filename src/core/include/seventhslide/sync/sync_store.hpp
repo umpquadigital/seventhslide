@@ -36,10 +36,13 @@
 //
 // Seam: plain C++20 (std::filesystem).
 
+#include "seventhslide/util/atomic_file.hpp"
+
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -159,6 +162,13 @@ inline constexpr std::int64_t k_snapshot_part_bytes = 4LL * 1024 * 1024;
 /// or more is a part of its own.
 inline constexpr std::int64_t k_snapshot_part_most = 8LL * 1024 * 1024;
 
+/// A shared log entry to write.
+struct LogFile {
+    std::string_view machine;
+    std::int64_t sequence = 0;
+    std::string_view contents;
+};
+
 class SyncStore {
 public:
     SyncStore() = default;
@@ -185,6 +195,9 @@ public:
     /// written.
     virtual void write(Numbered kind, std::string_view machine, std::int64_t sequence,
                        std::string_view contents) = 0;
+    /// ``write`` of shared log entries, many at once: small, and far quicker written
+    /// together. What came of each, in the order of ``entries``.
+    [[nodiscard]] virtual std::vector<util::NewFile> write_log(std::span<const LogFile> entries);
 
     /// Move ``machine``'s file ``sequence`` of ``kind`` out of the store,
     /// damaged (``NewerFormat``): it is fetched again from a computer that
@@ -270,6 +283,10 @@ public:
     /// thread may use it.
     struct MemberCache;
     [[nodiscard]] MemberCache& member_cache() const;
+    /// Keep the one that ``other`` keeps, a store of the same folder: two could
+    /// disagree about a file that was read badly once, or damaged since. Before
+    /// anything of the list is read here.
+    void share_member_cache(const SyncStore& other);
 
 private:
     mutable std::once_flag member_cache_made_;
@@ -301,6 +318,7 @@ public:
                                    std::int64_t sequence) override;
     void write(Numbered kind, std::string_view machine, std::int64_t sequence,
                std::string_view contents) override;
+    [[nodiscard]] std::vector<util::NewFile> write_log(std::span<const LogFile> entries) override;
     void set_aside(Numbered kind, std::string_view machine, std::int64_t sequence) override;
     void set_aside_snapshot(const SnapshotName& name) override;
     [[nodiscard]] std::vector<EntryName> entries() override;

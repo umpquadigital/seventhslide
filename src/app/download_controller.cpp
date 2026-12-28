@@ -260,7 +260,9 @@ void DownloadController::start(qint64 id)
     auto progress = std::make_shared<media::YtdlpProgress>();
     spec.progress = [progress](std::string_view line) { return progress->read(line); };
     download->job_id = tools_.jobs().start(
-        std::move(spec), this, [this, id](const ToolJob& job) { on_done(id, job); });
+        std::move(spec), this, [this, id](const ToolJob& job) {
+            library_.once_free(this, [this, id, job] { on_done(id, job); });
+        });
     emit jobsChanged();
 }
 

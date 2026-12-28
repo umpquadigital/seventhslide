@@ -1,8 +1,8 @@
 #pragma once
 
 // Computers syncing a library over the link on this computer's loopback
-// address, for the link and server tests: each its library, store, engine
-// and link, the store failing as its plan says (fault_store.hpp).
+// address, for the link and server tests: each its library, store and link,
+// the store failing as its plan says (fault_store.hpp). It syncs when a test says.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,6 +10,7 @@
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/schema.hpp>
+#include <seventhslide/db/state_tables.hpp>
 #include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/library/machine_store.hpp>
 #include <seventhslide/link/library_store.hpp>
@@ -17,8 +18,10 @@
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/link/sync_node.hpp>
 #include <seventhslide/sync/identity.hpp>
+#include <seventhslide/sync/library_media.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/sync/sync_engine.hpp>
+#include <seventhslide/sync/now_utc.hpp>
+#include <seventhslide/sync/sync_pass.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "fault_store.hpp"
@@ -49,6 +52,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -73,8 +77,8 @@ using seventhslide::test::machine_of;
 using seventhslide::test::MemberLog;
 using seventhslide::test::named;
 using seventhslide::sync::Numbered;
+using seventhslide::sync::Outcome;
 using seventhslide::sync::Role;
-using seventhslide::sync::SyncEngine;
 
 inline constexpr const char* k_passphrase = "lilies of the field";
 inline constexpr const char* k_expires = "2999-01-01T00:00:00Z";
@@ -85,6 +89,7 @@ inline Database new_library()
     seventhslide::test::ensure_qt_application();
     Database db = Database::open_memory();
     seventhslide::db::ensure_schema(db);
+    seventhslide::db::create_state_tables(db);
     return db;
 }
 
@@ -117,9 +122,9 @@ inline std::string made_up_fingerprint(unsigned n)
     return hex;
 }
 
-/// A computer: its library, store, engine and link, listening on loopback.
-/// Its store fails as ``faults`` says, the engine's calls and the link's
-/// alike; with no rule, it is its folder's.
+/// A computer: its library, store and link, listening on loopback. Its store
+/// fails as ``faults`` says, a sync's calls and the link's alike; with no rule,
+/// it is its folder's.
 struct Computer {
     seventhslide::test::QtBootstrap qt;
     seventhslide::test::TempDir root;
@@ -132,7 +137,9 @@ struct Computer {
     seventhslide::test::FaultStore& store{*shared_store};
     Identity me;
     Database db;
-    SyncEngine engine;
+    std::optional<seventhslide::sync::SyncPass> pass;
+    /// What its last sync came to.
+    Outcome last;
     Link link;
     std::string uid;
     std::vector<QString> closed;
@@ -147,14 +154,16 @@ struct Computer {
     std::int64_t size = 0;
 
     Computer(const std::string& machine, const std::string& name, const QHostAddress& listen_on = QHostAddress::LocalHost)
-        : me(named(machine, name)), db(new_library()),
-          engine(db, store, media, me), link(me)
+        : me(named(machine, name)), db(new_library()), link(me)
     {
-        engine.set_piece_hashes(pieces);
         REQUIRE(link.listen(listen_on));
         QObject::connect(&link, &Link::peer_closed,
                          [this](seventhslide::link::Peer*, const QString& why) { closed.push_back(why); });
         QObject::connect(&link, &Link::refused, [this](const QString& why) { refused.push_back(why); });
+        QObject::connect(&link, &Link::progress,
+                         [this](const std::string&, const std::string& of, const std::map<std::string, std::int64_t>& applied) {
+                             said[of] = {applied, seventhslide::sync::now_utc()};
+                         });
         QObject::connect(&link, &Link::not_yet, [this](const QString& why) { not_yet.push_back(why); });
         QObject::connect(&link, &Link::troubled,
                          [this](const std::string&, const QString& why) { troubles.push_back(why); });
@@ -173,11 +182,13 @@ struct Computer {
                seventhslide::link::LibraryStore* files = nullptr)
     {
         uid = library;
+        pass.reset();
         seventhslide::link::SyncedLibrary shared{uid, me.machine, through ? std::move(through) : shared_store, media,
-                                                 pieces, [this] { return missing_media(engine); },
+                                                 pieces, [this] { return missing(); },
                                                  [this] { return room; },
-                                                 [this] { return seventhslide::db::SyncBookkeeping(db).applied(); },
-                                                 [this] { return size; }};
+                                                 [this] { return last.held; },
+                                                 [this] { return size; },
+                                                 [this] { return last.waits; }};
         shared.files = files;
         link.add_library(std::move(shared));
     }
@@ -196,12 +207,53 @@ struct Computer {
     }
     seventhslide::sync::Members list() { return seventhslide::sync::read_members(store, uid); }
 
-    /// This computer's engine runs, and the link hears of what it wrote.
-    seventhslide::sync::SyncResult sync()
+    /// It syncs, by what the computers connected said, and the link hears of what
+    /// it wrote. It did not fail.
+    Outcome sync() { return sync_after(200); }
+    /// Likewise, and it writes a snapshot of what it holds, unless there is one.
+    void snapshot() { REQUIRE(sync_after(1).snapshot); }
+    /// Likewise, and what it joined has come.
+    Outcome joins()
     {
-        auto result = engine.sync();
+        REQUIRE(sync().arrived);
+        return last;
+    }
+    /// Run a sync that writes a snapshot after ``files`` change files; the link
+    /// hears of nothing.
+    Outcome run_pass(std::int64_t files)
+    {
+        if (!pass || files != snapshot_after) {
+            snapshot_after = files;
+            pass.emplace(db, store, uid, me,
+                         seventhslide::sync::SyncWith{.media = media,
+                                                      .pieces = seventhslide::sync::PieceHashes(pieces),
+                                                      .snapshot_after = files,
+                                                      .now_and_then = now_and_then});
+        }
+        auto heard = link.heard(uid).heard;
+        heard.settled = true;
+        heard.members = said;
+        last = pass->run(heard);
+        return last;
+    }
+    Outcome sync_after(std::int64_t files)
+    {
+        run_pass(files);
+        INFO(last.problem);
+        REQUIRE(last.problem.empty());
         changed();
-        return result;
+        return last;
+    }
+    std::int64_t snapshot_after = 0;
+    /// ``SyncWith::now_and_then``, for the pass its next sync makes.
+    std::chrono::milliseconds now_and_then{std::chrono::hours(1)};
+    /// What each member said its library holds, and when.
+    std::map<std::string, seventhslide::sync::Progress> said;
+    /// The media files its records own that are not on the disk.
+    [[nodiscard]] std::vector<seventhslide::db::MediaDigest> missing()
+    {
+        const auto here = seventhslide::sync::media_here(db);
+        return seventhslide::sync::missing_media(media, here, seventhslide::sync::media_use(db, media, here, 0));
     }
     /// What was written to ``library``'s folder behind the link (this
     /// computer's own library when none is given) is read, waiting on the
@@ -441,8 +493,7 @@ inline MemberLog::Founded put_online(Computer& church, const std::map<std::strin
     }
     church.share(seventhslide::db::library_uid(church.db));
     auto founded = church.members().found(k_passphrase, k_quick);
-    church.engine.share_everything();
-    REQUIRE(church.sync().changes_sent > 0);
+    REQUIRE(church.sync().files_sent > 0);
     return founded;
 }
 

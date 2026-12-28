@@ -403,6 +403,22 @@ public:
     /// with from here) (``libraries``), who is connected now
     /// (``connections``) and who was heard on the network (``neighbours``).
     [[nodiscard]] nlohmann::json status() const;
+    /// Why no other computer shares library ``uid``, joined here by an invite.
+    enum class ShutOut {
+        No,
+        /// The invite ran out before any computer of the library let this one in: none will. Not
+        /// where that is not known.
+        RanOut,
+        /// None that shares it is connected, and one that holds it leaves this computer
+        /// out (``Reach::left_out``): it has not heard that this one joined, or has it off
+        /// the list.
+        LeftOut,
+    };
+    [[nodiscard]] ShutOut shut_out(const std::string& uid) const;
+    /// Whether a computer connected still has something of library ``uid`` to give
+    /// here, media aside, or a sync is yet to take it in: until then what the
+    /// library waits for is not said.
+    [[nodiscard]] bool more_comes(const std::string& uid) const;
 
 signals:
     /// Something a page showing the sync would show again changed: a
@@ -436,8 +452,17 @@ private:
         std::optional<sync::Picture> pictured_as;
         /// Likewise the addresses.
         std::optional<std::vector<std::string>> addressed_as;
-        /// The library's size last told the peers (``LibrarySync::size``).
-        std::int64_t told_size = 0;
+        /// What the peers were last told of the library beside its files.
+        struct Told {
+            std::int64_t size = 0;
+            sync::FileCounts held;
+            sync::FileCounts waits;
+
+            friend bool operator==(const Told&, const Told&) = default;
+        };
+        Told told;
+        /// This computer's machine id there, as last kept (``follow_machine``).
+        std::string machine;
         /// Its member list came: a computer of the library was reached, or this
         /// one founded it.
         bool founded = false;
@@ -447,6 +472,9 @@ private:
     /// ``hold_as``, once ``machine`` is ``kept`` from now on; null when it could
     /// not be.
     LibrarySync* hold_under(const std::string& uid, const std::filesystem::path& root, std::string machine, bool kept);
+    /// A sync went on under another machine id (``LibrarySync::machine``): kept from
+    /// now on, and said to the others.
+    void follow_machine(const std::string& uid);
     void share(const std::string& uid);
     /// Put the name this computer goes by on ``uid``'s member list, when
     /// the list has another (``MemberLog::rename``), and the addresses it
@@ -459,7 +487,8 @@ private:
     void follow_pause();
     /// Asked to sync, not automatically: whether everything has moved.
     void watch_sync_now();
-    /// Whether a library is being joined here, its invite still good.
+    /// Whether a library is being joined here, its list not come yet and its invite
+    /// still good.
     [[nodiscard]] bool joining() const;
     /// Say in the log when the disk becomes nearly full, and when it no
     /// longer is.

@@ -849,7 +849,7 @@ void SessionFacade::tell_store_problems()
             return;
         }
         if (auto problem = store_problem_to_tell(*store)) {
-            tell_at_start(*problem);
+            tell_soon(*problem);
         }
     };
     add(open_library_.destination_store());
@@ -860,7 +860,7 @@ void SessionFacade::tell_store_problems()
     add(open_library_.api_token_store());
 }
 
-void SessionFacade::tell_at_start(const QString& problem)
+void SessionFacade::tell_soon(const QString& problem)
 {
     start_problems_.append(problem);
     if (start_problems_.size() > 1) {
@@ -952,6 +952,8 @@ void SessionFacade::close_library()
 void SessionFacade::release_library()
 {
     const bool was_read_only = open_library_.read_only();
+    // What closes writes what it has left: that waits for a sync as ever.
+    set_library_held(false);
     // Its rows are the closing database's.
     close_show();
     library_console_->rundown()->clear();
@@ -998,6 +1000,18 @@ void SessionFacade::set_read_only(bool read_only)
     programs_->refresh();
     signage_machines_->refresh();
     emit readOnlyChanged();
+}
+
+void SessionFacade::set_library_held(bool held)
+{
+    if (held == open_library_.held() || !open_library_.is_open()) {
+        return;
+    }
+    open_library_.set_held(held);
+    if (!held && ready_ && !open_library_.read_only()) {
+        write_open_repairs();
+    }
+    emit libraryHeldChanged();
 }
 
 void SessionFacade::write_open_repairs()
@@ -1109,7 +1123,7 @@ void SessionFacade::files_changed()
 }
 
 void SessionFacade::media_arrived(const std::vector<std::string>& paths)
-{
+try {
     if (!ready_) {
         return;
     }
@@ -1182,6 +1196,8 @@ void SessionFacade::media_arrived(const std::vector<std::string>& paths)
             show->after_mutation(false);
         }
     }
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
 }
 
 void SessionFacade::apply_profile_switch()
@@ -1256,6 +1272,9 @@ try {
     // was sent is kept.
     if (library_changed && open_library_.read_only()) {
         return refusal::view_only();
+    }
+    if (library_changed && open_library_.held()) {
+        return refusal::library_busy();
     }
 
     const bool listen_changed = next_machine.listen_device != was.listen_device

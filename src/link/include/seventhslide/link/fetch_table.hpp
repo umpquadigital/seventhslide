@@ -14,8 +14,9 @@
 // What a connection said ends by a rule of its own. Refused: it sent one the
 // gate refused, for as long as the connection lasts (some kinds less: see
 // ``lift_refused``). Missing: it said it has not got it, until its next
-// ``have``, or until it says it has it (``has_now``). Unanswered: it did not
+// ``have``, or until it says it has it (``lift``). Unanswered: it did not
 // answer in time, taken as missing until its next ``have`` or a late answer.
+// Damaged: what came of it was, whatever it says meanwhile, until lifted.
 // Not yet: the list here did not let it in yet, until the store here changes;
 // kept per connection, so every connection that met it asks again then. What
 // this computer could not keep (``ours``) is no connection's doing: no
@@ -30,6 +31,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <set>
 #include <string>
@@ -70,6 +72,7 @@ public:
         Missing = 2,
         Unanswered = 4,
         NotYet = 8,
+        Damaged = 16,
     };
     /// The bit ``said`` gives back for ``what``.
     [[nodiscard]] static constexpr unsigned flag(Said what) { return static_cast<unsigned>(what); }
@@ -78,6 +81,8 @@ public:
     struct Trouble {
         Time since;
         std::string why;
+        /// Tried again since it first could not be kept, and not kept then either.
+        bool again = false;
     };
 
     /// The owner of what outlasts its connection.
@@ -132,8 +137,8 @@ public:
     /// What ``by`` said is missing, unanswered too, and what came from it,
     /// end: it said what it has, or it is a new session.
     void new_have(const std::string& library, Owner by);
-    /// ``by`` says it has ``item`` now: whether it had said it is missing.
-    bool has_now(const std::string& library, Owner by, const std::string& item);
+    /// ``what`` of ``item`` by ``by`` ends: whether it had said it.
+    bool lift(const std::string& library, Owner by, const std::string& item, Said what);
     /// ``by`` answered after all: what was taken as missing for want of an
     /// answer is not.
     void answered_late(const std::string& library, Owner by);
@@ -153,12 +158,26 @@ public:
 
     /// ``item`` could not be kept here, for ``why``.
     void not_kept(const std::string& library, const std::string& item, std::string why, Time now);
-    /// What could not be kept ``longest`` before ``now`` may be asked for
-    /// again: the libraries it was of.
-    std::set<std::string> lift_ours(Time now, std::chrono::milliseconds longest);
+    /// ``item`` was written here: whether that ends what ``failing`` said.
+    bool kept(const std::string& library, const std::string& item);
+    /// The libraries of which something may be asked for again, and those of which
+    /// ``failing`` ended, as nothing that could not be kept is wanted any more.
+    struct Lifted {
+        std::set<std::string> asked;
+        std::set<std::string> kept;
+    };
+    /// What could not be kept may be asked for again: ``soon`` after the first time,
+    /// ``longest`` after any other, by ``now``.
+    Lifted lift_ours(Time now, std::chrono::milliseconds soon, std::chrono::milliseconds longest);
+    /// Why this computer keeps nothing of ``library``: something could not be kept
+    /// after what could not was tried again, and nothing was since. Empty for none.
+    [[nodiscard]] std::string failing(const std::string& library) const;
     /// Why the newest of what could not be kept of ``library`` was not;
     /// empty for none.
     [[nodiscard]] std::string trouble(const std::string& library) const;
+    /// Whether anything of ``library`` could not be kept here but for items whose
+    /// name starts with one of ``but``.
+    [[nodiscard]] bool has_trouble(const std::string& library, std::initializer_list<std::string_view> but) const;
 
     /// Whether ``item`` could not be kept here, and is asked of nobody for now.
     [[nodiscard]] bool troubled(const std::string& library, const std::string& item) const;
@@ -182,6 +201,10 @@ private:
     struct Library {
         std::map<std::string, Fetch> fetching;
         std::map<std::string, Trouble> ours;
+        /// What of ``ours`` may be asked for again, since when: until it comes, or is
+        /// not wanted any more.
+        std::map<std::string, Time> tried;
+        std::string failing;
         std::map<Owner, Answers> answers;
     };
     [[nodiscard]] const Library* library(const std::string& uid) const;

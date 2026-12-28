@@ -448,8 +448,25 @@ SyncWork LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vou
     const bool to_settle =
         db_.query_int("SELECT EXISTS (SELECT 1 FROM sync_outbox) OR EXISTS (SELECT 1 FROM sync_placed)") != 0;
     const bool came = !arrived.files.empty() || !arrived.snapshots.empty();
+    db::SyncBookkeeping kept(db_);
+    const auto undeclared_before = computer_.edits ? undeclared_media(kept) : std::set<std::string>();
+    // By path: one that cannot be read is tried once.
+    std::map<std::string, std::optional<db::MediaDigest>> media;
+    const auto read_media = [&](const std::set<std::string>& paths) {
+        if (paths.empty()) {
+            return;
+        }
+        auto read = send_with_.read_media(paths);
+        for (const auto& path : paths) {
+            const auto it = read.find(path);
+            media.emplace(path, it != read.end() ? std::optional(std::move(it->second)) : std::nullopt);
+        }
+    };
     if (!came && !to_settle && !vouches && !state_.absorbed.empty()) {
-        return {};
+        read_media(undeclared_before);
+        if (std::ranges::none_of(media, [](const auto& file) { return file.second.has_value(); })) {
+            return {};
+        }
     }
 
     begun_ = false;
@@ -463,12 +480,8 @@ SyncWork LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vou
     loaded_ = false;
     std::optional<Done> done;
     Outgoing own;
-    db::SyncBookkeeping kept(db_);
-    const auto undeclared_before = undeclared_media(kept);
     auto undeclared = undeclared_before;
     bool tried = false;
-    // By path: one that cannot be read is tried once.
-    std::map<std::string, std::optional<db::MediaDigest>> media;
     // Written though nothing of theirs is folded in: one left hidden that its
     // user changed back is in no file and goes, and where nothing is sent, what is
     // done is undone.
@@ -480,46 +493,39 @@ SyncWork LibraryState::take(Arrived arrived, std::int64_t counter_read, bool vou
                 return true;
             }
             done = done_here(next_counter(counter_read));
-            if (!done) {
-                return true;
-            }
-            for (const auto& file : done->changes.media) {
-                undeclared.insert(file.path);
+            if (done) {
+                for (const auto& file : done->changes.media) {
+                    undeclared.insert(file.path);
+                }
             }
             return std::ranges::all_of(undeclared, [&](const auto& path) { return media.contains(path); });
         },
         [&] {
             std::set<std::string> unread;
-            if (done) {
-                std::ranges::copy_if(undeclared, std::inserter(unread, unread.end()),
-                                     [&](const auto& path) { return !media.contains(path); });
-            }
-            if (!unread.empty()) {
-                auto read = send_with_.read_media(unread);
-                for (const auto& path : unread) {
-                    const auto it = read.find(path);
-                    media.emplace(path, it != read.end() ? std::optional(std::move(it->second)) : std::nullopt);
-                }
-            }
+            std::ranges::copy_if(undeclared, std::inserter(unread, unread.end()),
+                                 [&](const auto& path) { return !media.contains(path); });
+            read_media(unread);
         },
         [&] {
             own = {};
-            if (done) {
-                done->changes.media.clear();
-                auto unread = undeclared_before;
-                for (const auto& path : undeclared) {
-                    if (const auto& read = media.at(path)) {
-                        done->changes.media.push_back(*read);
-                    } else {
-                        unread.insert(path);
-                    }
+            auto unread = undeclared_before;
+            std::vector<db::MediaDigest> declared;
+            for (const auto& path : undeclared) {
+                if (const auto& read = media.at(path)) {
+                    declared.push_back(*read);
+                } else {
+                    unread.insert(path);
                 }
+            }
+            if (done || !declared.empty()) {
                 // Before the file is stored, which may be all that is there after
                 // a crash; one declared by it is found so then.
                 if (const auto text = json(unread).dump(); text != kept.state(k_undeclared).value_or("[]")) {
                     kept.set_state(k_undeclared, text);
                 }
-                own = outgoing(split(std::move(done->changes), file_bytes_));
+                auto sent = done ? std::move(done->changes) : next_file(counter_read);
+                sent.media = std::move(declared);
+                own = outgoing(split(std::move(sent), file_bytes_));
             } else if (vouches) {
                 own = outgoing({next_file(counter_read)});
             }

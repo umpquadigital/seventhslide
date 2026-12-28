@@ -22,22 +22,26 @@
 #include "store_file_helpers.hpp"
 #include "sync_controller.hpp"
 #include "sync_off.hpp"
+#include "other_write.hpp"
 #include "sync_test_helpers.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 #include "test_wait.hpp"
+#include "timers_controller.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/font_repository.hpp>
+#include <seventhslide/db/service_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_outbox.hpp>
+#include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/library/computer_key.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/sync/housekeeping.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/sync/sync_engine.hpp>
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -81,6 +85,7 @@ using seventhslide::test::entry_text;
 using seventhslide::test::file_bytes;
 using seventhslide::test::HeldThread;
 using seventhslide::test::keep_entry;
+using seventhslide::test::OtherWrite;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
 using seventhslide::test::write_file_bytes;
@@ -105,6 +110,8 @@ struct AppComputer {
     /// computer made: longer than any test holds one back, unless it is about
     /// that.
     int sync_now_answer_ms = 20000;
+    /// How long a computer leaves its library out before that is said.
+    int left_out_ms = 1000;
 
     /// Started as SeventhSlide starts (main.cpp): the libraries listed, then
     /// sync, then the active library opened.
@@ -136,6 +143,7 @@ struct AppComputer {
         o.sync_now_answer_ms = sync_now_answer_ms;
         o.edit_settle_ms = 200;
         o.edit_check_ms = 100;
+        o.left_out_ms = left_out_ms;
         return o;
     }
 
@@ -341,6 +349,9 @@ private:
 };
 
 /// Whether library ``id`` is joined on ``c`` and not all here yet.
+/// For what comes only once a computer is tried again.
+int long_wait() { return seventhslide::test::scaled(60000); }
+
 bool arriving(const AppComputer& c, const QString& id)
 {
     return c.sync->libraryStates().value(id).toMap().value(QStringLiteral("arriving")).toBool();
@@ -728,6 +739,48 @@ TEST_CASE("An edit made after a big file is taken in before the file has come", 
     REQUIRE(wait_until([&] { return arrival().isEmpty(); }));
     REQUIRE(wait_until([&] { return laptop.facade.media()->filesRevision() != files; }));
     REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); }, 30000));
+}
+
+TEST_CASE("A computer that cannot save what came says so, and takes it once it can", "[syncapp]")
+{
+    namespace fs = std::filesystem;
+    Joined pair;
+    auto& [church, laptop] = pair;
+    settle(church, laptop);
+    const auto changes = seventhslide::library::sync_root(laptop.sync->open_sync()->root()) / "changes";
+    std::vector<fs::path> folders{changes};
+    for (const auto& entry : fs::directory_iterator(changes)) {
+        if (entry.is_directory()) {
+            folders.push_back(entry.path());
+        }
+    }
+    const auto may_write = [&](bool may) {
+        for (const auto& folder : folders) {
+            fs::permissions(folder, fs::perms::owner_write, may ? fs::perm_options::add : fs::perm_options::remove);
+        }
+    };
+    const auto restore = qScopeGuard([&] { may_write(true); });
+    may_write(false);
+    if (std::ofstream(changes / "probe").is_open()) {
+        SKIP("Permissions do not stop this user from writing in a folder");
+    }
+    laptop.sync->link().shared().unanswered_ms = seventhslide::test::scaled(5000);  // tried again after it
+
+    const auto says = [&](const QString& state) {
+        return wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() == state; },
+                          long_wait());
+    };
+    church.db().exec("UPDATE services SET name = 'Evensong'");
+    church.facade.refresh_library();
+    REQUIRE(says(QStringLiteral("problem")));
+    CHECK(laptop.state().value(QStringLiteral("text")).toString()
+          == QStringLiteral("This computer couldn’t save what the other computers sent. Make sure its disk isn’t full. "
+                            "SeventhSlide keeps trying."));
+    CHECK(laptop.text("SELECT name FROM services") != "Evensong");
+
+    may_write(true);
+    CHECK(wait_until([&] { return laptop.text("SELECT name FROM services") == "Evensong"; }, long_wait()));
+    CHECK(says(QStringLiteral("uptodate")));
 }
 
 TEST_CASE("A file lost on every computer is missing, not downloading for ever", "[syncapp]")
@@ -1179,14 +1232,13 @@ TEST_CASE("Sync Now waits no more for an edit the others do not count", "[syncap
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
 
     // An edit it had not sent, made a viewer: on a connection of its own, as
-    // the window's is read-only now. The church does not ask for it.
+    // the window's is read-only now. It goes nowhere.
     auto* open = laptop.sync->open_sync();
     {
         auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(open->root()));
         db.exec("UPDATE services SET name = 'Made while away'");
     }
     laptop.sync->syncNow();
-    REQUIRE(wait_until([&] { return !open->store().sequences(seventhslide::sync::Numbered::Changes, machine.toStdString()).empty(); }));
     // Done once quiet, not at the end of the twenty seconds it would wait.
     REQUIRE(wait_until([&] { return laptop.sync->paused_now(); }, 5000));
     CHECK_FALSE(laptop.sync->link().others_lack_own());
@@ -1412,29 +1464,59 @@ TEST_CASE("Where to reach another computer can be typed here, needing no passwor
     REQUIRE(wait_until([&] { return typed().isEmpty(); }));
 }
 
-TEST_CASE("What an editor made a viewer does after that counts nowhere, made an editor again or not", "[syncapp]")
+TEST_CASE("What an editor had not sent as it was made a viewer is gone, which it is told, and counts nowhere", "[syncapp]")
 {
     Joined pair;
     auto& [church, laptop] = pair;
+    settle(church, laptop);
     const auto machine = q_machine(laptop);
-    church.done(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password),
-                QStringLiteral("role"));
-    REQUIRE(wait_until([&] { return laptop.facade.readOnly(); }));
-
-    // An edit it had not sent: on a connection of its own, as the window's is
-    // read-only now.
-    auto* open = laptop.sync->open_sync();
-    {
-        auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(open->root()));
+    const auto root = laptop.sync->open_sync()->root();
+    const auto edit = [&] {
+        auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(root));
         db.exec("UPDATE services SET name = 'Made while away'");
+    };
+    const auto demote = [&] {
+        church.done(church.sync->admin()->setRole(machine, QStringLiteral("viewer"), false, k_password),
+                    QStringLiteral("role"));
+    };
+    std::unique_ptr<QSignalSpy> told;
+    SECTION("an edit made as something was live")
+    {
+        laptop.sync->open_sync()->set_paused(true);
+        edit();
+        demote();
+        // The list comes all the same.
+        REQUIRE(wait_until([&] {
+            const auto list = laptop.sync->open_sync()->members();
+            return list && list->find(machine.toStdString())->role == seventhslide::sync::Role::Viewer;
+        }));
+        told = std::make_unique<QSignalSpy>(laptop.sync.get(), &SyncController::noticed);
+        laptop.sync->open_sync()->set_paused(false);
     }
-    laptop.sync->syncNow();
-    // In a change file of its own, and nothing left to send; no other computer
-    // takes it, and it writes no snapshot.
-    REQUIRE(wait_until([&] { return !open->store().sequences(seventhslide::sync::Numbered::Changes, q_machine(laptop).toStdString()).empty(); }));
-    REQUIRE(wait_until([&] { return laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("sending"); }));
-    // The church says nothing of what it refuses: it has synced since, once
-    // the laptop has a change of its own.
+    SECTION("in a change file of its own, made while no computer was reached")
+    {
+        const auto port = church.sync->node().port();
+        church.sync.reset();
+        edit();
+        auto& store = laptop.sync->open_sync()->store();
+        REQUIRE(wait_until([&] {
+            return !store.sequences(seventhslide::sync::Numbered::Changes, machine.toStdString()).empty() && !busy(laptop);
+        }));
+        const auto id = laptop.facade.libraries()->activeLibraryId();
+        laptop.sync.reset();
+        church.start(port);
+        demote();
+        laptop.start();
+        told = std::make_unique<QSignalSpy>(laptop.sync.get(), &SyncController::noticed);
+        REQUIRE(laptop.facade.libraries()->activeLibraryId() == id);
+    }
+    REQUIRE(wait_until([&] { return told->count() == 1; }));
+    CHECK_THAT(told->front().front().toString().toStdString(),
+               ContainsSubstring("Changes made here that had not reached the other computers yet are gone."));
+    auto* open = laptop.sync->open_sync();
+    CHECK(laptop.text("SELECT name FROM services") != "Made while away");
+    CHECK(laptop.state().value(QStringLiteral("state")).toString() != QStringLiteral("sending"));
+    // The church has synced since, once the laptop has a change of its own.
     const auto church_syncs = [&](const std::string& key) {
         church.db().exec("UPDATE songs SET key = '" + key + "' WHERE title = 'Amazing Grace'");
         REQUIRE(wait_until([&] { return laptop.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == key; }));
@@ -1453,6 +1535,7 @@ TEST_CASE("What an editor made a viewer does after that counts nowhere, made an 
     REQUIRE(wait_until([&] { return !laptop.facade.readOnly(); }));
     church_syncs("B");
     CHECK(church.text("SELECT name FROM services") != "Made while away");
+    CHECK(told->count() == 1);
 }
 
 TEST_CASE("An invite waits among the computers until it is used or withdrawn", "[syncapp]")
@@ -1603,6 +1686,46 @@ TEST_CASE("A service changed elsewhere leaves what is live here, with no pause d
     REQUIRE(wait_until([&] { return show.rundown()->items()->rowCount() == 2; }));
     CHECK(show.live()->current_title() == QStringLiteral("Amazing Grace"));
     CHECK(show.live()->service_item_index() == 0);
+}
+
+TEST_CASE("A row that starts a timer and plays another row names the same two on the other computer", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    // The rows added get other ids on the laptop.
+    laptop.db().exec("UPDATE sqlite_sequence SET seq = seq + 10 WHERE name = 'service_items'");
+
+    const auto service = std::stoll(church.text("SELECT id FROM services"));
+    seventhslide::db::ServiceRepository services(church.db());
+    const auto song = services.add_item(service, "song", {{"title", "It Is Well"}, {"lyrics", "[V1]\nline"}});
+    const auto divider = services.add_item(service, "divider", {{"title", "Sermon"}});
+    seventhslide::model::Timer timer{.service_id = service, .name = "Sermon"};
+    (void)seventhslide::db::TimerRepository(church.db()).create(timer);
+    church.facade.timers()->refresh();
+    auto& here = *church.facade.library_show().rundown();
+    REQUIRE(here.openService(service));
+    REQUIRE(here.set_item_actions(divider,
+                                  {seventhslide::model::TimerAction{.timer_uid = timer.uid},
+                                   seventhslide::model::PlayAction{song}})
+                .isEmpty());
+
+    auto& there = *laptop.facade.library_show().rundown();
+    REQUIRE(there.openService(std::stoll(laptop.text("SELECT id FROM services"))));
+    REQUIRE(wait_until([&] { return there.items()->rowCount() == 3; }));
+    const auto divider_there = std::stoll(laptop.text("SELECT id FROM service_items WHERE item_type = 'divider'"));
+    QVariantMap shown;
+    REQUIRE(wait_until([&] {
+        shown = there.itemActions(divider_there);
+        return shown.value(QStringLiteral("actions")).toList().size() == 2;
+    }));
+    const auto song_there = laptop.text("SELECT id FROM service_items WHERE json_extract(data, '$.title') = 'It Is Well'");
+    CHECK(song_there != std::to_string(song));
+    const auto actions = shown.value(QStringLiteral("actions")).toList();
+    CHECK(actions[0].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("start_timer"));
+    CHECK(actions[0].toMap().value(QStringLiteral("target")).toString().toStdString()
+          == laptop.text("SELECT uid FROM timers WHERE name = 'Sermon'"));
+    CHECK(actions[1].toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("play"));
+    CHECK(actions[1].toMap().value(QStringLiteral("target")).toString().toStdString() == song_there);
 }
 
 TEST_CASE("The bar's Collaboration button has a dot for a message not read, even after a restart", "[syncapp]")
@@ -3108,6 +3231,20 @@ TEST_CASE("A computer joins by an invite once, and is told to ask for a new one"
     CHECK_FALSE(laptop.begin_join(church.invite_code(QStringLiteral("editor"))).isEmpty());
 }
 
+TEST_CASE("A library being joined is marked as arriving before its join is begun", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    REQUIRE(laptop.sync->joinLibrary(code).isEmpty());
+    // Its thread has been told to join, and has not been heard from: a crash now
+    // leaves a library that does not open.
+    const auto& made = laptop.facade.open_library().registry()->entries().back();
+    REQUIRE(laptop.sync->node().library(church.library_uid()) != nullptr);
+    CHECK(std::filesystem::exists(seventhslide::library::sync_root(made.root) / "arriving"));
+}
+
 TEST_CASE("A computer that reached nobody may use its invite again", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
@@ -3380,7 +3517,9 @@ TEST_CASE("A library an earlier version was still getting is not opened, and say
         const auto body = seventhslide::sync::unseal(bytes, "entry").body;
         if (body.contains("invite")) {
             const auto code = QString::fromStdString(body.at("invite").get<std::string>());
-            CHECK_THAT(hall.sync->joinLibrary(code).toStdString(), ContainsSubstring("Ask for a new one."));
+            CHECK(hall.sync->joinLibrary(code)
+                  == QStringLiteral("This invite was made by an earlier SeventhSlide. Update SeventhSlide on the "
+                                    "computer that made it, then ask for a new one."));
         }
     }
     CHECK(hall.facade.libraries()->removeLibrary(hall.id).isEmpty());
@@ -3628,7 +3767,7 @@ TEST_CASE("A join goes on until the computer the invite came from is reached, th
 
     const auto id = laptop.begin_join(code);
     run_events_for(1500);
-    CHECK(laptop.state_of(id) == QStringLiteral("joining"));
+    CHECK(laptop.state_of(id) == QStringLiteral("waiting"));
     // Not here yet: it cannot be opened, so nothing of the laptop's own goes
     // into it.
     CHECK_THAT(laptop.facade.libraries()->switchLibrary(id).toStdString(), ContainsSubstring("on its way"));
@@ -3642,6 +3781,309 @@ TEST_CASE("A join goes on until the computer the invite came from is reached, th
     REQUIRE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
     settle(church, laptop);
     seventhslide::test::check_same_records(laptop.db(), church.db());
+}
+
+TEST_CASE("A join cut off as the library's list came goes on after a restart, or says that its invite ran out",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto uid = church.library_uid();
+    const auto at_church = seventhslide::library::sync_root(church.sync->open_sync()->root());
+    const bool runs_out = GENERATE(false, true);
+    auto code = church.invite_code(QStringLiteral("editor"));
+    const auto expires = QDateTime::currentDateTimeUtc().addMSecs(seventhslide::test::scaled(5000));
+    if (runs_out) {
+        const seventhslide::sync::Identity me{q_machine(church).toStdString(), "Church PC",
+                                              seventhslide::library::load_computer_key(church.dir.path)};
+        seventhslide::test::MemberLog log(church.sync->open_sync()->store(), me, uid);
+        const auto admin = log.unlock_admin(k_password);
+        REQUIRE(admin);
+        const auto until = expires.toString(QStringLiteral("yyyy-MM-dd'T'HH:mm:ss'Z'")).toStdString();
+        code = QString::fromStdString(log.invite(seventhslide::sync::Role::Editor, until, *admin));
+    }
+    const auto port = church.sync->node().port();
+    church.sync.reset();
+    const auto id = laptop.begin_join(code);
+    const auto addresses = laptop.dir.path / "sync_addresses.json";
+    const auto machine = laptop.sync->node().library(uid)->machine();
+    const auto noted = [&] {
+        std::ifstream in(addresses);
+        return std::string(std::istreambuf_iterator<char>(in), {}).find(machine) != std::string::npos;
+    };
+    REQUIRE(wait_until(noted));
+
+    // The list came, and the connection ended before the church had the laptop's join.
+    laptop.sync.reset();
+    const auto root = laptop.facade.open_library().registry()->find(id.toStdString())->root;
+    seventhslide::sync::FolderStore from(at_church);
+    seventhslide::sync::FolderStore to(seventhslide::library::sync_root(root));
+    seventhslide::test::copy_member_entries(from, to);
+    laptop.start();
+    if (!runs_out) {
+        church.start(port);
+        REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }, long_wait()));
+        REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(id).isEmpty(); }));
+        settle(church, laptop);
+        const auto list = church.sync->open_sync()->files().view()->members;
+        CHECK(list.known().find(q_machine(laptop).toStdString()) != nullptr);
+        seventhslide::test::check_same_records(laptop.db(), church.db());
+        return;
+    }
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("waiting"); }));
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("problem"); }));
+    const auto state = laptop.sync->libraryStates().value(id).toMap();
+    CHECK(state.value(QStringLiteral("text")).toString()
+          == QStringLiteral("The invite ran out before the library could be reached. Remove this library here, and "
+                            "ask for a new invite."));
+    CHECK(state.value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.sync->node().status()["libraries"][0]["standing"] == "ran_out");
+    // Where it cannot be told whether it was let in, it waits for the others.
+    laptop.sync.reset();
+    std::filesystem::remove(addresses);
+    laptop.start();
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("waiting"); }));
+    // The church is there, and does not know this one.
+    church.start(port);
+    const auto key = seventhslide::library::load_computer_key(church.dir.path).public_key();
+    laptop.sync->node().reach().set_typed_addresses(key.fingerprint(), {"127.0.0.1:" + std::to_string(port)});
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("problem"); }, long_wait()));
+    CHECK(laptop.sync->libraryStates().value(id).toMap().value(QStringLiteral("text")).toString()
+          == QStringLiteral("The other computers don’t share this library with this one: they haven’t heard that it "
+                            "joined, or it was removed. Connect every computer of the library. If that doesn’t "
+                            "help, remove this library here, and ask for a new invite."));
+    const auto standing = [&] { return laptop.sync->node().status()["libraries"][0]["standing"]; };
+    CHECK(standing() == "left_out");
+    // Connected for a library they do share, it is said on.
+    const seventhslide::test::TempDir second;
+    const std::string school(32, 'e');
+    const seventhslide::sync::Identity founder{"church", "Church PC",
+                                               seventhslide::library::load_computer_key(church.dir.path)};
+    const auto theirs = std::make_shared<seventhslide::sync::FolderStore>(second.path / "church" / "sync");
+    const auto ours = std::make_shared<seventhslide::sync::FolderStore>(second.path / "laptop" / "sync");
+    seventhslide::test::MemberLog log(*theirs, founder, school);
+    const auto founded = log.found(k_password, seventhslide::crypto::k_box_params_quick);
+    const auto invite = seventhslide::sync::read_invite(
+        log.invite(seventhslide::sync::Role::Editor, "2099-01-01T00:00:00Z", founded.admin));
+    const auto own = seventhslide::library::load_computer_key(laptop.dir.path);
+    const seventhslide::sync::Identity joiner{
+        seventhslide::sync::joined_id(invite.invite.proof, own.public_key()), "Laptop", own};
+    seventhslide::test::copy_member_entries(*theirs, *ours);
+    seventhslide::test::MemberLog(*ours, joiner, school).join(invite);
+    seventhslide::test::copy_member_entries(*ours, *theirs);
+    // Started again, it does not know yet that the church leaves it out.
+    laptop.start();
+    church.sync->link().add_library({school, founder.machine, theirs, second.path / "church" / "media", {}, {}, {}});
+    laptop.sync->link().add_library({school, joiner.machine, ours, second.path / "laptop" / "media", {}, {}, {}});
+    laptop.sync->node().reach().set_typed_addresses(key.fingerprint(), {"127.0.0.1:" + std::to_string(port)});
+    REQUIRE(wait_until([&] {
+        const auto peers = laptop.sync->link().peers();
+        return std::ranges::any_of(peers, [&](const auto* peer) { return peer->told(school); });
+    }, long_wait()));
+    laptop.sync->node().reach().check();  // its join is offered over that connection
+    settle(church, laptop);
+    CHECK(wait_until([&] { return standing() == "left_out"; }, long_wait()));
+    laptop.sync->link().remove_library(school);
+    // Another computer told the church.
+    church.sync.reset();
+    seventhslide::test::copy_member_entries(to, from);
+    church.start(port);
+    CHECK(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }, long_wait()));
+}
+
+TEST_CASE("Where the founder lost its founding and another's join, both computers say why they do not sync", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    AppComputer office(QStringLiteral("Office PC"));
+    join(church, office, QStringLiteral("editor"));
+    settle(church, laptop);
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    const auto at_church = seventhslide::library::sync_root(church.sync->open_sync()->root());
+    const auto at_laptop = seventhslide::library::sync_root(laptop.sync->open_sync()->root());
+    const auto joined = q_machine(laptop).toStdString();
+    const auto port = church.sync->node().port();
+    church.sync.reset();
+    seventhslide::sync::FolderStore store(at_church);
+    for (const auto& name : store.entries()) {
+        if (name.machine == joined || name.sequence == 1) {
+            store.set_aside_entry(name);
+        }
+    }
+    church.start(port);
+    REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")) == QStringLiteral("problem"); }));
+    CHECK(church.state().value(QStringLiteral("text")).toString().toStdString()
+          == "This computer has no place of its own in this synced library here: stop syncing it, then join it again by "
+             "a new invite, or share it again if no other computer can invite.");
+
+    const auto reach_from_laptop = [&](AppComputer& to) {
+        laptop.sync->node().reach().set_typed_addresses(
+            seventhslide::library::load_computer_key(to.dir.path).public_key().fingerprint(),
+            {"127.0.0.1:" + std::to_string(to.sync->node().port())});
+    };
+    const auto connected = [&](AppComputer& to) {
+        const auto key = seventhslide::library::load_computer_key(to.dir.path).public_key();
+        return std::ranges::any_of(laptop.sync->link().peers(), [&](const auto* peer) {
+            return peer->key() == key && peer->told(laptop.library_uid());
+        });
+    };
+    // Not in the first minute.
+    office.sync.reset();
+    laptop.left_out_ms = 60000;
+    laptop.start();
+    const QSignalSpy left_out(&laptop.sync->link(), &seventhslide::link::Link::left_out);
+    reach_from_laptop(church);
+    REQUIRE(wait_until([&] { return !left_out.empty(); }, long_wait()));
+    CHECK_FALSE(laptop.state().value(QStringLiteral("trouble")).toBool());
+    // Nor while one that shares it is connected.
+    office.start();
+    laptop.left_out_ms = 1000;
+    laptop.start();
+    reach_from_laptop(office);
+    REQUIRE(wait_until([&] { return laptop.sync->node().reach().left_out(joined) && connected(office); }, long_wait()));
+    CHECK_FALSE(laptop.state().value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.sync->node().status()["libraries"][0]["standing"] == "member");
+    office.sync.reset();
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("problem"); }, long_wait()));
+    CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.state().value(QStringLiteral("text")).toString()
+          == QStringLiteral("The other computers don’t share this library with this one: they haven’t heard that it "
+                            "joined, or it was removed. Connect every computer of the library. If that doesn’t help, "
+                            "stop syncing this library here, then join again with a new invite. Your copy stays here "
+                            "as a library of its own."));
+    CHECK(laptop.sync->node().status()["libraries"][0]["standing"] == "left_out");
+    // Its disk put right, the church shares it again.
+    church.sync.reset();
+    seventhslide::sync::FolderStore from(at_laptop);
+    seventhslide::test::copy_member_entries(from, store);
+    church.start(port);
+    CHECK(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }, long_wait()));
+}
+
+TEST_CASE("A library part of whose list of computers is lost stops syncing here, and can be shared again", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    REQUIRE(laptop.sync->setComputerName(QStringLiteral("Laptop at home")).isEmpty());
+    settle(church, laptop);
+    const auto id = church.facade.libraries()->activeLibraryId();
+    const auto uid = church.library_uid();
+    const auto at_church = seventhslide::library::sync_root(church.sync->open_sync()->root());
+    const auto joined = q_machine(laptop).toStdString();
+    laptop.sync.reset();
+    church.sync.reset();
+    seventhslide::sync::FolderStore store(at_church);
+    for (const auto& name : store.entries()) {
+        if (name.machine == joined && name.sequence == 1) {
+            store.set_aside_entry(name);
+        }
+    }
+    church.start();
+    const auto text = [&] { return church.state().value(QStringLiteral("text")).toString().toStdString(); };
+    REQUIRE(wait_until([&] { return church.state_of(id) == QStringLiteral("problem"); }));
+    CHECK(text()
+          == "Part of this library's list of computers is missing on this computer. Nothing of the library syncs until "
+             "it has come from another computer. If it doesn't come, stop syncing the library here, then join again "
+             "with a new invite, or share it again if no other computer can invite.");
+
+    // Not while the list cannot be read: it may be whole, and this computer's leave can go on it then.
+    move_folder(at_church / "members", church.dir.path / "members");
+    write_file_bytes(at_church / "members", "");
+    REQUIRE(church.sync->stopSyncing(id).isEmpty());
+    const auto refused = church.await(QStringLiteral("stopSyncing"));
+    CHECK_FALSE(refused.value(QStringLiteral("ok")).toBool());
+    CHECK_THAT(refused.value(QStringLiteral("error")).toString().toStdString(), ContainsSubstring("before then"));
+    std::filesystem::remove(at_church / "members");
+    move_folder(church.dir.path / "members", at_church / "members");
+
+    const auto songs = church.text("SELECT group_concat(title || lyrics) FROM songs");
+    const auto items = church.text("SELECT group_concat(data) FROM service_items");
+    REQUIRE(church.sync->stopSyncing(id).isEmpty());
+    const auto stopped = church.await(QStringLiteral("stopSyncing"));
+    INFO(stopped.value(QStringLiteral("error")).toString().toStdString());
+    REQUIRE(stopped.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(stopped.value(QStringLiteral("heard")).toBool());
+    CHECK_FALSE(church.sync->openLibrary().value(QStringLiteral("synced")).toBool());
+    CHECK(church.facade.libraries()->activeLibraryId() == id);
+    CHECK(church.text("SELECT group_concat(title || lyrics) FROM songs") == songs);
+    CHECK(church.text("SELECT group_concat(data) FROM service_items") == items);
+
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
+    CHECK(church.library_uid() != uid);
+    AppComputer office(QStringLiteral("Office PC"));
+    join(church, office, QStringLiteral("editor"));
+    settle(church, office);
+    seventhslide::test::check_same_records(office.db(), church.db());
+}
+
+TEST_CASE("One that joined through a computer that is gone since is let in by the computer that invited it",
+          "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer office(QStringLiteral("Office PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    join(church, office, QStringLiteral("editor"));
+    const auto port = church.sync->link().port();
+    for (auto* computer : {&church, &office}) {
+        computer->sync->node().set_addresses({"127.0.0.1:" + std::to_string(computer->sync->link().port())});
+        REQUIRE(wait_until([&] {
+            const auto list = church.sync->open_sync()->members();
+            const auto* member = list ? list->find(computer->sync->open_sync()->machine()) : nullptr;
+            return member != nullptr && !member->addresses.empty();
+        }));
+    }
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    settle(church, office);
+    // Off while the laptop joins; the office goes for good before it is on again.
+    church.sync.reset();
+    const auto joined = laptop.begin_join(code);
+    REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(joined).isEmpty(); }, long_wait()));
+    settle(office, laptop);
+    laptop.sync->node().reach().check();  // that the office has it is known from here on
+    office.sync.reset();
+    laptop.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Written meanwhile', '[V1]\nline')");
+    laptop.facade.refresh_library();
+    church.start(port);
+    const bool came = wait_until(
+        [&] { return church.text("SELECT COUNT(*) FROM songs WHERE title = 'Written meanwhile'") == "1"; },
+        long_wait());
+    CHECK(came);
+}
+
+TEST_CASE("A joined library is not taken for all here in a pause while a sync waits for its end", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto uid = church.library_uid();
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    const auto port = church.sync->node().port();
+    church.sync.reset();
+    const auto id = laptop.begin_join(code);
+    auto& node = laptop.sync->node();
+    auto* lib = node.library(uid);
+    // The pause begins as the last of it is in, and something more is to be synced.
+    bool paused = false;
+    const auto pause = QObject::connect(lib, &seventhslide::link::LibrarySync::reportChanged, lib, [&] {
+        const auto report = lib->report();
+        if (!paused && report.arrived && report.settled && !lib->busy() && node.link().has_all_of(uid)) {
+            paused = true;
+            node.set_paused(true);
+            lib->sync_now();
+        }
+    });
+    church.start(port);
+    REQUIRE(wait_until([&] { return paused; }, long_wait()));
+    QObject::disconnect(pause);
+    CHECK(lib->put_off());
+    CHECK_FALSE(lib->busy());
+    CHECK_FALSE(laptop.facade.libraries()->switchLibrary(id).isEmpty());
+    CHECK(arriving(laptop, id));
+    node.set_paused(false);
+    REQUIRE(wait_until([&] { return !arriving(laptop, id); }, long_wait()));
+    CHECK(laptop.facade.libraries()->switchLibrary(id).isEmpty());
 }
 
 TEST_CASE("A library being joined shows in the bar's list of work, its row in Settings says it is on its way, "
@@ -3686,7 +4128,8 @@ TEST_CASE("A library being joined shows in the bar's list of work, its row in Se
     };
     REQUIRE(wait_until([&] {
         return join_row().value(QStringLiteral("note")).toString()
-               == QStringLiteral("Trying to reach the computer the invite came from");
+               == QStringLiteral("Waiting for another computer that shares this library. Open SeventhSlide there. The "
+                                 "library can be opened here after that.");
     }));
     CHECK(join_row().value(QStringLiteral("title")).toString() == name);
     CHECK_FALSE(join_row().value(QStringLiteral("trouble")).toBool());
@@ -4328,30 +4771,27 @@ TEST_CASE("Media over the size limit: the import says so, and the library's stat
     CHECK(church.sync->openLibrary().value(QStringLiteral("sizeUsed")).toDouble() >= 5000);
 }
 
-TEST_CASE("A record too large to sync: the library's state says what stays here, and what to do", "[syncapp]")
+TEST_CASE("A record too large to sync: the library's state says that it does not sync, and what to do", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));
     put_online(church);
-    // Some 13 MB of lyrics, and a style profile giving it a theme.
+    // Some 13 MB of lyrics.
     church.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', "
                      "'[V1]\n' || substr(hex(randomblob(6600000)), 1, 13000000))");
-    church.db().exec("INSERT INTO style_profiles (name, data) SELECT 'Evening', json_object('songs', "
-                     "json_object(CAST(id AS TEXT), json_object('main', 't1'))) FROM songs WHERE title = 'Psalm 119'");
     church.sync->syncNow();
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("problem"); },
                        30000));
-    const auto said = QStringLiteral("“Psalm 119” is too large to sync, so it and 1 record(s) using it stay on this "
-                                     "computer. Shorten it or delete it.");
-    CHECK(church.state().value(QStringLiteral("text")).toString() == said);
-    CHECK(church.state().value(QStringLiteral("tooLarge")).toString() == said);
+    CHECK(church.state().value(QStringLiteral("text")).toString()
+          == QStringLiteral("“Psalm 119” is too large to sync, so this library doesn’t sync on this computer. Make it "
+                            "smaller or delete it."));
     CHECK(church.state().value(QStringLiteral("trouble")).toBool());
+    CHECK_FALSE(church.facade.libraryHeld());
 
-    // Made smaller: it goes, with the style profile.
+    // Made smaller: it goes.
     church.db().exec("UPDATE songs SET lyrics = '[V1]\nGreat peace' WHERE title = 'Psalm 119'");
     church.sync->syncNow();
     REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() != QStringLiteral("problem"); },
                        30000));
-    CHECK(church.state().value(QStringLiteral("tooLarge")).toString().isEmpty());
 }
 
 TEST_CASE("A snapshot that cannot be written: the library's state and the status say why, and that sync goes on",
@@ -4375,7 +4815,6 @@ TEST_CASE("A snapshot that cannot be written: the library's state and the status
     CHECK(said.startsWith(QStringLiteral("A snapshot's part could not be written: ")));
     CHECK(said.endsWith(QStringLiteral(".json. Old change files are kept until a snapshot can be written. Sync goes on.")));
     CHECK(church.state().value(QStringLiteral("snapshotProblem")).toString() == said);
-    CHECK(church.state().value(QStringLiteral("tooLarge")).toString().isEmpty());
     CHECK(church.state().value(QStringLiteral("trouble")).toBool());
 
     // In the status a server gives too.
@@ -4383,14 +4822,84 @@ TEST_CASE("A snapshot that cannot be written: the library's state and the status
     REQUIRE(status["libraries"].size() == 1);
     CHECK_THAT(status["libraries"][0]["snapshot_problem"].get<std::string>(),
                ContainsSubstring("A snapshot's part could not be written: "));
+}
 
-    // A record too large to sync goes before it; it is still said.
-    church.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Psalm 119', "
-                     "'[V1]\n' || substr(hex(randomblob(6600000)), 1, 13000000))");
+TEST_CASE("What no computer connected can give yet is waited for calmly, and comes by an editor's snapshot", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    settle(church, laptop);
+    // The laptop let go of an edit's file before it had written it into a snapshot,
+    // and something is live there for now.
+    const auto port = church.sync->node().port();
+    church.sync.reset();
+    laptop.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Be Thou My Vision', '[V1]\nline')");
+    laptop.sync->syncNow();
+    auto* open = laptop.sync->open_sync();
+    const auto machine = q_machine(laptop).toStdString();
+    REQUIRE(wait_until([&] {
+        return !open->store().sequences(seventhslide::sync::Numbered::Changes, machine).empty() && !busy(laptop);
+    }));
+    open->store().drop_changes_through(
+        machine, open->store().sequences(seventhslide::sync::Numbered::Changes, machine).back());
+    open->set_paused(true);
+    // Read again, as after the library's next turn.
+    bool read = false;
+    QObject reading;
+    open->files().refresh(&reading, [&read] { read = true; });
+    REQUIRE(wait_until([&read] { return read; }));
+    church.start(port);
+    const bool blocked =
+        wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("blocked"); });
+    const auto text = church.state().value(QStringLiteral("text")).toString();
+    INFO(text.toStdString());
+    REQUIRE(blocked);
+    CHECK(text == QStringLiteral("Waiting for another computer that can edit this library. Open SeventhSlide there."));
+    CHECK_FALSE(church.state().value(QStringLiteral("trouble")).toBool());
+
+    open->set_paused(false);
+    REQUIRE(wait_until([&] { return church.text("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == "1"; },
+                       30000));
+    REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("uptodate"); },
+                       30000));
+}
+
+TEST_CASE("What only a viewer has is said with the name of the computer to make an editor", "[syncapp]")
+{
+    Joined pair(QStringLiteral("viewer"));
+    auto& [church, laptop] = pair;
+    settle(church, laptop);
+    // A tablet joined and edited, and only the laptop met it before the church took
+    // it off the list with that edit counted.
+    auto& store = church.sync->open_sync()->store();
+    const auto uid = church.library_uid();
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    const auto tablet = seventhslide::test::named("tablet", "Tablet");
+    const seventhslide::sync::Identity me{q_machine(church).toStdString(), "Church PC",
+                                          seventhslide::library::load_computer_key(church.dir.path)};
+    seventhslide::sync::MemberLog log(store, me, uid);
+    const auto admin = log.unlock_admin(k_password);
+    REQUIRE(admin);
+    seventhslide::test::detail::remember_admin(*admin);
+    seventhslide::sync::MemberLog(store, tablet, uid)
+        .join(seventhslide::test::made_for(tablet.machine, seventhslide::sync::read_invite(code.toStdString())));
+    auto held = church.sync->open_sync()->report().held;
+    held[tablet.machine] = 1;
+    log.remove(tablet.machine, held, *admin);
     church.sync->syncNow();
-    REQUIRE(wait_until([&] { return !church.state().value(QStringLiteral("tooLarge")).toString().isEmpty(); }, 30000));
-    CHECK_THAT(church.state().value(QStringLiteral("text")).toString().toStdString(), ContainsSubstring("“Psalm 119”"));
-    CHECK(church.state().value(QStringLiteral("snapshotProblem")).toString() == said);
+    settle(church, laptop);
+    // The laptop says that it has the file, which it let go of.
+    const auto at_laptop = seventhslide::library::sync_root(laptop.sync->open_sync()->root());
+    laptop.sync.reset();
+    seventhslide::sync::FolderStore(at_laptop).drop_changes_through(tablet.machine, 1);
+    laptop.start();
+
+    const auto said = QStringLiteral("Some changes are only on “Laptop”, which only views this library. Make it an "
+                                     "editor to get them.");
+    CHECK(wait_until([&] { return church.state().value(QStringLiteral("text")).toString() == said; }));
+    INFO(church.state().value(QStringLiteral("text")).toString().toStdString());
+    CHECK(church.state().value(QStringLiteral("state")).toString() == QStringLiteral("blocked"));
+    CHECK(church.state().value(QStringLiteral("trouble")).toBool());
 }
 
 TEST_CASE("Saving Settings keeps a change another computer made meanwhile", "[syncapp]")
@@ -4687,89 +5196,6 @@ TEST_CASE("Collaboration shots", "[.syncshots]")
     shoot(church, "sync", "collaboration_computers", false, true);
 }
 
-namespace {
-
-/// ``c``'s open library, its sync off, changed by adding ``songs`` and sent,
-/// then a snapshot written and what it holds let go of, as housekeeping does
-/// with every other computer away for long. Its sync folder.
-std::filesystem::path apart_for_long(AppComputer& c, const std::vector<std::string>& songs)
-{
-    const auto uid = c.library_uid();
-    const auto root = c.sync->open_sync()->root();
-    const seventhslide::sync::Identity me{c.sync->open_sync()->machine(), "",
-                                          seventhslide::library::load_computer_key(c.dir.path)};
-    c.sync.reset();
-    seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root));
-    seventhslide::sync::SyncEngine engine(c.db(), store, seventhslide::library::media_root(root), me);
-    for (const auto& title : songs) {
-        c.db().exec("INSERT INTO songs (title, lyrics) VALUES ('" + title + "', '[V1]\nline')");
-        REQUIRE(engine.sync().changes_sent > 0);
-    }
-    REQUIRE(engine.snapshot());
-    const auto members = seventhslide::sync::read_members(store, uid);
-    std::map<std::string, seventhslide::sync::Progress> heard;
-    for (const auto& [machine, m] : members.members) {
-        heard[machine] = {{}, "2026-01-01T00:00:00Z"};
-    }
-    seventhslide::sync::let_go(store, seventhslide::sync::old_files(store, members, me.machine,
-                                                                    seventhslide::db::SyncBookkeeping(c.db()).applied(),
-                                                                    seventhslide::db::SyncBookkeeping(c.db()).counter(),
-                                                                    heard, "2099-01-01T00:00:00Z"));
-    return seventhslide::library::sync_root(root);
-}
-
-/// The computer whose sync folder is ``at`` heard ``from`` say over a connection
-/// what it has applied, as it would have once they were connected again.
-void heard(const std::filesystem::path& at, AppComputer& from, const std::string& machine)
-{
-    std::ofstream(at / "progress.json")
-        << nlohmann::json{{machine,
-                           {{"applied", seventhslide::db::SyncBookkeeping(from.db()).applied()},
-                            {"at", "2026-12-01T00:00:00Z"}}}}
-               .dump();
-}
-
-}  // namespace
-
-TEST_CASE("A computer apart from the others too long says so, and keeps the library as it is here", "[syncapp]")
-{
-    Joined pair;
-    auto& [church, laptop] = pair;
-    settle(church, laptop);
-    const auto church_machine = q_machine(church).toStdString();
-
-    // Apart for long, each changes the library; the church changes more.
-    const auto at_church = apart_for_long(church, {"Church 0", "Church 1"});
-    const auto at_laptop = apart_for_long(laptop, {"Laptop 0"});
-    heard(at_laptop, church, church_machine);
-    // The church's snapshot reaches the laptop, as the link brings it.
-    seventhslide::sync::FolderStore from(at_church);
-    seventhslide::sync::FolderStore to(at_laptop);
-    for (const auto& snapshot : from.snapshots()) {
-        for (const auto& part : seventhslide::test::read_index(from, snapshot).parts) {
-            to.write_part(part.sha256, from.read_part(part.sha256));
-        }
-        to.write_snapshot(snapshot, from.read_snapshot(snapshot));
-    }
-    church.start();
-    laptop.start();
-
-    REQUIRE(wait_until([&] { return laptop.sync->open_sync() != nullptr && laptop.sync->open_sync()->report().apart; }));
-    REQUIRE(wait_until(
-        [&] { return laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("problem"); }));
-    CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
-    CHECK_THAT(laptop.state().value(QStringLiteral("text")).toString().toStdString(),
-               ContainsSubstring("apart too long to combine their changes"));
-    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Laptop 0'") == "1");
-    CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Church 1'") == "0");
-    // The church carries on, having synced since it started.
-    REQUIRE(wait_until([&] {
-        const auto* synced = church.sync->open_sync();
-        return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
-    }));
-    CHECK(church.state().value(QStringLiteral("state")).toString() != QStringLiteral("problem"));
-}
-
 TEST_CASE("A computer that moved to a new machine id while an admin removed it shows it was removed", "[syncapp]")
 {
     Joined pair;
@@ -4808,42 +5234,214 @@ TEST_CASE("A computer that moved to a new machine id while an admin removed it s
     CHECK(laptop.state().value(QStringLiteral("trouble")).toBool());
 }
 
-TEST_CASE("A computer apart from the others that an admin removed meanwhile is shown removed", "[syncapp]")
+TEST_CASE("A synced library put back from an older copy catches up, or says so and sends nothing", "[syncapp]")
 {
     Joined pair;
     auto& [church, laptop] = pair;
     settle(church, laptop);
-    const auto removed = q_machine(laptop);
-    const auto church_machine = q_machine(church).toStdString();
+    const auto root = laptop.sync->open_sync()->root();
+    const auto machine = q_machine(laptop);
+    const auto uid = laptop.library_uid();
+    const auto older = laptop.dir.path / "older";
+    laptop.db().exec("VACUUM INTO '" + older.string() + "'");
 
-    const auto at_church = apart_for_long(church, {"Church 0", "Church 1"});
-    const auto at_laptop = apart_for_long(laptop, {"Laptop 0"});
-    heard(at_laptop, church, church_machine);
-    church.start();
-    church.done(church.sync->admin()->removeComputer(removed, k_password), QStringLiteral("remove"));
-    // The church's snapshot and list reach the laptop, as the link brings them.
-    seventhslide::sync::FolderStore from(at_church);
-    seventhslide::sync::FolderStore to(at_laptop);
-    for (const auto& snapshot : from.snapshots()) {
-        for (const auto& part : seventhslide::test::read_index(from, snapshot).parts) {
-            to.write_part(part.sha256, from.read_part(part.sha256));
-        }
-        to.write_snapshot(snapshot, from.read_snapshot(snapshot));
+    // An edit after the copy was made: the church has it.
+    laptop.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Be Thou My Vision', '[V1]\nline')");
+    REQUIRE(wait_until([&] { return church.text("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == "1"; }));
+    settle(church, laptop);
+
+    // The copy is put back.
+    laptop.sync.reset();
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    REQUIRE(laptop.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    const auto file = seventhslide::library::database_file(root);
+    for (const auto* beside : {"-wal", "-shm"}) {
+        std::filesystem::remove(file.string() + beside);
     }
-    for (const auto& machine : entry_machines(from)) {
-        const auto have = entry_numbers(to, machine);
-        for (const auto n : entry_numbers(from, machine)) {
-            if (std::ranges::find(have, n) == have.end()) {
-                keep_entry(to, entry_text(from, machine, n));
-            }
-        }
+    std::filesystem::copy_file(older, file, std::filesystem::copy_options::overwrite_existing);
+    const auto sent = seventhslide::library::sync_root(root) / "changes" / machine.toStdString();
+    REQUIRE(std::filesystem::exists(sent));
+
+    // What it sent since is in its sync folder, or in the church's alone, or in none.
+    const std::string where = GENERATE("its folder", "the church's", "none");
+    CAPTURE(where);
+    if (where != "its folder") {
+        std::filesystem::remove_all(sent);
     }
+    if (where != "none") {
+        laptop.start();
+        REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(id).isEmpty(); }));
+        CHECK(wait_until(
+            [&] { return laptop.text("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == "1"; }));
+        REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }));
+        seventhslide::test::check_same_records(laptop.db(), church.db());
+        return;
+    }
+    auto& at_church = church.sync->open_sync()->store();
+    const auto numbers = at_church.sequences(seventhslide::sync::Numbered::Changes, machine.toStdString());
+    at_church.drop_changes_through(machine.toStdString(), numbers.back());
+    church.sync->syncNow();
+    REQUIRE(wait_until([&] { return church.sync->open_sync()->report().snapshots_written > 0 && !busy(church); }));
     laptop.start();
-    REQUIRE(wait_until([&] {
-        const auto* synced = laptop.sync->open_sync();
-        return synced != nullptr && synced->report().last_sync.isValid() && !synced->busy();
-    }));
-    CHECK(laptop.state().value(QStringLiteral("state")).toString() == QStringLiteral("removed"));
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("problem"); }));
+    const auto state = laptop.sync->libraryStates().value(id).toMap();
+    CHECK(state.value(QStringLiteral("text")).toString()
+          == QStringLiteral("This library was put back from an older copy. Stop syncing it here, then join again with a "
+                            "new invite. Your copy stays here as a library of its own."));
+    CHECK(state.value(QStringLiteral("trouble")).toBool());
+    CHECK(laptop.sync->node().library(uid)->report().changes_sent == 0);
+    CHECK(QString::fromStdString(laptop.sync->node().library(uid)->machine()) == machine);
+    CHECK(church.text("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == "1");
+}
+
+TEST_CASE("While a large library is put online a save in it never waits long, and does again after", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    fill(church.db());
+    // More than a sync takes in hand without saying so (``SyncWith::long_go_bytes``).
+    church.db().exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30) "
+                     "INSERT INTO songs (title, lyrics) SELECT 'Song ' || i, hex(zeroblob(500000)) FROM n");
+    church.facade.refresh_library();
+    int held = 0;
+    qint64 waited = 0;
+    QString text;
+    const auto on_held = QObject::connect(&church.facade, &SessionFacade::libraryHeldChanged, church.sync.get(), [&] {
+        if (!church.facade.libraryHeld()) {
+            return;
+        }
+        ++held;
+        QElapsedTimer save;
+        save.start();
+        // Refused, or made before the sync has the library.
+        try {
+            church.db().exec("UPDATE services SET name = 'Divine Service'");
+        } catch (const seventhslide::db::DatabaseError&) {
+        }
+        waited = save.elapsed();
+        CHECK_FALSE(church.facade.updateAppSettings({{QStringLiteral("organizationName"), QStringLiteral("Grace")}})
+                        .isEmpty());
+        text = church.state().value(QStringLiteral("text")).toString();
+    });
+    church.done(church.sync->putOnline(k_password), QStringLiteral("putOnline"));
+    REQUIRE(wait_until([&] { return church.sync->open_sync()->report().shared; }, 60000));
+    REQUIRE(wait_until([&] { return held > 0 && !church.facade.libraryHeld(); }));
+    QObject::disconnect(on_held);
+    CHECK(waited < seventhslide::db::k_busy_timeout_ms / 2);
+    CHECK(text == QStringLiteral("Putting the library online…"));
+
+    OtherWrite other(seventhslide::library::database_file(church.sync->open_sync()->root()));
+    other.end_after(std::chrono::seconds(1));
+    CHECK_NOTHROW(church.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Doxology', '[V1]\nline')"));
+}
+
+TEST_CASE("A library that cannot be opened here is not left with less counted than it has", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    settle(church, laptop);
+    const auto file = seventhslide::library::database_file(laptop.sync->open_sync()->root());
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    const auto machine = laptop.sync->open_sync()->machine();
+    laptop.sync.reset();
+    REQUIRE(laptop.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    for (const auto* beside : {"-wal", "-shm"}) {
+        std::filesystem::remove(file.string() + beside);
+    }
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << std::string(8192, 'x');
+    laptop.start();
+    REQUIRE(wait_until([&] { return laptop.state_of(id) == QStringLiteral("problem"); }));
+
+    REQUIRE(laptop.sync->stopSyncing(id).isEmpty());
+    const auto stopped = laptop.await(QStringLiteral("stopSyncing"));
+    CHECK_FALSE(stopped.value(QStringLiteral("ok")).toBool());
+    CHECK_THAT(stopped.value(QStringLiteral("error")).toString().toStdString(),
+               ContainsSubstring("could not be opened")
+                   && ContainsSubstring("To stop syncing it here, remove the library from this computer"));
+    CHECK_FALSE(church.sync->open_sync()->members()->find(machine)->removed);
+}
+
+TEST_CASE("What a sync did to a library is told one below the other", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    seventhslide::test::OperatorUi ui(church.facade, QStringLiteral("songs"), church.sync.get());
+    REQUIRE(ui.window() != nullptr);
+    auto* dialog = ui.window()->findChild<QObject*>(QStringLiteral("syncNoticeDialog"));
+    REQUIRE(dialog != nullptr);
+    emit church.sync->noticed(QStringLiteral("One."));
+    emit church.sync->noticed(QStringLiteral("Two."));
+    CHECK(dialog->property("open").toBool());
+    CHECK(dialog->property("blurb").toString() == QStringLiteral("One.\n\nTwo."));
+    // Closed, they have been read.
+    dialog->setProperty("open", false);
+    emit church.sync->noticed(QStringLiteral("Three."));
+    CHECK(dialog->property("blurb").toString() == QStringLiteral("Three."));
+}
+
+TEST_CASE("What a sync did to a library is told once nothing is live, as its message has the keys", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    put_online(church);
+    church.live_grace_ms = 600;
+    church.start();
+    seventhslide::test::OperatorUi ui(church.facade, QStringLiteral("songs"), church.sync.get());
+    REQUIRE(ui.window() != nullptr);
+    auto* dialog = ui.window()->findChild<QObject*>(QStringLiteral("syncNoticeDialog"));
+    REQUIRE(dialog != nullptr);
+    const auto shown = [&] { return dialog->property("open").toBool(); };
+    const auto song = std::stoll(church.text("SELECT id FROM songs WHERE title = 'Amazing Grace'"));
+    const auto go_live = [&] { REQUIRE(church.facade.library_show().live()->playSong(song)); };
+    const auto clear_live = [&] { church.facade.library_show().stacks()->clearAllStacks(); };
+
+    go_live();
+    emit church.sync->open_sync()->unsent_dropped();
+    CHECK_FALSE(shown());
+    // Nor between two items.
+    clear_live();
+    emit church.sync->open_sync()->rebuilt();
+    CHECK_FALSE(shown());
+    go_live();
+    run_events_for(800);
+    CHECK_FALSE(shown());
+    clear_live();
+    REQUIRE(wait_until([&] { return shown(); }));
+    const auto name = church.facade.libraries()->activeLibraryName();
+    CHECK(dialog->property("blurb").toString()
+          == QStringLiteral("This computer only views “%1” now. Changes made here that had not reached the other "
+                            "computers yet are gone.\n\n“%1” was loaded again from what the other computers have.")
+                 .arg(name));
+    // With nothing live, at once.
+    dialog->setProperty("open", false);
+    emit church.sync->open_sync()->rebuilt();
+    CHECK(shown());
+}
+
+TEST_CASE("Putting a library online that failed says why, holds back no save, and is tried again by itself", "[syncapp]")
+{
+    AppComputer church(QStringLiteral("Church PC"));
+    fill(church.db());
+    church.facade.refresh_library();
+    REQUIRE(church.sync->putOnline(k_password).isEmpty());
+    // Where its change files go is a file: none can be written.
+    const std::filesystem::path root = church.facade.libraries()->active_library_path().toStdString();
+    const auto changes = seventhslide::library::sync_root(root) / "changes";
+    REQUIRE_FALSE(std::filesystem::exists(changes));
+    std::filesystem::create_directories(changes.parent_path());
+    std::ofstream(changes) << "not a folder";
+    REQUIRE(church.await(QStringLiteral("putOnline")).value(QStringLiteral("ok")).toBool());
+    REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() == QStringLiteral("problem"); }));
+    CHECK(church.state().value(QStringLiteral("trouble")).toBool());
+    CHECK_FALSE(church.sync->open_sync()->report().shared);
+
+    // A write of a second is waited for.
+    CHECK_FALSE(church.facade.libraryHeld());
+    {
+        OtherWrite other(seventhslide::library::database_file(root));
+        other.end_after(std::chrono::seconds(1));
+        CHECK_NOTHROW(church.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Doxology', '[V1]\nline')"));
+    }
+    std::filesystem::remove(changes);
+    REQUIRE(wait_until([&] { return church.sync->open_sync()->report().shared; }, 30000));
+    REQUIRE(wait_until([&] { return church.state().value(QStringLiteral("state")).toString() != QStringLiteral("problem"); }));
 }
 
 TEST_CASE("A library whose list of computers cannot be read says so, decides nothing by it, and goes on once it can",

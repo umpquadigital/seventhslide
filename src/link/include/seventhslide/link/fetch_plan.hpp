@@ -9,6 +9,7 @@
 // Seam: plain C++20, over the store's view and the gate's word.
 
 #include "seventhslide/link/fetch_table.hpp"
+#include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <cstdint>
@@ -30,6 +31,14 @@ struct StoreView;
 /// they have come.
 inline constexpr int k_want_batch = 200;
 
+/// A snapshot, and how many files of each computer it holds.
+struct SnapshotCounts {
+    sync::SnapshotName name;
+    sync::FileCounts files;
+
+    friend bool operator==(const SnapshotCounts&, const SnapshotCounts&) = default;
+};
+
 /// What the other end said its store holds of a library (``have``), read
 /// whole when it came, within bounds (``Peer::take_have``).
 struct Have {
@@ -37,18 +46,26 @@ struct Have {
     /// computer wrote (``sync::MemberList::last_of``), by digest.
     std::vector<std::string> ends;
     std::vector<std::string> yours;
+    /// Its ``ends``, not asked for since one of its entries came damaged
+    /// (``Peer::ask_damaged_again``).
+    std::vector<std::string> ends_after_damage;
     /// The last shared log entry and change file of each computer.
     std::map<std::string, std::int64_t> log;
     std::map<std::string, std::int64_t> changes;
-    /// How far each computer's change files were let go of there: none up to
-    /// it is asked for, and one past it said missing is not there as said.
+    /// How far each computer's change files were let go of there, or are held in
+    /// a snapshot alone: none up to it is asked for, and one past it said missing
+    /// is not there as said.
     std::map<std::string, std::int64_t> dropped;
-    std::vector<sync::SnapshotName> snapshots;
+    std::vector<SnapshotCounts> snapshots;
     /// The locked admin keys, by fingerprint.
     std::vector<std::string> admin_keys;
-    /// How far it applied each computer's change files; none while it
-    /// applies nothing (``SyncedLibrary::applied``).
+    /// How many of each computer's change files its library holds
+    /// (``SyncedLibrary::applied``); none from a signage machine.
     std::optional<std::map<std::string, std::int64_t>> applied;
+    /// For each computer some of whose files it, or one it hears of, waits for
+    /// and no computer can give, the last that is needed
+    /// (``sync::Outcome::waits``).
+    sync::FileCounts waits;
     /// The library's size there (``SyncedLibrary::size``); 0 when it said
     /// none.
     std::int64_t size = 0;
@@ -64,7 +81,6 @@ struct Have {
 
 /// What to ask for, of each kind, in the order to ask.
 struct WantPlan {
-    std::vector<std::pair<std::string, std::int64_t>> log;
     /// Member list entries, by digest, each after all it rests on that is not here.
     std::vector<std::string> members;
     /// The next of those there that is not asked for, as another connection fetches it or
@@ -73,6 +89,7 @@ struct WantPlan {
     std::vector<std::string> admin_keys;
     std::vector<std::pair<std::string, std::int64_t>> changes;
     std::optional<sync::SnapshotName> snapshot;
+    std::vector<std::pair<std::string, std::int64_t>> log;
 
     [[nodiscard]] bool empty() const
     {
@@ -101,8 +118,8 @@ struct PlanAsk {
     bool members_only = false;
     /// The locked admin keys are asked for too.
     bool admin_keys = false;
-    /// Whether a change file is still to come over ``by``: the first it has
-    /// that may be asked of it, whoever is fetching it, and nothing else.
+    /// Whether a change file or snapshot is still to come over ``by``: the first
+    /// it has that may be asked of it, whoever is fetching it, and nothing else.
     bool coming = false;
 };
 
@@ -121,8 +138,8 @@ struct PlanAsk {
 /// it has, but what it said something of (``FetchTable::blocked``), what is
 /// held here already, what another connection is fetching, and any of a
 /// computer it is not to be asked about (``FetchTable::stopped``); at most a
-/// batch of numbered files (``k_want_batch``), and the newest snapshot newer
-/// than any here, while none is fetched over it. Throws
+/// batch of numbered files (``k_want_batch``), and the newest snapshot that is of
+/// use beside those here (``sync::of_use``), while none is fetched over it. Throws
 /// ``sync::StoreUnreadable`` while the folder cannot be listed.
 [[nodiscard]] WantPlan plan(const PlanAsk& ask);
 

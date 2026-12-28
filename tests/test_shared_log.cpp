@@ -355,7 +355,7 @@ TEST_CASE("A send notes the records people know, by what changed", "[sync][log]"
     church.db.exec("UPDATE service_items SET order_num = order_num + 10");
     church.db.exec("UPDATE image_folders SET sort_order = 5 WHERE id = 2");
     const auto result = church.sync();
-    REQUIRE(result.changes_sent > 0);
+    REQUIRE(!result.sent.empty());
 
     const auto notes = seventhslide::sync::change_notes(church.db, result.sent);
     const auto find = [&](const std::string& kind, const std::string& title) {
@@ -414,7 +414,7 @@ TEST_CASE("A send notes a signage program's outputs and schedule as the program'
     church.db.exec(R"(UPDATE signage_outputs SET data = '{"name":"Front window"}')");
     church.db.exec("UPDATE signage_programs SET time_zone = 'Europe/London'");
     const auto result = church.sync();
-    REQUIRE(result.changes_sent > 0);
+    REQUIRE(!result.sent.empty());
 
     const auto notes = seventhslide::sync::change_notes(church.db, result.sent);
     REQUIRE(notes.items.size() == 1);
@@ -444,15 +444,14 @@ TEST_CASE("The shared log moves while syncing is paused, and nothing else does",
     const auto founded = put_online(church);
     join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
-    laptop.engine.join(church.uid);
-    REQUIRE(laptop.sync().files_applied == 1);
+    REQUIRE(laptop.joins().files_applied == 1);
     REQUIRE(settle({&church, &laptop}));
 
     // Something is live at the church: its change waits, its message goes.
     church.link.set_paused(true);
     REQUIRE(settle({&church, &laptop}));
     church.db.exec("UPDATE songs SET key = 'A' WHERE id = 1");
-    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(church.sync().sent.size() == 1);
     LogBook(church.store, church.me, church.uid).post_message("Starting the service now");
     church.changed();
     REQUIRE(settle({&church, &laptop}));

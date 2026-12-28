@@ -223,19 +223,6 @@ ScrollPage {
             }
         }
 
-        // A record too large to sync, while the status says something passing.
-        GroupRow {
-            visible: panel.dialog.synced && !!panel.library.tooLarge
-                     && panel.library.tooLarge !== panel.library.text
-            Text {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                text: panel.library.tooLarge || ""
-                color: Style.textWarning
-                font.pixelSize: Style.fontBody
-            }
-        }
-
         // Why no snapshot is written, while the status says something else.
         GroupRow {
             visible: panel.dialog.synced && !!panel.library.snapshotProblem

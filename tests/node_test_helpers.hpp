@@ -41,8 +41,8 @@ using seventhslide::test::MemberLog;
 
 /// How a node's libraries go, beyond what every test node shares.
 struct NodeTimes {
-    std::int64_t snapshot_after = seventhslide::sync::k_snapshot_after;
-    qint64 prune_every_ms = 60LL * 60 * 1000;
+    std::int64_t snapshot_after = 200;
+    qint64 now_and_then_ms = 60LL * 60 * 1000;
     /// Its libraries' wait for anything to come before a join goes on with
     /// nothing, before ``scaled``.
     int join_wait_ms = 2000;
@@ -142,7 +142,7 @@ public:
         };
         options.library.store = faulty(faults_);
         options.library.snapshot_after = times_.snapshot_after;
-        options.library.prune_every_ms = times_.prune_every_ms;
+        options.library.now_and_then_ms = times_.now_and_then_ms;
         node_ = std::make_unique<SyncNode>(me_, std::move(options));
         clock_.use_for(node_->link());
         node_->link().set_keep_alive(seventhslide::test::scaled(1000), seventhslide::test::scaled(20000));

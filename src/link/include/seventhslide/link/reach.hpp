@@ -32,9 +32,11 @@
 // A library this computer is joining has no list here yet: until it comes,
 // the computers its invite names (the members that take connections, the
 // computer that made it) are reached instead, at every address the invite
-// gives, each offered the library with the invite, until the invite runs
-// out. It is read from this
-// computer's own join entry, so a restart goes on where it left off.
+// gives, each offered the library with the invite. Once it has come, those on it
+// that hold the library are, until one of them has said that it has what this
+// computer joined by: a connection may end between the two, and to them it is a
+// stranger until then. It goes on until the invite runs out, and is read from
+// this computer's own join entry, so a restart goes on where it left off.
 //
 // A computer invited may be one nobody can reach yet from where it is: an
 // always-on one on a cloud machine, whose editor is at home, can dial no one.
@@ -110,6 +112,10 @@ public:
         /// How long addresses not on a local network wait at the start, for the
         /// computers on this one to be heard first.
         int startup_wait_ms = 2000;
+        /// How long another computer leaves a library out, connected or as it answers, until
+        /// that is said (``left_out``): one that has just started may not hold it yet, and
+        /// one that cannot read its list says it once it can.
+        int left_out_ms = 60000;
         /// How long an address a computer was introduced at is tried for.
         int introduced_for_ms = 600000;
         /// What counts as a local address; ``is_local_address`` unless given.
@@ -153,6 +159,15 @@ public:
         retries_.clear();
         looked_up_.clear();
     }
+    /// Whether this computer joined a library as ``machine``, its machine id there, and
+    /// no other computer has said since that it knows it. False too where that cannot
+    /// be told (the file it is kept in is gone).
+    [[nodiscard]] bool unheard(const std::string& machine) const { return unheard_.contains(machine); }
+    /// Whether a computer that holds the library this one is ``machine`` in, by the list
+    /// here, does not share it with this one, and went on so for ``left_out_ms``.
+    [[nodiscard]] bool left_out(const std::string& machine) const;
+    /// The library this computer is ``machine`` in was let go of for good.
+    void forget(const std::string& machine);
     /// Whether every computer it would reach is connected.
     [[nodiscard]] bool all_reached() const;
 
@@ -258,6 +273,16 @@ private:
     };
 
     [[nodiscard]] std::map<std::string, Wanted> wanted() const;
+    /// Whether to offer the computer ``fingerprint`` the join of ``lib`` by ``invite``, by the
+    /// ``list`` here: until it said it has it (``Told``), as what one computer heard the
+    /// others may not have. One that ran out, to a computer that left the library out: it
+    /// may have had that join, and lost it.
+    [[nodiscard]] bool to_offer(const SyncedLibrary& lib, const sync::MemberList::Read& list,
+                                const sync::SignedInvite& invite, const std::string& fingerprint) const;
+    /// ``peer``'s hello did not name ``library`` (``Peer::left_out``).
+    void leaves_out(const Peer& peer, const std::string& library);
+    /// Look at what the computers connected said they know this one as.
+    void follow_joins();
     /// What of the libraries being joined here goes through the computer with
     /// ``key``: asked of every connection, a stranger's too, so it looks no
     /// further than those libraries.
@@ -273,6 +298,8 @@ private:
     [[nodiscard]] std::optional<std::string> to_try(const std::string& address, bool local_only);
     /// Reach out for the computers invited (``set_invite_addresses``).
     void reach_expected();
+    /// Whether ``peer`` got in by an invite reached out with.
+    [[nodiscard]] bool came_by_invite(const Peer& peer) const;
     /// A connection this computer made to ``address`` got as far as it did:
     /// whether that counts as reaching what it was made for.
     [[nodiscard]] bool got_through(const Attempt& attempt, const Peer& peer);
@@ -322,6 +349,20 @@ private:
     std::vector<Expected> expected_;
     /// fingerprint -> "host:port" each, as typed.
     std::map<std::string, std::vector<std::string>> typed_;
+    /// What another computer said of this one in a library here, since this started.
+    struct Told {
+        /// It has an entry by it.
+        bool has = false;
+        /// Else since when it leaves the library out, and whether it still did after
+        /// ``left_out_ms``.
+        QElapsedTimer since;
+        bool lasts = false;
+    };
+    /// By this computer's machine id in the library, and the other's fingerprint.
+    std::map<std::string, std::map<std::string, Told>> told_;
+    /// Those it joined under that none has said so of (``unheard``). Kept: whoever was
+    /// let in is not to hear after a restart, the others off, that the invite ran out.
+    std::set<std::string> unheard_;
     /// fingerprint -> where it was introduced at, the latest first.
     std::map<std::string, std::vector<Introduced>> introduced_;
     /// fingerprint -> when each address taken for it in the last minute was.

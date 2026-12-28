@@ -10,6 +10,8 @@ import "../js/Fades.js" as Fades
 AppDialog {
     id: root
 
+    saves: true
+
     /// The file edited (its name in the library's audio folder).
     property string filename: ""
     /// Its title without the extension, as typed, and the extension kept.

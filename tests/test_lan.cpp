@@ -50,8 +50,8 @@ TEST_CASE("Over the network, a library goes through a server on another computer
     }
     church.put_file("videos/lan.mp4", video);
     church.db.exec("INSERT INTO video_files (filename, display_name) VALUES ('lan.mp4', 'LAN test')");
-    REQUIRE(church.sync().changes_sent == 1);
-    REQUIRE(church.engine.snapshot());
+    REQUIRE(church.sync().sent.size() == 1);
+    church.snapshot();
     // An invite for the server, naming the church, which reaches out to it
     // once a person has joined it there.
     std::cout << "On the server: seventhslide --server join "
@@ -98,7 +98,7 @@ TEST_CASE("Over the network, a library goes through a server on another computer
     CHECK(laptop.file("videos/lan.mp4") == video);
     CHECK(laptop.file("images/ab12.png") == "lilies");
     CHECK(laptop.store.snapshots() == church.store.snapshots());
-    laptop.engine.join(church.uid);
+    laptop.joins();
     laptop.sync();
     seventhslide::test::check_same_records(laptop.db, church.db);
 

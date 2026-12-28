@@ -8,6 +8,8 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    saves: true
+
     required property SessionFacade session
 
     /// The page edited, by its uid: a sync may change its id while this is

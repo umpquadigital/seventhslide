@@ -3,15 +3,18 @@
 // what another computer sent put there in turn and told once the view holds
 // it, and what cannot be read said, never taken for nothing there.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/link/library_store.hpp>
 #include <seventhslide/link/off_thread.hpp>
 #include <seventhslide/sync/member_list.hpp>
+#include <seventhslide/sync/shared_log.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "fault_store.hpp"
 #include "link_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -110,10 +113,41 @@ TEST_CASE("A library's store reads its folder as it is made, and its view says w
     CHECK(view->dropped.at("laptop") == 1);
     CHECK_FALSE(view->dropped.contains("church"));
     CHECK(*view->log.at("church") == std::vector<std::int64_t>{1});
-    CHECK(view->snapshots == std::vector<seventhslide::sync::SnapshotName>{{"church", 2}});
+    // What its files say of themselves is not read yet.
+    CHECK_FALSE(view->labeled);
+    CHECK(view->snapshots.empty());
     CHECK(view->admin_keys.size() == 1);
     CHECK(view->change_files() == 2);
     CHECK_FALSE(files.busy());
+}
+
+TEST_CASE("Once read again, a library's view says how many files of each computer its snapshots hold, and whether a "
+          "change file is damaged, which it leaves",
+          "[librarystore]")
+{
+    Computer church{"church", "Church PC"};
+    (void)put_online(church);
+    church.snapshot();
+    church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.sync().files_sent == 1);
+    const auto sequences = church.store.sequences(Numbered::Changes, "church");
+    REQUIRE(sequences.back() == 2);
+    const bool damaged = GENERATE(false, true);
+    if (damaged) {
+        seventhslide::test::write_file_bytes(church.root.path / "sync" / "changes" / "church" / "0000000002.json",
+                                             "no change file");
+    }
+    LibraryStore files(church.uid, church.shared_store);
+    CHECK_FALSE(files.view()->labeled);
+    REQUIRE(refreshed(files));
+    const auto view = files.view();
+    CHECK(view->labeled);
+    REQUIRE(view->snapshots.size() == 1);
+    CHECK(view->snapshots.front().name == church.store.snapshots().front());
+    CHECK(view->snapshots.front().files == seventhslide::sync::FileCounts{{"church", 1}});
+    CHECK(view->in_snapshots == seventhslide::sync::FileCounts{{"church", 1}});
+    CHECK(view->damaged == damaged);
+    CHECK(church.store.sequences(Numbered::Changes, "church") == sequences);
 }
 
 TEST_CASE("A library's store reads its folder again on its worker alone, and says when its view holds a write",
@@ -148,7 +182,7 @@ TEST_CASE("A read held on a library's worker holds up neither its view nor the t
     Folder folder;
     LibraryStore files(folder.uid, folder.store);
     const auto before = files.view();
-    const auto rule = folder.faults->add({.ops = {StoreOp::Machines}, .under = "changes/", .fault = seventhslide::test::Fault::Held});
+    const auto rule = folder.faults->add({.ops = {StoreOp::Machines}, .under = "changes/", .times = 1, .fault = seventhslide::test::Fault::Held});
     files.refresh();
     REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
     // Held there, it is the view read before that is read here.
@@ -297,7 +331,7 @@ TEST_CASE("A library's store let go of while a read is held tells nothing of it"
 {
     Folder folder;
     auto files = std::make_unique<LibraryStore>(folder.uid, folder.store);
-    folder.faults->add({.ops = {StoreOp::Machines}, .under = "changes/", .fault = seventhslide::test::Fault::Held});
+    folder.faults->add({.ops = {StoreOp::Machines}, .under = "changes/", .times = 1, .fault = seventhslide::test::Fault::Held});
     QObject context;
     bool told = false;
     files->refresh(&context, [&] { told = true; });
@@ -375,6 +409,66 @@ TEST_CASE("What is put is in the view before it is told, in the order put", "[li
     CHECK(told == std::vector<std::int64_t>{3, 4, 5});
     CHECK(in_view == std::vector<bool>{true, true, true});
     REQUIRE(wait_until([&] { return !files.busy(); }));
+}
+
+TEST_CASE("Shared log entries that wait are put together, each told of itself, and in turn with all else that is put",
+          "[librarystore]")
+{
+    using seventhslide::link::Put;
+    using seventhslide::link::Taken;
+    Folder folder;
+    FolderStore written(folder.dir.path / "written");
+    seventhslide::sync::LogBook book(written, folder.me, folder.uid);
+    LibraryStore files(folder.uid, folder.store);
+    QObject context;
+    std::vector<std::pair<std::string, Put>> told;
+    const auto put_change = [&](std::int64_t n) {
+        files.put(
+            [n](seventhslide::sync::SyncStore& store) {
+                store.write(Numbered::Changes, "church", n, "change");
+                return Taken{};
+            },
+            &context, [&, n](const Taken& taken) { told.emplace_back("change " + std::to_string(n), taken.put); });
+    };
+    const auto put_log = [&](std::int64_t n, std::string text) {
+        auto by = std::make_shared<seventhslide::sync::MemberList>();
+        files.put_log({"church", n, std::make_shared<const std::string>(std::move(text)), by,
+                       [&, n, by](const Taken& taken) {
+                           CHECK(by->now() != nullptr);
+                           const auto& here = *files.view()->log.at("church");
+                           CHECK((std::ranges::find(here, n) != here.end()) == taken.kept());
+                           told.emplace_back("log " + std::to_string(n), taken.put);
+                       }},
+                      &context);
+    };
+    for (int i = 0; i < 6; ++i) {
+        book.post_message("Service at ten");
+    }
+    const auto text = [&](std::int64_t n) { return written.read(Numbered::Log, "church", n); };
+    folder.faults->add({.ops = {StoreOp::Write}, .under = "log/church/5", .fault = seventhslide::test::Fault::WriteFails});
+    // Held once begun: what follows is asked meanwhile.
+    folder.faults->add(
+        {.ops = {StoreOp::Write}, .under = "changes/", .times = 1, .fault = seventhslide::test::Fault::Held});
+    put_change(3);
+    REQUIRE(wait_until([&] { return folder.faults->held() > 0; }));
+    put_log(1, text(1));
+    put_log(2, text(3));
+    put_log(4, text(4));
+    put_log(5, text(5));
+    put_change(4);
+    put_log(6, text(6));
+    folder.faults->let_all();
+    REQUIRE(wait_until([&] { return !files.busy(); }));
+    CHECK(told
+          == std::vector<std::pair<std::string, Put>>{{"change 3", Put::Stored},
+                                                      {"log 1", Put::Had},
+                                                      {"log 2", Put::Bad},
+                                                      {"log 4", Put::Stored},
+                                                      {"log 5", Put::Ours},
+                                                      {"change 4", Put::Stored},
+                                                      {"log 6", Put::Stored}});
+    // Entry 2 is another's text, and is not written.
+    CHECK(folder.faults->log_writes() == std::vector<std::size_t>{3, 1});
 }
 
 TEST_CASE("A put that throws is this computer's trouble, said as such", "[librarystore]")
@@ -476,9 +570,9 @@ TEST_CASE("Once a library is shared, what moves between two computers touches it
     join_library(laptop, church, founded);
     REQUIRE(settle({&church, &laptop}));
     REQUIRE(laptop.list().find(machine_of("laptop")) != nullptr);
-    // A change file of the church's engine, written before the count.
+    // A change file of the church's, written before the count.
     church.db.exec("UPDATE songs SET key = 'D' WHERE title = 'Amazing Grace'");
-    REQUIRE(church.engine.sync().changes_sent == 1);
+    REQUIRE(church.run_pass(200).files_sent == 1);
     const auto changes = [](Computer& c) { return c.store.inner().sequences(Numbered::Changes, "church"); };
     const auto laptop_had = changes(laptop);
     const auto church_before = church.faults->calls_made().size();

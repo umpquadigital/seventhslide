@@ -29,6 +29,10 @@ Item {
     /// A second way to accept, beside Cancel: shown when it has a label.
     property string otherLabel: ""
     property bool acceptEnabled: true
+    /// Accepting saves to the library, so it waits while a sync holds that, with
+    /// what was typed in it.
+    property bool saves: false
+    readonly property bool held: root.saves && Modals.libraryHeld
     /// Accepting closes it; off, for one that stays until what it asked for is
     /// done, which closes it then.
     property bool closeOnAccept: true
@@ -56,7 +60,7 @@ Item {
     }
 
     function submit() {
-        if (!root.acceptEnabled || root.acknowledge)
+        if (!root.acceptEnabled || root.held || root.acknowledge)
             return
         if (root.closeOnAccept)
             root.open = false
@@ -199,6 +203,15 @@ Item {
                         spacing: 8
                     }
 
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.held
+                        text: qsTr("The library is busy with another change. Try again in a moment.")
+                        color: Style.textMuted
+                        font.pixelSize: Style.fontBody
+                        wrapMode: Text.WordWrap
+                    }
+
                     FooterButtons {
                         Layout.alignment: Qt.AlignRight
                         // As far from what is above as from the card's edge.
@@ -206,7 +219,7 @@ Item {
                         acceptLabel: root.acceptLabel
                         cancelLabel: root.cancelLabel
                         otherLabel: root.otherLabel
-                        acceptEnabled: root.acceptEnabled
+                        acceptEnabled: root.acceptEnabled && !root.held
                         danger: root.danger
                         closeOnly: root.acknowledge
                         onAccepted: root.submit()

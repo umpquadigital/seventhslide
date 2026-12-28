@@ -1,6 +1,7 @@
 #include "seventhslide/link/fetch_table.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace seventhslide::link {
 namespace {
@@ -121,6 +122,8 @@ void FetchTable::forget(const std::string& library)
         libraries_.erase(lib);
     } else {
         lib->second.ours.clear();
+        lib->second.tried.clear();
+        lib->second.failing.clear();
         lib->second.answers.clear();
     }
 }
@@ -242,14 +245,14 @@ void FetchTable::new_have(const std::string& library, Owner by)
     it->second.quiet = false;
 }
 
-bool FetchTable::has_now(const std::string& library, Owner by, const std::string& item)
+bool FetchTable::lift(const std::string& library, Owner by, const std::string& item, Said what)
 {
-    if ((said(library, by, item) & flag(Said::Missing)) == 0) {
+    if ((said(library, by, item) & flag(what)) == 0) {
         return false;
     }
     auto& by_item = libraries_[library].answers[by].said;
     const auto it = by_item.find(item);
-    it->second &= ~flag(Said::Missing);
+    it->second &= ~flag(what);
     if (it->second == 0) {
         by_item.erase(it);
     }
@@ -304,16 +307,42 @@ bool FetchTable::quiet(const std::string& library, Owner by) const
 
 void FetchTable::not_kept(const std::string& library, const std::string& item, std::string why, Time now)
 {
-    libraries_[library].ours.insert_or_assign(item, Trouble{now, std::move(why)});
+    auto& lib = libraries_[library];
+    if (!lib.tried.empty() || !lib.failing.empty()) {
+        lib.failing = why;
+    }
+    const bool again = lib.tried.erase(item) > 0;
+    lib.ours.insert_or_assign(item, Trouble{now, std::move(why), again});
 }
 
-std::set<std::string> FetchTable::lift_ours(Time now, std::chrono::milliseconds longest)
+bool FetchTable::kept(const std::string& library, const std::string& item)
 {
-    std::set<std::string> lifted;
+    const auto lib = libraries_.find(library);
+    if (lib == libraries_.end()) {
+        return false;
+    }
+    lib->second.tried.erase(item);
+    return !std::exchange(lib->second.failing, {}).empty();
+}
+
+std::string FetchTable::failing(const std::string& library) const
+{
+    const auto* lib = this->library(library);
+    return lib != nullptr ? lib->failing : std::string();
+}
+
+FetchTable::Lifted FetchTable::lift_ours(Time now, std::chrono::milliseconds soon, std::chrono::milliseconds longest)
+{
+    Lifted lifted;
     for (auto& [uid, lib] : libraries_) {
+        std::erase_if(lib.tried, [&](const auto& each) { return now - each.second >= longest; });
+        if (lib.ours.empty() && lib.tried.empty() && !std::exchange(lib.failing, {}).empty()) {
+            lifted.kept.insert(uid);
+        }
         for (auto it = lib.ours.begin(); it != lib.ours.end();) {
-            if (now - it->second.since >= longest) {
-                lifted.insert(uid);
+            if (now - it->second.since >= (it->second.again ? longest : soon)) {
+                lifted.asked.insert(uid);
+                lib.tried.insert_or_assign(it->first, now);
                 it = lib.ours.erase(it);
             } else {
                 ++it;
@@ -336,6 +365,14 @@ std::string FetchTable::trouble(const std::string& library) const
         }
     }
     return newest != nullptr ? newest->why : std::string();
+}
+
+bool FetchTable::has_trouble(const std::string& library, std::initializer_list<std::string_view> but) const
+{
+    const auto* lib = this->library(library);
+    return lib != nullptr && std::ranges::any_of(lib->ours, [&](const auto& each) {
+               return std::ranges::none_of(but, [&](auto prefix) { return each.first.starts_with(prefix); });
+           });
 }
 
 bool FetchTable::troubled(const std::string& library, const std::string& item) const

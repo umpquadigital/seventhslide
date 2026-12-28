@@ -178,7 +178,7 @@ void FontController::retry_waiting()
 }
 
 void FontController::files_may_have_arrived()
-{
+try {
     // A face nothing was drawn in the stand-in for is used as soon as it is
     // here: no text has to be laid out again, but pictures kept are named by it.
     previews_.fonts().files_arrived();
@@ -189,6 +189,8 @@ void FontController::files_may_have_arrived()
         ++revision_;
         emit fontsChanged();
     }
+} catch (const std::exception& ex) {
+    emit errorOccurred(report_entry_error(__func__, ex));
 }
 
 std::vector<std::string> FontController::files_not_here(const std::string& family) const
@@ -346,7 +348,9 @@ void FontController::take_shipped()
         },
         [this, generation = generation_](const OffGui<FontStore::Checked>& checked) {
             if (checked.value) {
-                finish_taking(generation, *checked.value);
+                library_.once_free(this, [this, generation, checked = *checked.value] {
+                    finish_taking(generation, checked);
+                });
             } else {
                 // Tried again the next time the library opens.
                 (void)checked.error_text("copy the shipped fonts in");
@@ -624,7 +628,9 @@ void FontController::start_adding(std::vector<std::filesystem::path> paths, bool
         },
         [this, generation = generation_](OffGui<std::vector<AddingFile>> files) {
             if (files.value) {
-                finish_adding(generation, std::move(*files.value));
+                library_.once_free(this, [this, generation, files = std::move(*files.value)] {
+                    finish_adding(generation, files);
+                });
                 return;
             }
             // What went wrong is told, and the next add has its turn.

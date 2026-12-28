@@ -35,6 +35,9 @@ enum class Put {
     NotYet,
     /// Refused: what was sent is not to be had.
     Bad,
+    /// Not as its writer made it (``sync::DamagedFile``): not had from there until
+    /// that computer next says what it has, or a while after.
+    Damaged,
     /// This computer could not read what it checks by, or keep it.
     Ours,
 };
@@ -51,8 +54,8 @@ struct Taken {
 /// Take something another computer sent. ``here()`` gives what this computer
 /// checks it by (a gate on its member list); ``check(ready)`` is the gate's
 /// verdict on what was sent; ``keep(ready)`` stores it. A ``sync::NotYet``
-/// from ``here`` or ``check`` is ``NotYet``; anything else thrown by
-/// ``check`` is ``Bad``; by ``here`` or ``keep``, ``Ours``, but a file there
+/// from ``here`` or ``check`` is ``NotYet``; a ``sync::DamagedFile`` from
+/// ``check`` is ``Damaged``, anything else ``Bad``; by ``here`` or ``keep``, ``Ours``, but a file there
 /// already (``sync::AlreadyThere``) is ``Had``.
 template <class Here, class Check, class Keep>
 Taken put(Here&& here, Check&& check, Keep&& keep)
@@ -69,6 +72,8 @@ Taken put(Here&& here, Check&& check, Keep&& keep)
         check(*ready);
     } catch (const sync::NotYet& ex) {
         return {Put::NotYet, ex.what()};
+    } catch (const sync::DamagedFile& ex) {
+        return {Put::Damaged, ex.what()};
     } catch (const std::exception& ex) {
         return {Put::Bad, ex.what()};
     }

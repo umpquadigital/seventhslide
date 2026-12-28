@@ -23,6 +23,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <string>
 #include <system_error>
@@ -79,6 +80,37 @@ bool still_unfounded(sync::SyncStore& store, const std::string& uid, const std::
     } catch (const std::exception&) {
         return false;
     }
+}
+
+/// ``end`` as ``status`` names it.
+const char* end_name(sync::Outcome::End end)
+{
+    using End = sync::Outcome::End;
+    switch (end) {
+    case End::Synced:
+        return "synced";
+    case End::Arriving:
+        return "arriving";
+    case End::Removed:
+        return "removed";
+    case End::WaitsForMove:
+        return "waits_for_move";
+    case End::WaitsForFiles:
+        return "waits_for_files";
+    case End::Interrupted:
+        return "interrupted";
+    case End::ListUnreadable:
+        return "list_unreadable";
+    case End::PutBack:
+        return "put_back";
+    case End::NotEmpty:
+        return "not_empty";
+    case End::TooLarge:
+        return "too_large";
+    case End::Failed:
+        break;
+    }
+    return "failed";
 }
 
 /// Whether ``listen`` stands for all of the computer's addresses, not one.
@@ -166,6 +198,12 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
             lib->files_coming();
         }
     });
+    connect(link_.get(), &Link::heard_from, this, [this](const std::string& uid) {
+        if (auto* lib = library(uid)) {
+            lib->heard_from();
+        }
+        emit changed();
+    });
     connect(link_.get(), &Link::log_stored, this, [this](const std::string& uid) { emit log_changed(uid); });
     connect(link_.get(), &Link::media_stored, this, [this](const std::string& uid, const std::string& path) {
         if (auto* lib = library(uid)) {
@@ -252,10 +290,12 @@ SyncNode::SyncNode(sync::Identity me, Options options, QObject* parent)
             [](const QString& why) { qCInfo(lc_node).noquote() << "Refused:" << why; });
     connect(link_.get(), &Link::not_yet, this,
             [](const QString& why) { qCDebug(lc_node).noquote() << "Not taken yet:" << why; });
-    connect(link_.get(), &Link::troubled, this, [](const std::string& library, const QString& why) {
+    connect(link_.get(), &Link::troubled, this, [this](const std::string& library, const QString& why) {
         qCWarning(lc_node).noquote()
             << QStringLiteral("This computer could not keep what came for %1: %2").arg(q(library), why);
+        emit changed();
     });
+    connect(link_.get(), &Link::keeps_again, this, [this](const std::string&) { emit changed(); });
     connect(link_.get(), &Link::not_there, this, [this](const std::string&) { emit changed(); });
     // What is sending is told by what is going: once a file has gone, that
     // changes, though nothing comes back to say so.
@@ -302,6 +342,10 @@ SyncNode::~SyncNode()
         if (peer->ready()) {
             heard(*peer);
         }
+    }
+    // Each stops at once, rather than one after the other.
+    for (const auto& [uid, held] : held_) {
+        held.sync->stop();
     }
     // Off the link before the libraries whose stores it reads go.
     for (const auto& [uid, held] : held_) {
@@ -961,6 +1005,9 @@ LibrarySync* SyncNode::hold_under(const std::string& uid, const std::filesystem:
 void SyncNode::forget(const std::string& uid)
 {
     let_go(uid);
+    if (const auto machine = options_.machines.machine_id_in(uid)) {
+        reach_->forget(*machine);
+    }
     const bool unheard_of = reached_nobody_.erase(uid) > 0;
     if (!(unheard_of ? options_.machines.take_back_join(uid) : options_.machines.forget_machine_id_in(uid))) {
         qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
@@ -980,7 +1027,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     options.turns = turns_;
     auto me = identity();
     me.machine = std::move(machine);
-    auto sync = std::make_unique<LibrarySync>(root, uid, std::move(me), [this] { return link_->busy(); }, options);
+    auto sync = std::make_unique<LibrarySync>(root, uid, std::move(me), [this, uid] { return link_->heard(uid); }, options);
     auto* lib = sync.get();
     lib->set_paused(paused());  // taken on while paused: it waits too
     connect(lib, &LibrarySync::wrote, this, [this, uid] { link_->library_changed(uid); });
@@ -991,19 +1038,30 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
         if (!lib->missing_media().empty()) {
             link_->fetch_more(uid);
         }
+        follow_machine(uid);
         // The list may name this computer now, or by another name.
         follow_self(uid);
-        // Its size, which a computer joining goes by, can change with nothing
-        // written to the store (the library opened, or media come): told.
-        const auto size = lib->size();
-        if (const auto held = held_.find(uid); held != held_.end() && held->second.told_size != size) {
-            held->second.told_size = size;
+        // What the others go by can change with nothing written to the store (files
+        // folded in, media come): told.
+        Held::Told now{lib->size(), lib->held_files(), lib->waits()};
+        if (const auto held = held_.find(uid); held != held_.end() && held->second.told != now) {
+            held->second.told = std::move(now);
             link_->library_changed(uid);
         }
         emit changed();
     });
-    connect(lib, &LibrarySync::synced, this, [uid](int applied, bool snapshot, const QString& problem) {
+    // A problem is said once, however often the sync is tried again, until one goes well.
+    const auto last = std::make_shared<QString>();
+    connect(lib, &LibrarySync::turn_ended, this, [last](bool ok) {
+        if (ok) {
+            last->clear();
+        }
+    });
+    connect(lib, &LibrarySync::synced, this, [uid, last](int applied, bool snapshot, const QString& problem) {
         if (!problem.isEmpty()) {
+            if (std::exchange(*last, problem) == problem) {
+                return;
+            }
             qCWarning(lc_node).noquote()
                 << QStringLiteral("Library %1 could not sync: %2").arg(q(uid.substr(0, 8)), problem);
         } else if (applied > 0 || snapshot) {
@@ -1033,6 +1091,7 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
         emit changed();
     });
     auto& held = held_[uid];
+    held.machine = lib->machine();
     held.sync = std::move(sync);
     share(uid);
     follow_self(uid);
@@ -1045,13 +1104,32 @@ LibrarySync& SyncNode::hold_as(const std::string& uid, const std::filesystem::pa
     return *lib;
 }
 
+void SyncNode::follow_machine(const std::string& uid)
+{
+    const auto held = held_.find(uid);
+    if (held == held_.end() || held->second.machine == held->second.sync->machine()) {
+        return;
+    }
+    const auto& machine = held->second.sync->machine();
+    if (!options_.machines.set_machine_id_in(uid, machine)) {
+        // Asked again at the next change. Should this computer stop first, its next
+        // sync finds the id by the list.
+        qCWarning(lc_node).noquote() << "This computer's machine id in library" << q(uid.substr(0, 8))
+                                     << "could not be kept in" << q(options_.machines.file().string());
+        return;
+    }
+    held->second.machine = machine;
+    share(uid);
+}
+
 void SyncNode::share(const std::string& uid)
 {
     auto& held = held_.at(uid);
     auto* lib = held.sync.get();
     SyncedLibrary shared{uid, lib->machine(), lib->shared_store(), lib->media(), lib->pieces(),
                          [lib] { return lib->missing_media(); }, [lib] { return lib->media_room(); },
-                         [lib] { return lib->applied_files(); }, [lib] { return lib->size(); }};
+                         [lib] { return lib->held_files(); }, [lib] { return lib->size(); },
+                         [lib] { return lib->waits(); }};
     shared.files = &lib->files();
     link_->add_library(std::move(shared));
 }
@@ -1192,6 +1270,27 @@ bool SyncNode::joining() const
         const auto invite = sync::own_invite(*now, held.sync->machine());
         return invite && !sync::invite_expired(invite->invite);
     });
+}
+
+SyncNode::ShutOut SyncNode::shut_out(const std::string& uid) const
+{
+    auto* lib = library(uid);
+    const auto view = lib->files().view();
+    const auto* now = view->members.now();
+    if (now == nullptr || now->turned_away(lib->machine())) {
+        return ShutOut::No;
+    }
+    const auto invite = sync::own_invite(*now, lib->machine());
+    if (!invite) {
+        return ShutOut::No;
+    }
+    if ((!now->founded() || reach_->unheard(lib->machine())) && sync::invite_expired(invite->invite)) {
+        return ShutOut::RanOut;
+    }
+    // One connected for another library shares this one only once it says what it has.
+    const auto shares = [&](const Peer* peer) { return peer->holds_both(uid) && peer->told(uid); };
+    return reach_->left_out(lib->machine()) && std::ranges::none_of(link_->peers(), shares) ? ShutOut::LeftOut
+                                                                                         : ShutOut::No;
 }
 
 void SyncNode::sync_now()
@@ -1385,6 +1484,7 @@ json SyncNode::status() const
                                {"addresses", reach_->invite_addresses(uid, made.id)}});
         }
         const auto* self = list.find(lib->machine());
+        const auto shut = shut_out(uid);
         // Not counted while the folder cannot be read: left out.
         std::optional<std::int64_t> change_files;
         try {
@@ -1392,28 +1492,37 @@ json SyncNode::status() const
         } catch (const sync::StoreUnreadable&) {
             change_files.reset();
         }
-        json waiting_on = json::array();
-        for (const auto& computer : report.waiting_on) {
-            waiting_on.push_back({{"machine", computer.machine}, {"name", computer.name}});
+        json refused = json::array();
+        for (const auto& computer : report.refused) {
+            refused.push_back({{"machine", computer.machine}, {"name", computer.name}, {"newer", computer.newer}});
         }
         json entry{{"uid", uid},
                    {"founded", list.founded()},
                    // Never let on the list where it came in here (a move a removal
                    // cancelled) is removed all the same.
                    {"standing", !read.unreadable().empty() ? "unreadable"
-                                : !list.founded() ? "waiting"
+                                : shut == ShutOut::RanOut  ? "ran_out"
+                                : shut == ShutOut::LeftOut ? "left_out"
+                                : !list.founded()          ? "waiting"
                                 : self == nullptr
                                     ? (list.turned_away(lib->machine()) ? "removed" : "absent")
                                 : self->removed ? "removed"
                                                 : "member"},
                    {"opened", report.opened},
-                   {"joined", report.joined},
+                   {"arrived", report.arrived},
+                   {"end", report.end ? end_name(*report.end) : ""},
                    {"problem", !read.unreadable().empty() ? read.unreadable() : report.problem},
                    {"snapshot_problem", report.snapshot_problem},
-                   {"not_applied", report.not_applied},
-                   {"not_applied_count", report.not_applied_count},
-                   {"waiting_on", std::move(waiting_on)},
-                   {"apart", report.apart},
+                   {"not_kept", link_->failing(uid)},
+                   {"refused", std::move(refused)},
+                   {"too_large", report.too_large ? report.too_large->title : std::string()},
+                   {"waits", !report.waits.empty() || report.end == sync::Outcome::End::WaitsForFiles},
+                   {"connected", link_->heard(uid).connected},
+                   {"more_comes", more_comes(uid)},
+                   {"only_viewer", lib->only_viewer()},
+                   {"waiting_since", report.waiting_since.isValid()
+                                         ? report.waiting_since.toString(Qt::ISODate).toStdString()
+                                         : std::string()},
                    {"last_sync", report.last_sync.isValid() ? report.last_sync.toString(Qt::ISODate).toStdString()
                                                             : std::string()},
                    {"files_applied", report.files_applied},
@@ -1453,6 +1562,13 @@ json SyncNode::status() const
     return {{"libraries", std::move(libraries)},
             {"connections", std::move(connections)},
             {"neighbours", std::move(neighbours)}};
+}
+
+bool SyncNode::more_comes(const std::string& uid) const
+{
+    const auto* lib = library(uid);
+    const auto now = link_->heard(uid);
+    return lib != nullptr && now.connected && (lib->busy() || !now.heard.settled);
 }
 
 void SyncNode::heard(const Peer& peer)

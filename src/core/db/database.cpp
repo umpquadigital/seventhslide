@@ -103,7 +103,7 @@ QSqlDatabase Database::handle() const
 void Database::apply_connection_pragmas()
 {
     exec("PRAGMA foreign_keys = ON");
-    exec("PRAGMA busy_timeout = " + std::to_string(k_busy_timeout_ms));
+    set_busy_timeout(k_busy_timeout_ms);
 
     if (is_memory()) {
         return;
@@ -120,6 +120,11 @@ void Database::exec(std::string_view sql)
     if (!q.exec(sql_text(sql))) {
         throw DatabaseError(q.lastError(), sql);
     }
+}
+
+void Database::set_busy_timeout(int ms)
+{
+    exec("PRAGMA busy_timeout = " + std::to_string(ms));
 }
 
 int Database::query_int(std::string_view sql, int fallback)

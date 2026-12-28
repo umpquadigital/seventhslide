@@ -108,6 +108,32 @@ TEST_CASE("Many new files are each written once, and one already there is left a
     CHECK(files_in(dir.path).size() == 2);
 }
 
+TEST_CASE("Many new files written together are each whole or say why not, and none stands in another's way",
+          "[util][atomic_file]")
+{
+    using seventhslide::util::write_new_files_atomically;
+    TempDir dir;
+    std::filesystem::create_directories(dir.path / "other");
+    write_file(dir.path / "2.json", "here before");
+    const std::vector<seventhslide::util::NewFileText> files{{dir.path / "1.json", "one"},
+                                                             {dir.path / "2.json", "two"},
+                                                             {dir.path / "missing" / "3.json", "three"},
+                                                             {dir.path / "other" / "4.json", "four"},
+                                                             {dir.path / "1.json", "one again"},
+                                                             {dir.path / "5.json", ""}};
+    CHECK(write_new_files_atomically(files)
+          == std::vector{NewFile::Written, NewFile::There, NewFile::Failed, NewFile::Written, NewFile::There,
+                         NewFile::Written});
+    CHECK(read_file(dir.path / "1.json") == "one");
+    CHECK(read_file(dir.path / "2.json") == "here before");
+    CHECK(read_file(dir.path / "other" / "4.json") == "four");
+    CHECK(read_file(dir.path / "5.json") == "");
+    // No temp file is left.
+    CHECK(files_in(dir.path).size() == 4);
+    CHECK(files_in(dir.path / "other").size() == 1);
+    CHECK(write_new_files_atomically({}).empty());
+}
+
 TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[util][atomic_file]")
 {
     TempDir dir;

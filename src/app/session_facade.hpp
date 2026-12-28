@@ -127,6 +127,9 @@ class SessionFacade : public QObject {
     /// The open library is a viewer's (sync): nothing in it can be changed
     /// here, as nothing changed here would reach the other computers.
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY readOnlyChanged)
+    /// A sync holds the open library for some seconds: what is saved meanwhile is
+    /// refused, so a card that saves waits (AppDialog's ``saves``).
+    Q_PROPERTY(bool libraryHeld READ libraryHeld NOTIFY libraryHeldChanged)
     /// Why sync is off, for the Sync page; empty while it is
     /// not (and in tests without sync).
     Q_PROPERTY(QString syncOff READ syncOff NOTIFY syncOffChanged)
@@ -265,12 +268,15 @@ public:
     /// says no.
     using ReadOnlyCheck = std::function<bool(const std::string& id)>;
     void set_read_only_check(ReadOnlyCheck check) { read_only_check_ = std::move(check); }
+    [[nodiscard]] bool libraryHeld() const noexcept { return open_library_.held(); }
+    /// A sync holds the open library long (``OpenLibrary::held``), or no more.
+    void set_library_held(bool held);
     [[nodiscard]] const QString& syncOff() const noexcept { return sync_off_; }
     /// Sync could not start, for ``why`` (``sync_is_off``).
     void set_sync_off(const QString& why);
     /// Tell the operator of ``problem`` through ``errorOccurred`` once the
     /// event loop runs, in one message with every other told so before that.
-    void tell_at_start(const QString& problem);
+    void tell_soon(const QString& problem);
     /// Whether anything is live in the library show, on any stack: sync
     /// waits for nothing to be, as it protects the running service. What a
     /// second show plays is a preview, and holds sync back for nothing.
@@ -439,6 +445,7 @@ signals:
     void openProgramChanged();
     void designedShowChanged();
     void readOnlyChanged();
+    void libraryHeldChanged();
     void syncOffChanged();
     void appSettingsChanged();
     void shownShowChanged();
@@ -467,7 +474,7 @@ private:
     [[nodiscard]] std::vector<nlohmann::json> live_freeform_documents() const;
     /// Remove the staging files an interrupted copy left in the media root.
     void sweep_import_staging() const;
-    /// Tell the operator (``tell_at_start``) of every store of this computer's
+    /// Tell the operator (``tell_soon``) of every store of this computer's
     /// own (destinations, console, Audio Mixer, machine.json) whose file is
     /// refused and has not been told of yet (store_problems.hpp).
     void tell_store_problems();
@@ -568,7 +575,7 @@ private:
     bool ready_ = false;
     ReadOnlyCheck read_only_check_;
     QString sync_off_;
-    /// Not told yet (``tell_at_start``).
+    /// Not told yet (``tell_soon``).
     QStringList start_problems_;
     /// How many second shows have opened: each is named by its count.
     int shows_opened_ = 0;

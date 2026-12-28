@@ -238,6 +238,41 @@ TEST_CASE("Two automatic senders with edits the other lacks send once each, then
         [&] { return net.machine->playing() && net.machine->playing()->edition == mine->hash; }, 30000));
 }
 
+TEST_CASE("An edit made in a pause reaches the machine during it, though a sync is owed",
+          "[signage][machine][auto_send]")
+{
+    OnNetwork net;
+    const auto program = make_program(net, "Lobby");
+    auto& server = net.host->node();
+    send_by_hand(net, server, program);
+    set_auto_send(net, program, true);
+    REQUIRE(seventhslide::test::wait_until([&] { return server.auto_sender()->caught_up(net.uid()); }, 30000));
+    auto* lib = server.library(net.uid());
+    const auto settled = [&] { return server.link().heard(net.uid()).heard.settled; };
+    REQUIRE(seventhslide::test::wait_until([&] { return settled() && !lib->busy(); }));
+
+    // A sync runs while the church has a change that is still to come, which then
+    // comes; the pause begins before the next.
+    server.link().set_paused(true);
+    {
+        seventhslide::db::SignageRepository repo(net.church.db);
+        repo.set_time_zone(repo.program_id(program), "Europe/London");
+    }
+    net.church.sync();
+    REQUIRE(seventhslide::test::wait_until([&] { return !settled(); }, 30000));
+    lib->sync_now();
+    REQUIRE(seventhslide::test::wait_until([&] { return !lib->report().settled && !lib->busy(); }, 30000));
+    lib->set_paused(true);
+    server.link().set_paused(false);
+    REQUIRE(seventhslide::test::wait_until(settled, 30000));
+    server.set_paused(true);
+    REQUIRE(lib->put_off());
+
+    rename_here(net, net.host, program, "Front lobby");
+    CHECK(plays_name(net, "Front lobby"));
+    CHECK(lib->put_off());
+}
+
 TEST_CASE("The computer a change is made on sends it, and the others leave it to that one",
           "[signage][machine][auto_send]")
 {
