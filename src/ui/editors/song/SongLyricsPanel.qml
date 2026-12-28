@@ -363,6 +363,7 @@ Item {
 
                     TextEdit {
                         id: rawLyricsEdit
+                        Accessible.name: qsTr("Lyrics")
                         width: Math.max(rawFlick.width - rawFlick.vGutter, implicitWidth)
                         color: Style.text
                         font.family: Platform.monoFamily

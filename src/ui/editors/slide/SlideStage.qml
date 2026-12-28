@@ -433,6 +433,7 @@ Rectangle {
             TextEdit {
                 id: stageEdit
                 objectName: "stageTextEdit"
+                Accessible.name: qsTr("Text box")
                 visible: stage.dialog.textEditing
                 z: 12
                 clip: true

@@ -138,6 +138,7 @@ Item {
                         TableTextCell {
                             Layout.fillWidth: true
                             text: bibleRow.name
+                            accessibleName: qsTr("Name")
                             open: bibleRow.editing === "name"
                             dim: !bibleRow.on
                             bold: bibleRow.selected
@@ -149,6 +150,7 @@ Item {
                             id: abbreviationCell
                             Layout.preferredWidth: panel.abbreviationW
                             text: bibleRow.abbreviation
+                            accessibleName: qsTr("Abbreviation")
                             open: bibleRow.editing === "abbreviation"
                             dim: !bibleRow.on
                             maxLength: 12

@@ -70,6 +70,7 @@ void start_renaming(const OperatorUi& ui, int row, const char* text)
     QQuickItem* name = need(visible_named(need(rows.value(row)), "timerName"));
     QTest::mouseDClick(ui.window(), Qt::LeftButton, {}, centre_of(name));
     REQUIRE(name->property("open").toBool());
+    CHECK(seventhslide::test::accessible_name(ui.window()->activeFocusItem()) == QStringLiteral("Name"));
     type_text(ui.window(), text);
 }
 

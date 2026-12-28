@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAccessible>
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QList>
@@ -267,6 +268,12 @@ inline QQuickItem* visible_button_under(QQuickItem* root, const QString& name)
         }
     }
     return nullptr;
+}
+
+/// What a screen reader calls ``control``.
+inline QString accessible_name(QObject* control, std::source_location at = std::source_location::current())
+{
+    return need(QAccessible::queryAccessibleInterface(control), at)->text(QAccessible::Name);
 }
 
 /// The first visible text input under ``root``: what a field is typed in. The

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
+import "../js/RowLabels.js" as RowLabels
 
 // A field of words someone types - a song's topics, a service's tags: the
 // words as removable chips, then room to type another. Enter or a comma adds
@@ -67,6 +68,7 @@ Rectangle {
 
         TextInput {
             id: input
+            Accessible.name: RowLabels.of(field) || field.placeholder
             // The rest of the chips' last line, so a click there types; a
             // line of its own when that leaves no room for the placeholder.
             readonly property real minWidth: Math.max(60, hint.implicitWidth + 12)

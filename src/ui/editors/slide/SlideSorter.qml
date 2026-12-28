@@ -226,6 +226,7 @@ Rectangle {
                     }
                     TextInput {
                         id: cueRenameInput
+                        Accessible.name: qsTr("Words")
                         visible: sorterPane.dialog.cueInlineRenameIndex === sortRow.cueIndex
                         width: parent.width - (cueIndBox.visible
                                ? (cueIndBox.width + parent.spacing) : 0)

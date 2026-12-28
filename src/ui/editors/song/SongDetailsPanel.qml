@@ -281,6 +281,7 @@ ScrollPage {
                                 id: nameCell
                                 Layout.fillWidth: true
                                 text: author.name
+                                accessibleName: qsTr("Name")
                                 open: panel.editingIndex === author.index
                                 escapeKeeps: true
                                 ink: Style.textBright
@@ -367,6 +368,7 @@ ScrollPage {
                             TableTextCell {
                                 Layout.fillWidth: true
                                 text: book.name
+                                accessibleName: qsTr("Songbook")
                                 open: panel.editingSongbook === book.index && panel.editingField === "name"
                                 escapeKeeps: true
                                 tabMoves: true
@@ -384,6 +386,7 @@ ScrollPage {
                                 id: entryCell
                                 Layout.preferredWidth: panel.numberW
                                 text: book.entry
+                                accessibleName: qsTr("Number")
                                 open: panel.editingSongbook === book.index && panel.editingField === "entry"
                                 escapeKeeps: true
                                 tabMoves: true
@@ -399,6 +402,7 @@ ScrollPage {
                                 id: tuneCell
                                 Layout.preferredWidth: panel.tuneW
                                 text: book.tune
+                                accessibleName: qsTr("Tune")
                                 open: panel.editingSongbook === book.index && panel.editingField === "tune"
                                 escapeKeeps: true
                                 tabMoves: true

@@ -41,6 +41,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using seventhslide::test::DiskFacade;
 using seventhslide::test::InOwnFolder;
+using seventhslide::test::accessible_name;
 using seventhslide::test::activate;
 using seventhslide::test::browser_of;
 using seventhslide::test::call;
@@ -62,6 +63,7 @@ using seventhslide::test::rundown_row;
 using seventhslide::test::scrolled_to;
 using seventhslide::test::type_text;
 using seventhslide::test::values_of;
+using seventhslide::test::visible_items_of;
 using seventhslide::test::visible_text_under;
 using seventhslide::test::visible_button_under;
 using seventhslide::test::visible_named;
@@ -189,6 +191,9 @@ TEST_CASE("The song editor saves edits made in both lyric views", "[ui][song-edi
 
     REQUIRE(state->setProperty("titleText", QStringLiteral("Amazing Grace (2)")));
     call(state, "setLyricsMode", QStringLiteral("raw"));
+    const auto areas = visible_items_of(ui.window()->contentItem(), "QQuickTextEdit");
+    REQUIRE(areas.size() == 1);
+    CHECK(accessible_name(areas.front()) == QStringLiteral("Lyrics"));
     REQUIRE(state->setProperty("rawLyrics", QStringLiteral(
         "---[Verse:1]---\nAmazing grace\nHow sweet the sound\n"
         "---[Chorus:1]---\nMy chains are gone")));
@@ -348,6 +353,7 @@ TEST_CASE("A verse moved or removed in the song editor shows its own words to ty
     const auto [dialog, state] = ui.open_song(id);
     QObject* editor = need_qml_object(dialog, "SongVerseEditor");
     auto* text = need(editor->property("textEdit").value<QObject*>());
+    CHECK(accessible_name(text) == QStringLiteral("Words"));
     auto* document = need(text->property("textDocument").value<QQuickTextDocument*>());
 
     // What the verse editor shows, once it has loaded: its own document's
@@ -1243,14 +1249,18 @@ TEST_CASE("The song editor keeps a song's songbooks and meter", "[ui][song-edit]
     CHECK(seventhslide::test::visible_text_under(root, QStringLiteral("Slane")) != nullptr);
     CHECK(tabs->hasActiveFocus());
 
+    const auto typing_in = [&] { return accessible_name(ui.window()->activeFocusItem()); };
     call(state, "addSongbook");
     QTest::qWait(20);
+    CHECK(typing_in() == QStringLiteral("Songbook"));
     type_text(ui.window(), QStringLiteral("Psalter"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     QTest::qWait(10);
+    CHECK(typing_in() == QStringLiteral("Number"));
     type_text(ui.window(), QStringLiteral("12"));
     QTest::keyClick(ui.window(), Qt::Key_Tab);
     QTest::qWait(10);
+    CHECK(typing_in() == QStringLiteral("Tune"));
     type_text(ui.window(), QStringLiteral("Old 100th"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     QTest::qWait(10);
@@ -1681,6 +1691,7 @@ TEST_CASE("Names are edited in place with Return and Escape", "[ui][rename]")
     // A new author opens with the cursor in its name.
     call(state, "addAuthor");
     QTest::qWait(20);
+    CHECK(accessible_name(ui.window()->activeFocusItem()) == QStringLiteral("Name"));
     type_text(ui.window(), QStringLiteral("Ada"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
     auto* model = need(state->property("authorModel").value<seventhslide::app::AuthorListModel*>());
@@ -1818,6 +1829,7 @@ TEST_CASE("The song editor saves topics typed as chips, and comments", "[ui][son
     OperatorUi ui(facade);
     const auto [dialog, state] = ui.open_song(id);
     focus_topics(dialog, state);
+    CHECK(accessible_name(ui.window()->activeFocusItem()) == QStringLiteral("Add a topic…"));
     // A comma or Enter adds what is typed; a repeat in another case does not.
     type_text(ui.window(), QStringLiteral("Advent,christmas"));
     QTest::keyClick(ui.window(), Qt::Key_Return);
