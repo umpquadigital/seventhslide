@@ -1,8 +1,11 @@
 #include "seventhslide/canvas/layout.hpp"
 
+#include "seventhslide/canvas/object.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace seventhslide::canvas {
 namespace {
@@ -39,6 +42,19 @@ namespace {
     r.x = cx - r.w * 0.5;
     r.y = cy - r.h * 0.5;
     return r;
+}
+
+/// The mean of the boxes' middles; ``rects`` is not empty.
+[[nodiscard]] std::pair<double, double> mean_middle(const std::vector<Rect>& rects) noexcept
+{
+    double x = 0;
+    double y = 0;
+    for (const Rect& r : rects) {
+        x += r.x + r.w * 0.5;
+        y += r.y + r.h * 0.5;
+    }
+    const auto count = static_cast<double>(rects.size());
+    return {x / count, y / count};
 }
 
 } // namespace
@@ -84,6 +100,58 @@ namespace {
     return rect;
 }
 
+/// ``rects`` kept on the canvas as one box is (``clamp_rect``), all shifted alike.
+[[nodiscard]] std::vector<Rect> kept_whole(std::vector<Rect> rects, geom::CanvasSize canvas)
+{
+    const Rect box = union_bounds(rects);
+    const Rect kept = clamp_rect(box, canvas);
+    for (Rect& r : rects) {
+        r = with_delta(std::move(r), kept.x - box.x, kept.y - box.y);
+    }
+    return rects;
+}
+
+/// Whether any of ``rect``'s bounds, as it is turned, is on the canvas.
+[[nodiscard]] bool shows(const Rect& rect, geom::CanvasSize canvas) noexcept
+{
+    const auto [cw, ch] = geom::canvas_or_reference(canvas);
+    const Rect box = aabb(rect);
+    return box.x < cw && box.y < ch && box.x + box.w > 0.0 && box.y + box.h > 0.0;
+}
+
+/// ``r``, one of a set resized from ``from`` to ``to`` (``scaled_into``), kept
+/// on the canvas if it was on it.
+[[nodiscard]] Rect resized_in(const Rect& r, const Rect& from, const Rect& to,
+                              geom::CanvasSize canvas)
+{
+    Rect next = scaled_into(r, from, to);
+    return shows(r, canvas) ? clamp_rect(std::move(next), canvas) : next;
+}
+
+/// ``rects`` all shifted alike by ``dx``/``dy``, only as far as each that
+/// shows on the canvas keeps ``k_overhang`` of its bounds there.
+[[nodiscard]] std::vector<Rect> moved_whole(std::vector<Rect> rects, double dx, double dy,
+                                            geom::CanvasSize canvas)
+{
+    const auto [cw, ch] = geom::canvas_or_reference(canvas);
+    const auto hold = [](double by, double at, double length, double room) {
+        const double least = std::min(0.0, k_overhang - length - at);
+        const double most = std::max(0.0, room - k_overhang - at);
+        return std::clamp(by, least, most);
+    };
+    for (const Rect& r : rects) {
+        if (shows(r, canvas)) {
+            const Rect box = aabb(r);
+            dx = hold(dx, box.x, box.w, cw);
+            dy = hold(dy, box.y, box.h, ch);
+        }
+    }
+    for (Rect& r : rects) {
+        r = with_delta(std::move(r), dx, dy);
+    }
+    return kept_whole(std::move(rects), canvas);
+}
+
 /// True when the AABBs overlap (touching counts).
 [[nodiscard]] bool rects_intersect(const Rect& a, const Rect& b) noexcept
 {
@@ -119,14 +187,14 @@ std::vector<Rect> geometry_from_drag_many(Handle mode, const std::vector<Rect>& 
     if (origin.w <= 0.0 || origin.h <= 0.0) {
         return start;
     }
+    if (moves(mode)) {
+        return moved_whole(start, dx, dy, canvas);
+    }
     const Rect next = geometry_from_drag(mode, origin, dx, dy, canvas);
     std::vector<Rect> out;
     out.reserve(start.size());
     for (const Rect& r : start) {
-        out.push_back(clamp_rect(moves(mode)
-                                     ? with_delta(r, next.x - origin.x, next.y - origin.y)
-                                     : scaled_into(r, origin, next),
-                                 canvas));
+        out.push_back(resized_in(r, origin, next, canvas));
     }
     return out;
 }
@@ -155,7 +223,7 @@ SnapManyResult snap_many(const std::vector<Rect>& rects, Handle mode, const Axis
                                             snapped.rect.y - origin.y, canvas);
     } else {
         for (const Rect& r : rects) {
-            out.rects.push_back(clamp_rect(scaled_into(r, origin, snapped.rect), canvas));
+            out.rects.push_back(resized_in(r, origin, snapped.rect, canvas));
         }
     }
     return out;
@@ -228,10 +296,47 @@ std::vector<Rect> nudge_rects(std::vector<Rect> rects, double dx, double dy,
     if (dx == 0.0 && dy == 0.0) {
         return rects;
     }
-    for (Rect& r : rects) {
-        r = clamp_rect(with_delta(r, dx, dy), canvas);
+    return moved_whole(std::move(rects), dx, dy, canvas);
+}
+
+std::vector<Rect> turn_rects(std::vector<Rect> rects, double degrees, geom::CanvasSize canvas)
+{
+    if (rects.empty() || degrees == 0.0) {
+        return rects;
     }
-    return rects;
+    const auto [cx, cy] = mean_middle(rects);
+    const double rad = degrees * (std::numbers::pi / 180.0);
+    const double c = std::cos(rad);
+    const double s = std::sin(rad);
+    for (Rect& r : rects) {
+        const double dx = r.x + r.w * 0.5 - cx;
+        const double dy = r.y + r.h * 0.5 - cy;
+        r = with_delta(std::move(r), dx * (c - 1.0) - dy * s, dx * s + dy * (c - 1.0));
+        r.rotation = normalized_rotation(r.rotation + degrees);
+    }
+    return kept_whole(std::move(rects), canvas);
+}
+
+TurnedRects turn_from_drag(const std::vector<Rect>& start, double x0, double y0, double x1,
+                           double y1, TurnTo to, geom::CanvasSize canvas)
+{
+    if (start.empty() || std::ranges::any_of(start, &Rect::locked)) {
+        return {start, 0.0};
+    }
+    const bool several = start.size() > 1;
+    const double from = several ? 0.0 : start.front().rotation;
+    const auto [cx, cy] = mean_middle(start);
+    const double turn = turn_between(cx, cy, x0, y0, x1, y1);
+    if (std::abs(turn) < 0.5) {
+        return {start, from};
+    }
+    const double angle = landed_turn(from + turn, to);
+    auto rects = turn_rects(start, angle - from, canvas);
+    if (several) {
+        return {std::move(rects), std::remainder(angle, 360.0)};
+    }
+    rects.front().rotation = angle;  // as it landed, no rounding of the difference
+    return {std::move(rects), angle};
 }
 
 std::vector<Rect> flip_rects(std::vector<Rect> rects, FlipAxis axis)

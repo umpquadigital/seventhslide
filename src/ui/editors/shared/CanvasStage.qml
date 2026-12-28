@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The slide stage's pointer layer: hit-test, marquee, multi-drag/resize and
-// snap guides. The stage paints the objects.
+// The slide stage's pointer layer: hit-test, marquee, multi-drag/resize, the
+// turn handle and snap guides. The stage paints the objects.
 Item {
     id: root
 
@@ -30,11 +30,22 @@ Item {
     /// pixels (``{x, y, w, h}``); null while there are none to show.
     readonly property var handleBox: {
         const rects = root.selectedRects
-        if (intern.handle === "marquee" || root.editingId.length || rects.length < 2)
+        if (intern.handle === "marquee" || intern.handle === "turn" || root.editingId.length
+                || rects.length < 2)
             return null
         const u = tools.unionBounds(rects)
         const sc = root.scaleFactor
         return { x: u.x * sc, y: u.y * sc, w: u.width * sc, h: u.height * sc }
+    }
+
+    /// The turn handle and its stem, in stage pixels (``{x, y, fromX, fromY}``);
+    /// null while there is none to show, as in any drag.
+    readonly property var turnAt: {
+        const r = root.handleRect()
+        if (!r || root.editingId.length || root.selectionLocked()
+                || (intern.handle.length && intern.handle !== "pending"))
+            return null
+        return tools.turnHandle(r, root.scaleFactor)
     }
 
     signal interactionBegan()
@@ -69,6 +80,11 @@ Item {
         property real marqueeX2: 0
         property real marqueeY2: 0
         readonly property real slop: 3
+        /// How near the turn handle's middle a press takes it.
+        readonly property real turnHit: 10
+        /// The angle a turn has come to, and where its pointer is.
+        property real turnAngle: 0
+        property point turnPointer: Qt.point(0, 0)
     }
 
     function rectOf(objectId) {
@@ -84,6 +100,11 @@ Item {
     function handleRect() {
         const rects = root.selectedRects
         return rects.length > 1 ? tools.unionBounds(rects) : rects[0] || null
+    }
+
+    /// Whether the turn handle ``at`` is under a point of the stage.
+    function onTurnHandle(at, x, y): bool {
+        return !!at && Math.hypot(x - at.x, y - at.y) <= intern.turnHit
     }
 
     function additiveFrom(mouse) {
@@ -131,6 +152,8 @@ Item {
         cursorShape: {
             if (intern.handle === "marquee")
                 return Qt.CrossCursor
+            if (intern.handle === "turn")
+                return Qt.ClosedHandCursor
             if (intern.handle.length)
                 return tools.cursorFor(intern.handle, root.handleRect()?.rotation ?? 0)
             if (root.editingId.length)
@@ -139,6 +162,8 @@ Item {
             if (r) {
                 const sc = root.scaleFactor
                 const h = tools.hitHandle(mouseX, mouseY, r, sc)
+                if (!h.length && root.onTurnHandle(root.turnAt, mouseX, mouseY))
+                    return tools.cursorFor("turn", 0)
                 // Off its handles, one object alone is moved.
                 if (h.length || (root.selectedIds.length === 1
                                  && tools.pointInRect(mouseX / sc, mouseY / sc, r)))
@@ -156,17 +181,24 @@ Item {
                 if (er && tools.pointInRect(cx, cy, er))
                     return
             }
+            const turnAt = root.turnAt
             root.interactionBegan()
             intern.additive = root.additiveFrom(mouse)
             intern.startMx = mouse.x
             intern.startMy = mouse.y
 
-            // Adding to several selected, a press is for the object under it.
+            // Adding to several selected, a press on a resize handle is for the
+            // object under it.
             const r = intern.additive && root.selectedIds.length > 1 ? null : root.handleRect()
             const h = r ? tools.hitHandle(mouse.x, mouse.y, r, sc) : ""
             if (h.length) {
                 intern.handle = h
                 intern.startRects = root.selectedRects
+                return
+            }
+            if (root.onTurnHandle(turnAt, mouse.x, mouse.y)) {
+                intern.startRects = root.selectedRects
+                intern.handle = "turn"
                 return
             }
 
@@ -204,6 +236,20 @@ Item {
             }
             if (!intern.startRects.length)
                 return
+            if (intern.handle === "turn") {
+                if (!far && !intern.moved)
+                    return
+                const turned = tools.turned(intern.startRects,
+                                            Qt.point(intern.startMx / sc, intern.startMy / sc),
+                                            Qt.point(mouse.x / sc, mouse.y / sc),
+                                            !!(mouse.modifiers & Qt.ShiftModifier),
+                                            !(mouse.modifiers & Qt.ControlModifier))
+                intern.turnAngle = turned.angle
+                intern.turnPointer = Qt.point(mouse.x, mouse.y)
+                intern.moved = true
+                root.publishPreview(turned.rects)
+                return
+            }
             let mode = intern.handle
             if (mode === "pending") {
                 if (!far)
@@ -265,6 +311,63 @@ Item {
             border.color: Style.handleEdge
             x: box ? box.x + dx * box.w - width / 2 : 0
             y: box ? box.y + dy * box.h - height / 2 : 0
+        }
+    }
+
+    // The turn handle, on a stem from the box.
+    Rectangle {
+        readonly property var at: root.turnAt
+        readonly property real run: at ? Math.hypot(at.x - at.fromX, at.y - at.fromY) : 0
+        visible: at !== null
+        x: at ? (at.x + at.fromX - width) / 2 : 0
+        y: at ? (at.y + at.fromY - height) / 2 : 0
+        width: 1
+        height: run
+        rotation: at ? Math.atan2(at.x - at.fromX, at.fromY - at.y) * 180 / Math.PI : 0
+        z: 7
+        enabled: false
+        color: Style.lyricsOutline
+    }
+    Rectangle {
+        objectName: "stageTurnHandle"
+        visible: root.turnAt !== null
+        x: root.turnAt ? root.turnAt.x - width / 2 : 0
+        y: root.turnAt ? root.turnAt.y - height / 2 : 0
+        width: 15
+        height: 15
+        radius: width / 2
+        z: 8
+        enabled: false
+        color: Style.handleFill
+        border.color: Style.handleEdge
+        Image {
+            anchors.centerIn: parent
+            width: 9
+            height: 9
+            sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+            source: Icons.url("reload", Style.handleEdge)
+        }
+    }
+    // The angle, by the pointer that turns it.
+    Rectangle {
+        objectName: "stageTurnAngle"
+        visible: intern.handle === "turn" && intern.moved
+        x: Math.max(0, Math.min(root.width - width, intern.turnPointer.x + 16))
+        y: Math.max(0, Math.min(root.height - height, intern.turnPointer.y + 16))
+        width: angleText.implicitWidth + 12
+        height: angleText.implicitHeight + 6
+        radius: Style.radiusSmall
+        z: 9
+        enabled: false
+        color: Style.handleFill
+        border.color: Style.handleEdge
+        Text {
+            id: angleText
+            anchors.centerIn: parent
+            text: Math.round(intern.turnAngle) + "°"
+            textFormat: Text.PlainText
+            color: Style.handleEdge
+            font.pixelSize: Style.fontSmall
         }
     }
 

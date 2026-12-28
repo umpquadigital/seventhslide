@@ -588,6 +588,11 @@ QString SlideObjectsSession::nudge(double dx, double dy)
     return apply(canvas_->nudge_selected(dx, dy), Touched::Geometry);
 }
 
+QString SlideObjectsSession::rotate(double degrees)
+{
+    return apply(canvas_->turn_selected(degrees), Touched::Geometry);
+}
+
 QString SlideObjectsSession::flip(CanvasFlipQml::Axis axis)
 {
     const auto across = core_of(axis, canvas::FlipAxis::Vertical);

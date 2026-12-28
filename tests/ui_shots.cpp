@@ -2678,6 +2678,12 @@ std::vector<Scene> theme_designer_scenes()
                      open_theme(facade, ui, "song");
                      facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
                  }});
+    s.push_back({"designer_lyrics_turned", [](F& facade, OperatorUi& ui, const L&) {
+                     open_theme(facade, ui, "song");
+                     facade.slideEdit()->objects()->selectObject(QStringLiteral("te_lyrics"));
+                     set_all(facade, {{"x", 500}, {"y", 300}, {"width", 900}, {"height", 400},
+                                      {"rotation", 340}});
+                 }});
     s.push_back({"designer_slide_breaks", [](F& facade, OperatorUi& ui, const L&) {
                      const auto stage = QStringLiteral("Stage");
                      REQUIRE(facade.library_show().outputSettings()->createOutput(stage).contains(QStringLiteral("name")));

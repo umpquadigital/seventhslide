@@ -134,6 +134,9 @@ public:
     [[nodiscard]] virtual EditResult align_selected(Align align) = 0;
     [[nodiscard]] virtual EditResult distribute_selected(Distribute dist) = 0;
     [[nodiscard]] virtual EditResult nudge_selected(double dx, double dy) = 0;
+    /// Turn the selection ``degrees`` clockwise as one (``turn_rects``). In a
+    /// theme each lands on whole pixels.
+    [[nodiscard]] virtual EditResult turn_selected(double degrees) = 0;
     [[nodiscard]] virtual EditResult flip_selected(FlipAxis axis) = 0;
     [[nodiscard]] virtual EditResult group_selected() = 0;
     [[nodiscard]] virtual EditResult ungroup_selected() = 0;
@@ -393,6 +396,14 @@ public:
     [[nodiscard]] EditResult nudge_selected(double dx, double dy) override
     {
         return set_geometries(canvas::nudge_rects(selected_rects(), dx, dy, self().canvas()));
+    }
+
+    [[nodiscard]] EditResult turn_selected(double degrees) override
+    {
+        if (!std::isfinite(degrees)) {
+            return EditResult::fail("geometry is not a number");
+        }
+        return set_geometries(canvas::turn_rects(selected_rects(), degrees, self().canvas()));
     }
 
     /// Mirror the selection; a text box's alignment mirrors with it, so the

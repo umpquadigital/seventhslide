@@ -6,6 +6,7 @@
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -30,6 +31,14 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap unionBounds(const QVariantList& rects) const;
     Q_INVOKABLE [[nodiscard]] QVariantMap dragged(const QString& mode, const QVariantList& start,
                                                   qreal dx, qreal dy, bool snap) const;
+    /// Where the turn handle of ``rect`` goes, in stage pixels: ``{x, y}``, its
+    /// stem from ``{fromX, fromY}``.
+    Q_INVOKABLE [[nodiscard]] QVariantMap turnHandle(const QVariantMap& rect, qreal scale) const;
+    /// ``start`` as the turn handle leaves it, dragged between two canvas
+    /// points: ``{rects, angle}``. ``steps`` holds the turn to steps; else
+    /// ``snap`` takes it to a level or slanting angle it is near.
+    Q_INVOKABLE [[nodiscard]] QVariantMap turned(const QVariantList& start, const QPointF& from,
+                                                 const QPointF& to, bool steps, bool snap) const;
     /// The cursor for ``handle`` of a box turned ``rotation`` degrees.
     Q_INVOKABLE [[nodiscard]] int cursorFor(const QString& handle, qreal rotation) const;
 

@@ -171,6 +171,8 @@ public:
     Q_INVOKABLE QString align(seventhslide::app::CanvasAlignQml::Align align);
     Q_INVOKABLE QString distribute(seventhslide::app::CanvasDistributeQml::Distribute dist);
     Q_INVOKABLE QString nudge(double dx, double dy);
+    /// Turn the selection clockwise, as one, by ``degrees``.
+    Q_INVOKABLE QString rotate(double degrees);
     Q_INVOKABLE QString flip(seventhslide::app::CanvasFlipQml::Axis axis);
     Q_INVOKABLE QString group();
     Q_INVOKABLE QString ungroup();

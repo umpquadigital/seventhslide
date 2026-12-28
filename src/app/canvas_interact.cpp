@@ -90,6 +90,32 @@ QVariantMap CanvasInteract::dragged(const QString& mode, const QVariantList& sta
     return m;
 }
 
+QVariantMap CanvasInteract::turnHandle(const QVariantMap& rect, qreal scale) const
+{
+    const auto handle =
+        canvas::turn_handle(rect_from_map(rect), scale, geom::CanvasSize{canvas_w_, canvas_h_});
+    QVariantMap m;
+    m.insert(QStringLiteral("x"), handle.x);
+    m.insert(QStringLiteral("y"), handle.y);
+    m.insert(QStringLiteral("fromX"), handle.from_x);
+    m.insert(QStringLiteral("fromY"), handle.from_y);
+    return m;
+}
+
+QVariantMap CanvasInteract::turned(const QVariantList& start, const QPointF& from,
+                                   const QPointF& to, bool steps, bool snap) const
+{
+    const auto lands = steps ? canvas::TurnTo::Step
+                       : snap ? canvas::TurnTo::Catch
+                              : canvas::TurnTo::Degree;
+    const auto turn = canvas::turn_from_drag(rects_from_list(start), from.x(), from.y(), to.x(),
+                                             to.y(), lands, geom::CanvasSize{canvas_w_, canvas_h_});
+    QVariantMap m;
+    m.insert(QStringLiteral("rects"), list_from_rects(turn.rects));
+    m.insert(QStringLiteral("angle"), turn.angle);
+    return m;
+}
+
 int CanvasInteract::cursorFor(const QString& handle, qreal rotation) const
 {
     const auto held = canvas::turned_handle(canvas::from_string<canvas::Handle>(handle.toStdString()),
@@ -110,6 +136,8 @@ int CanvasInteract::cursorFor(const QString& handle, qreal rotation) const
     case canvas::Handle::Move:
     case canvas::Handle::Pending:
         return static_cast<int>(Qt::SizeAllCursor);
+    case canvas::Handle::Turn:
+        return static_cast<int>(Qt::OpenHandCursor);
     case canvas::Handle::None:
         break;
     }

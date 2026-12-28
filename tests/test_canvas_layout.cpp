@@ -193,6 +193,43 @@ TEST_CASE("nudge clamps to the canvas overhang", "[canvas][layout]")
     REQUIRE(next[0].x + next[0].w == Approx(20));
 }
 
+TEST_CASE("A set moved past the canvas stays as it is laid out", "[canvas][layout]")
+{
+    // The outer two are off the canvas, as a turn leaves a wide set.
+    const std::vector<Rect> set{{"a", 900, -320, 100, 100}, {"b", 900, 500, 100, 100},
+                                {"c", 900, 1300, 100, 100}};
+    const auto laid_out_as_before = [&](const std::vector<Rect>& rects) {
+        REQUIRE(rects.size() == 3);
+        CHECK(rects[1].y - rects[0].y == Approx(820));
+        CHECK(rects[2].y - rects[0].y == Approx(1620));
+    };
+    laid_out_as_before(nudge_rects(set, 0, 1, k_canvas));
+    laid_out_as_before(geometry_from_drag_many(Handle::Move, set, 0, 30, k_canvas));
+    laid_out_as_before(snap_many(set, Handle::Move, AxisTargets{}, k_canvas, true).rects);
+
+    // The one that shows is not moved out of sight.
+    for (const auto& away : {nudge_rects(set, 0, -5000, k_canvas),
+                             geometry_from_drag_many(Handle::Move, set, 0, -5000, k_canvas)}) {
+        laid_out_as_before(away);
+        CHECK(away[1].y + away[1].h == Approx(20));
+    }
+    // Nor is the first of two to reach the edge.
+    const auto pair =
+        nudge_rects({{"a", 0, 0, 50, 50}, {"b", 1800, 0, 50, 50}}, -1800, 0, k_canvas);
+    CHECK(pair[0].x == Approx(-30));
+    CHECK(pair[1].x == Approx(1770));
+
+    // Only what shows holds a move back.
+    const auto held = nudge_rects({{"above", -80, -400, 100, 100}, {"on", 300, 0, 100, 500}}, -50, 0,
+                                  k_canvas);
+    CHECK(held[1].x == Approx(250));
+
+    // A resize leaves the ones out of sight there.
+    const auto wider = geometry_from_drag_many(Handle::E, set, 3, 0, k_canvas);
+    laid_out_as_before(wider);
+    laid_out_as_before(snap_many(wider, Handle::E, AxisTargets{}, k_canvas, true).rects);
+}
+
 TEST_CASE("flip_rects mirrors around the union centre and toggles flags", "[canvas][layout]")
 {
     std::vector<Rect> rects{{"a", 0, 10, 40, 20}, {"b", 80, 10, 40, 20}};
@@ -251,4 +288,83 @@ TEST_CASE("A selection with a locked box in it does not snap", "[canvas][layout]
             CHECK(snapped.rects == rects);
         }
     }
+}
+
+TEST_CASE("One box turns about its middle, several about theirs", "[canvas][layout][rotation]")
+{
+    using seventhslide::canvas::turn_rects;
+    const auto one = turn_rects({{"a", 400, 300, 200, 100, 10}}, -30, k_canvas);
+    REQUIRE(one.size() == 1);
+    CHECK(one[0].x == Approx(400));
+    CHECK(one[0].y == Approx(300));
+    CHECK(one[0].rotation == Approx(340));
+
+    // Side by side about (600, 350): a quarter turn stands them one over the other.
+    const auto two =
+        turn_rects({{"a", 400, 300, 100, 100}, {"b", 700, 300, 100, 100}}, 90, k_canvas);
+    REQUIRE(two.size() == 2);
+    CHECK(two[0].x == Approx(550));
+    CHECK(two[0].y == Approx(150));
+    CHECK(two[1].x == Approx(550));
+    CHECK(two[1].y == Approx(450));
+    CHECK(two[0].rotation == Approx(90));
+    CHECK(two[1].rotation == Approx(90));
+
+    // However uneven the set, turning back brings it back.
+    const std::vector<Rect> uneven{{"a", 600, 300, 600, 120}, {"b", 600, 460, 200, 200, 20}};
+    const auto back = turn_rects(turn_rects(uneven, 45, k_canvas), -45, k_canvas);
+    // So does one that reaches past the canvas when it is turned.
+    const std::vector<Rect> wide{{"a", 100, 490, 100, 100}, {"b", 1720, 490, 100, 100, 20}};
+    const auto wide_back = turn_rects(turn_rects(wide, 90, k_canvas), -90, k_canvas);
+    for (std::size_t i = 0; i < 2; ++i) {
+        CAPTURE(i);
+        CHECK(back[i].x == Approx(uneven[i].x));
+        CHECK(back[i].y == Approx(uneven[i].y));
+        CHECK(back[i].rotation == Approx(uneven[i].rotation).margin(1e-9));
+        CHECK(wide_back[i].x == Approx(wide[i].x));
+        CHECK(wide_back[i].y == Approx(wide[i].y));
+    }
+
+    // A long box by the side, 40 wide and off the canvas once turned, is
+    // brought back until 20 of it show.
+    const auto held = turn_rects({{"a", -1980, 400, 2000, 40}}, 90, k_canvas);
+    CHECK(aabb(held[0]).x == Approx(-20));
+
+    // Nothing to turn by, nothing changes.
+    const std::vector<Rect> off{{"a", -5000, 300, 200, 100}};
+    CHECK(turn_rects(off, 0, k_canvas) == off);
+}
+
+TEST_CASE("The turn handle takes a box round with its pointer", "[canvas][layout][rotation]")
+{
+    using seventhslide::canvas::TurnTo;
+    using seventhslide::canvas::turn_from_drag;
+    const std::vector<Rect> box{{"a", 400, 300, 200, 100, 20}};
+    // From over its middle, (500, 350), to its right: a quarter on from 20.
+    const auto turned = turn_from_drag(box, 500, 200, 650, 350, TurnTo::Degree, k_canvas);
+    REQUIRE(turned.rects.size() == 1);
+    CHECK(turned.angle == Approx(110));
+    CHECK(turned.rects[0].rotation == Approx(110));
+    CHECK(turned.rects[0].x == Approx(400));
+
+    // It is the box's own angle that lands on a step, not how far it went.
+    CHECK(turn_from_drag(box, 500, 200, 650, 350, TurnTo::Step, k_canvas).angle == Approx(105));
+
+    // Several say how far they went together.
+    const auto both = turn_from_drag({{"a", 400, 300, 100, 100, 5}, {"b", 700, 300, 100, 100}}, 600, 200,
+                                     700, 350, TurnTo::Catch, k_canvas);
+    CHECK(both.angle == Approx(90));
+    CHECK(both.rects[0].rotation == Approx(95));
+    CHECK(turn_from_drag({{"a", 400, 300, 100, 100, 5}, {"b", 700, 300, 100, 100}}, 600, 200, 500, 350,
+                         TurnTo::Catch, k_canvas)
+              .angle
+          == Approx(-90));
+
+    // Back where it began, it is as it was, between degrees too.
+    const std::vector<Rect> between{{"a", 400, 300, 200, 100, 12.4}};
+    CHECK(turn_from_drag(between, 500, 200, 500, 199, TurnTo::Catch, k_canvas).rects == between);
+
+    auto locked = box;
+    locked[0].locked = true;
+    CHECK(turn_from_drag(locked, 500, 200, 650, 350, TurnTo::Degree, k_canvas).rects == locked);
 }

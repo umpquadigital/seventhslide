@@ -256,10 +256,25 @@ Row {
                 }
             },
             RibbonMenuButton {
-                objectName: "ribbonFlip"
-                icon: "flipH"
-                label: qsTr("Flip")
-                onClicked: tab.dialog.report(tab.settled().flip(CanvasFlip.Horizontal))
+                objectName: "ribbonRotate"
+                icon: "reload"
+                label: qsTr("Rotate")
+                onClicked: tab.dialog.report(tab.settled().rotate(90))
+                MenuItemRow {
+                    icon: "reload"
+                    label: qsTr("Rotate right 90°")
+                    hint: qsTr("By 15°: %1\nBy 1°: %2").arg(Platform.shortcutText("Alt+Right"))
+                                                     .arg(Platform.shortcutText("Alt+Shift+Right"))
+                    onTriggered: tab.dialog.report(tab.settled().rotate(90))
+                }
+                MenuItemRow {
+                    icon: "reset"
+                    label: qsTr("Rotate left 90°")
+                    hint: qsTr("By 15°: %1\nBy 1°: %2").arg(Platform.shortcutText("Alt+Left"))
+                                                     .arg(Platform.shortcutText("Alt+Shift+Left"))
+                    onTriggered: tab.dialog.report(tab.settled().rotate(-90))
+                }
+                MenuRule {}
                 MenuItemRow {
                     icon: "flipH"
                     label: qsTr("Flip horizontally")

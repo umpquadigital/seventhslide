@@ -34,6 +34,7 @@
 #include <QImage>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QMouseEvent>
 #include <QQmlError>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -2675,7 +2676,7 @@ TEST_CASE("A Home menu closes when one of its items is picked", "[ui][slide-edit
     w.open_freeform("Arrange");
     REQUIRE(w.objects()->insert(QStringLiteral("shape")).isEmpty());
     QTest::qWait(0);
-    for (const char* name : {"ribbonAlign", "ribbonOrder", "ribbonGroup", "ribbonFlip"}) {
+    for (const char* name : {"ribbonAlign", "ribbonOrder", "ribbonGroup", "ribbonRotate"}) {
         INFO(name);
         auto* control = w.control(name);
         QObject* menu = need_qml_object(control, "AppMenu");
@@ -3017,6 +3018,96 @@ TEST_CASE("A turned box is typed in as it is turned", "[ui][slide-editor][rotati
     REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 800, 400, 300, 200, 0)).isEmpty());
     call(w.state, "beginTextEdit", w.selection());
     CHECK(typed->property("renderType").toInt() == static_cast<int>(QQuickWindow::textRenderType()));
+}
+
+TEST_CASE("Dragging the turn handle turns what is selected", "[ui][slide-editor][rotation]")
+{
+    EditorWindow w;
+    const auto pull = [&](QPoint from, QPoint to, Qt::KeyboardModifiers held = {}) {
+        auto* quick = w.exposed();
+        QTest::mousePress(quick, Qt::LeftButton, held, from);
+        for (int i = 1; i <= 8; ++i) {
+            // QTest::mouseMove holds no keys.
+            const QPointF at = from + (to - from) * i / 8;
+            QMouseEvent move(QEvent::MouseMove, at, quick->mapToGlobal(at), Qt::NoButton, Qt::LeftButton, held);
+            QCoreApplication::sendEvent(quick, &move);
+        }
+    };
+    const auto handle = [&] {
+        const auto* shown = w.item("stageTurnHandle");
+        return shown->mapToScene(QPointF(shown->width() / 2, shown->height() / 2)).toPoint();
+    };
+
+    SECTION("a slide's box")
+    {
+        w.open_freeform("Turn");
+        const auto id = w.add_text(QStringLiteral("Words"));
+        REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(id, 800, 400, 300, 200)).isEmpty());
+        w.objects()->selectObject(id);
+        QTest::qWait(0);
+        REQUIRE(w.item("stageTurnHandle")->isVisible());
+        CHECK(handle().y() < w.stage_at(950, 400).y());
+
+        // From over its middle to its right, near enough: a quarter turn.
+        const QPoint right = w.stage_at(1400, 505);
+        pull(handle(), right);
+        CHECK(w.item("stageTurnAngle")->isVisible());
+        CHECK_FALSE(w.item("stageTurnHandle")->isVisible());
+        QTest::mouseRelease(w.window, Qt::LeftButton, {}, right);
+        QTest::qWait(0);
+        CHECK(w.sel("rotation").toDouble() == 90);
+        CHECK(w.sel("x").toDouble() == 800);
+        CHECK_FALSE(w.item("stageTurnAngle")->isVisible());
+        // The handle went round with it.
+        CHECK(handle().x() > w.stage_at(1050, 500).x());
+
+        // Nothing to turn it by while it is typed in; one step of undo.
+        call(w.state, "beginTextEdit", w.selection());
+        CHECK_FALSE(w.item("stageTurnHandle")->isVisible());
+        w.end_typing(true);
+        REQUIRE(w.objects()->undo().isEmpty());
+        CHECK(w.canvas_object(id).value(QStringLiteral("rotation")).toDouble() == 0);
+
+        // A locked one has nothing to turn it by.
+        w.objects()->selectObject(id);
+        REQUIRE(w.objects()->setLocked(true).isEmpty());
+        QTest::qWait(0);
+        CHECK_FALSE(w.item("stageTurnHandle")->isVisible());
+    }
+    SECTION("several, as one")
+    {
+        w.open_freeform("Turn");
+        const auto a = w.add_text(QStringLiteral("One"));
+        const auto b = w.add_text(QStringLiteral("Two"));
+        REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(a, 600, 400, 200, 200)).isEmpty());
+        REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(b, 1000, 400, 200, 200)).isEmpty());
+        w.objects()->selectIds({a, b});
+        QTest::qWait(0);
+        // Held to steps from over their middle, (900, 500), to 50 degrees on.
+        const QPoint to = w.stage_at(900 + 306, 500 - 257);
+        pull(handle(), to, Qt::ShiftModifier);
+        QTest::mouseRelease(w.window, Qt::LeftButton, Qt::ShiftModifier, to);
+        QTest::qWait(0);
+        const auto now = [&](const QString& id, const char* key) {
+            return w.canvas_object(id).value(QLatin1StringView(key)).toDouble();
+        };
+        CHECK(now(a, "rotation") == 45);
+        CHECK(now(b, "rotation") == 45);
+        CHECK(now(b, "y") > now(a, "y") + 200);
+    }
+    SECTION("a theme's lyrics")
+    {
+        w.open_theme("song");
+        const QString box = QStringLiteral("te_lyrics");
+        REQUIRE(w.objects()->setGeometries(seventhslide::test::geometry(box, 400, 300, 800, 300)).isEmpty());
+        w.objects()->selectObject(box);
+        QTest::qWait(0);
+        const QPoint right = w.stage_at(1500, 450);
+        pull(handle(), right);
+        QTest::mouseRelease(w.window, Qt::LeftButton, {}, right);
+        QTest::qWait(0);
+        CHECK(w.sel("rotation").toDouble() == 90);
+    }
 }
 
 TEST_CASE("A theme's box moves with the pointer while it is dragged", "[ui][slide-editor][theme]")
