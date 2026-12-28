@@ -14,6 +14,10 @@ Rectangle {
     Layout.preferredHeight: Style.controlH + 16
     color: Style.panelBg
 
+    function configure() {
+        svcToolbar.panel.servicePicker().showPage(svcToolbar.panel.servicesHere ? "services" : "signage")
+    }
+
     // One of its buttons: pressing it ends a library field edit.
     component ServiceToolButton: AppButton {
         strokeWidth: 2
@@ -35,8 +39,10 @@ Rectangle {
                     : qsTr("No service open")
             icon: svcToolbar.panel.servicesHere ? "" : "tv"
             placeholder: svcToolbar.panel.servicesHere && !svcToolbar.panel.serviceOpen
-            pickable: false
+            opensWindow: true
             endRoom: svcMenuBtn.width + 1
+            onPressed: svcToolbar.panel.interacted()
+            onClicked: svcToolbar.configure()
 
             FieldMenuButton {
                 id: svcMenuBtn
@@ -64,8 +70,7 @@ Rectangle {
                                                              : qsTr("Configure programs")
                         onTriggered: {
                             svcMenu.close()
-                            svcToolbar.panel.servicePicker().showPage(svcToolbar.panel.servicesHere
-                                                                      ? "services" : "signage")
+                            svcToolbar.configure()
                         }
                     }
                     // The open service's own; a program is closed with Exit.

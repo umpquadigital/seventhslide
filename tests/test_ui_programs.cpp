@@ -181,6 +181,14 @@ TEST_CASE("A program is made, named and opened from Configure Programs, and Exit
     CHECK(window->property("page") == QStringLiteral("signage"));
     call(window, "close");
     REQUIRE(seventhslide::test::wait_until([&] { return !window->property("open").toBool(); }, 5000));
+    // A click on the name goes straight there.
+    const auto* name_field = name_menu->parentItem();
+    seventhslide::test::click(ui.window(),
+                              name_field->mapToScene(QPointF(20, name_field->height() / 2)).toPoint());
+    CHECK(window->property("open").toBool());
+    CHECK(window->property("page") == QStringLiteral("signage"));
+    call(window, "close");
+    REQUIRE(seventhslide::test::wait_until([&] { return !window->property("open").toBool(); }, 5000));
 
     // The Output window's pages, each with a glyph the app has: a program's
     // outputs are previewed here only, and have no Destinations page; the

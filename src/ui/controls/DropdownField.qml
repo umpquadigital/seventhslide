@@ -24,6 +24,8 @@ Rectangle {
     /// There is a choice to make: the chevron shows, and the field takes
     /// the pointer.
     property bool pickable: true
+    /// A click opens a window, not a menu: a button, with no chevron.
+    property bool opensWindow: false
     /// Its owner has a text input in the place of the choice and the chevron.
     property bool typed: false
     /// Its menu is showing.
@@ -37,7 +39,8 @@ Rectangle {
     signal pressed()
     signal clicked()
 
-    Accessible.role: field.pickable ? Accessible.ComboBox : Accessible.StaticText
+    Accessible.role: field.opensWindow ? Accessible.Button
+                   : field.pickable ? Accessible.ComboBox : Accessible.StaticText
     Accessible.name: field.accessibleName.length ? field.accessibleName : field.text
     Accessible.description: [field.accessibleName.length ? field.text : "", field.detail]
                                 .filter(said => said.length).join(", ")
@@ -108,7 +111,7 @@ Rectangle {
     }
     Glyph {
         id: chevron
-        visible: field.pickable && !field.typed
+        visible: field.pickable && !field.typed && !field.opensWindow
         anchors.right: parent.right
         anchors.rightMargin: 9 + field.endRoom
         anchors.verticalCenter: parent.verticalCenter

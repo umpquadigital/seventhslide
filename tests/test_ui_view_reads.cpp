@@ -1490,7 +1490,7 @@ TEST_CASE("Services: Settings opens Service Settings on the service picked",
     CHECK(qobject_cast<QQuickItem*>(dialog)->hasActiveFocus());
 }
 
-TEST_CASE("Service panel: the toolbar's menu configures, edits and closes services",
+TEST_CASE("Service panel: the toolbar's name and menu configure, edit and close services",
           "[ui][services]")
 {
     SampleFacade facade;
@@ -1505,23 +1505,24 @@ TEST_CASE("Service panel: the toolbar's menu configures, edits and closes servic
         return wait_until(
             [&] { return visible_text_under(overlay, QStringLiteral("Close service")) != nullptr; }, 5000);
     };
-    // A click on the name opens nothing.
-    auto* name_field = menu_button->parentItem();
-    CHECK_FALSE(name_field->property("pickable").toBool());
-    click(ui.window(), name_field->mapToScene(QPointF(20, name_field->height() / 2)).toPoint());
-    CHECK(ui.built_component("ServicePickerDialog") == nullptr);
-
     const auto services_open = [&] { return open_dialog(ui.window(), "ServicePickerDialog") != nullptr; };
-    const auto configure = [&] {
-        REQUIRE(open_menu());
-        click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Configure services")))));
+    const auto shown_then_closed = [&] {
         REQUIRE(wait_until(services_open, 5000));
         CHECK(ui.built_component("ServicePickerDialog")->property("page").toString()
               == QStringLiteral("services"));
         call(ui.built_component("ServicePickerDialog"), "close");
         REQUIRE(wait_until([&] { return !services_open(); }, 5000));
     };
+    const auto configure = [&] {
+        REQUIRE(open_menu());
+        click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Configure services")))));
+        shown_then_closed();
+    };
     configure();
+    // A click on the name goes straight there.
+    auto* name_field = menu_button->parentItem();
+    click(ui.window(), name_field->mapToScene(QPointF(20, name_field->height() / 2)).toPoint());
+    shown_then_closed();
 
     REQUIRE(open_menu());
     click(ui.window(), centre_of(need(visible_text_under(overlay, QStringLiteral("Edit service")))));
