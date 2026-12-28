@@ -3,9 +3,6 @@
 // QML helpers over a TextEdit's QTextDocument. None of these hold state or
 // touch the session: they read and rewrite the document QML hands them.
 //
-//   TextEditTools - line boxes and plain text for the in-canvas rich editors
-//   VerseEditor   - the song editor's guided verse document (see verse_editor.hpp)
-//
 // A TextEdit arrives as QObject* because QQuickTextEdit is private API; its
 // document is reached through the public ``textDocument`` property.
 

@@ -175,7 +175,6 @@ class DockLayout : public QObject {
     // Where the panels are and how big they are notify apart: a resize must
     // not rebuild what depends only on where they are (the lines being
     // dragged).
-    /// The panels hidden.
     Q_PROPERTY(QStringList hidden READ hidden NOTIFY placesChanged)
     /// The panels collapsed to their title bars, shown or not.
     Q_PROPERTY(QStringList collapsed READ collapsed NOTIFY placesChanged)

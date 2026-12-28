@@ -2,13 +2,7 @@
 
 // The refusals more than one command gives, worded once.
 //
-// A command a view calls says why it refused in a sentence for the operator
-// (entry_error.hpp). Most refusals are a command's own and are written where
-// it refuses; these are the ones many commands share. Most name what the
-// operator can see: a library that is not open, or a record the view still
-// shows that is no longer there (another computer deleted it, or this one did
-// in another window). The rest answer what a view should not have asked for,
-// still in words the operator can read.
+// Each is a sentence for the operator (entry_error.hpp).
 
 #include <QCoreApplication>
 #include <QString>

@@ -13,7 +13,6 @@ namespace seventhslide::app {
 
 namespace {
 
-/// A song as the song editor reads and writes it, by QML name.
 constexpr QmlField k_song_fields[] = {
     {"title", "title"},
     {"lyrics", "lyrics"},

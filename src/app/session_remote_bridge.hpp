@@ -1,10 +1,7 @@
 #pragma once
 
-// SessionRemoteBridge - IRemoteBridge over SessionFacade.
-//
-// This is the only place src/remote's contract meets the operator session. The
-// remote library never links src/app, so every capability the web remote has
-// arrives through here and nowhere else.
+// IRemoteBridge over SessionFacade: everything the web remote and the API can
+// do arrives through here.
 
 #include "show_events.hpp"
 

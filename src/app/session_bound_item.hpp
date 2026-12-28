@@ -1,10 +1,7 @@
 #pragma once
 
-// The items that paint from the library context: the editor stage's shapes,
-// pictures and text, with its fonts and image cache. Each takes the session
-// as a typed ``session`` property, and draws again when it changes and when a
-// library file arrives in it. What draws a show is ShowBoundItem's
-// (show_bound_item.hpp).
+// The items that paint from the library context (the editor stage's). What
+// draws a show is ShowBoundItem's.
 
 #include "bound_link.hpp"
 

@@ -1,10 +1,7 @@
 #pragma once
 
-// A song's authors as the song editor edits them: one row per author, with
-// the name and the credits (``[{type, lang}]``) it carries. The song
-// editor's state creates one (``AuthorListModel {}``) and saves ``authors()``;
-// core validates what is saved, so these rules only shape the editing. An
-// author without a name is an empty row (PickedRowsModel).
+// A song's authors as the song editor edits them, a row per author. Core
+// validates what is saved.
 
 #include "picked_rows_model.hpp"
 

@@ -1,11 +1,7 @@
 #pragma once
 
-// The operator's previews of the outputs: the live preview in each output
-// card, the controller gallery's slide thumbnails, and the live video picture.
-// QML: ``show.outputPreviews``.
-//
-// An output card's preview (OutputPreviewItem) draws from the presenter the
-// output's destinations share; it composes nothing of its own.
+// The operator's previews of the outputs, other than the output cards'
+// (OutputPreviewItem).
 
 #include "preview_job.hpp"
 #include "preview_resources.hpp"

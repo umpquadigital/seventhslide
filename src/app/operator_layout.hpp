@@ -1,11 +1,8 @@
 #pragma once
 
 // How the operator window is laid out on this computer: the Library panel's
-// tabs (the one showing, their order, those hidden and how many the strip
-// shows at once), and how many slides or images the Controller's gallery
-// shows side by side. Kept per computer, like the Audio Mixer's tab: it is how
-// this operator works at this screen, not part of the library. QML reads it as
-// ``session.operatorLayout``.
+// tabs, and the Controller's gallery. Kept per computer: it is how this
+// operator works at this screen, not part of the library.
 
 #include <QtQml/qqmlregistration.h>
 #include <QObject>

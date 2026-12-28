@@ -1,10 +1,8 @@
 #pragma once
 
 // A picture from a show that changes many times a second, drawn stretched to
-// the item: the live video's frame, a live web page's, a live source's, of
-// the side its view shows (SideView). Each new picture goes to the GPU once;
-// the item's implicit size is the picture's, so a parent can fit it by
-// aspect.
+// the item (FramePicture). The item's implicit size is the picture's, so a
+// parent can fit it by aspect.
 
 #include "frame_picture.hpp"
 #include "show_bound_item.hpp"

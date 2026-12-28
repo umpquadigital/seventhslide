@@ -1,11 +1,8 @@
 #pragma once
 
-// One web page drawn off screen: what WebSources asks of whatever draws it.
-//
-// The app's renderer is Qt WebEngine's (webengine_renderer.hpp), built only
-// where Qt WebEngine is installed; the tests hand in their own. A renderer
-// draws at the page's own size and keeps its latest picture for the outputs
-// to fit wherever the page shows.
+// One web page drawn off screen: what WebSources asks of whatever draws it. A
+// renderer draws at the page's own size and keeps its latest picture for the
+// outputs to fit wherever the page shows.
 
 #include <QImage>
 #include <QObject>

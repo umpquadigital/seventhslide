@@ -2,10 +2,9 @@
 
 // Where the Freeform editor reads the document it opens and writes it back.
 //
-// FreeformLibraryController implements it over the library database. It is
-// an interface so the editor runs, and is tested, without a database: the
-// rest of what the editor needs (the outputs, the preview resources) are
-// plain objects it borrows.
+// An interface, as the editor edits the library's items
+// (FreeformLibraryController) and a program's entries (ScheduleController), and
+// is tested without a database.
 //
 // Call on the GUI thread.
 

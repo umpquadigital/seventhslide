@@ -1,14 +1,8 @@
 #pragma once
 
 // The video objects on Freeform slides: a player for each one the slides show
-// (``Session::object_videos``), started or held on its first picture as its
-// slide says, its sound on its stack's strip as a Media item's, and its
-// pictures by ``scene::video_object_key``. A picture of an object no slide
-// shows any more stays for its slide's change.
-//
-// A PlaybackController owns one, syncs it with its decks, ticks it on its
-// clock (``now_ms``), takes each picture as it comes and hands the pictures
-// to the outputs.
+// (``Session::object_videos``). A picture of an object no slide shows any more
+// stays for its slide's change.
 
 #include "av_player.hpp"
 #include "held_pictures.hpp"

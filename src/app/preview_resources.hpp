@@ -1,12 +1,8 @@
 #pragma once
 
-// What every operator-side preview and thumbnail is rendered with: the fonts,
-// the text measurer over them, the decode cache for library images, and the
-// theme revision their caches are keyed on.
-//
-// One set for the application, so a font is resolved and an image decoded
-// once however many previews ask. SessionFacade owns it; the controllers that
-// render previews (themes, the Freeform editor and library) borrow it.
+// What every operator-side preview and thumbnail is rendered with. One set for
+// the application, so a font is resolved and an image decoded once however many
+// previews ask.
 //
 // Set up and re-rooted on the GUI thread (see gui_thread.hpp); a preview
 // finishing on another thread may use the measurer, its faces and the image

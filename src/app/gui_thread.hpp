@@ -1,10 +1,8 @@
 #pragma once
 
-// Run work on the GUI thread from a QQuickImageProvider worker.
-//
-// Qt calls requestImage() on its pixmap-reader thread whenever an Image has
-// asynchronous: true. Session, the outputs and the Freeform editor are only
-// ever changed on the GUI thread, so a provider may read them only there.
+// Run work on the GUI thread from a QQuickImageProvider worker: the session,
+// the outputs and the Freeform editor change there, so they may be read only
+// there.
 
 #include "entry_error.hpp"
 

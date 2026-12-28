@@ -1,9 +1,6 @@
 #pragma once
 
-// What export_controller.cpp and export_bundle.cpp share. The controller
-// fills a Freeform file's or a service package's job on the GUI thread;
-// export_bundle.cpp writes it on a worker thread, with the file helpers
-// every export writes with. Private to src/app.
+// What export_controller.cpp and export_bundle.cpp share. Private to src/app.
 
 #include "export_controller.hpp"
 #include "local_file_path.hpp"

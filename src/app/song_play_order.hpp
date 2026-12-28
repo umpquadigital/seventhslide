@@ -1,12 +1,9 @@
 #pragma once
 
 // A song's play order as the song editor edits it: its chips (verse codes, a
-// title chip ``T1``, theme changes ``TH1``), the chip picked, the theme
-// change whose map is open, and each theme change's map. Each edit keeps the
-// picks on the chips they were on. The song editor's state creates one
-// (``SongPlayOrder {}``); its map editor, a view, loads ``themeMap()`` on
-// ``themeChanged`` and hands its map back to ``keepThemeMap``. Codes follow
-// SongText (isThemeCode, isTitleCode, next_theme_code).
+// title chip ``T1``, theme changes ``TH1``), the chip picked, and each theme
+// change's map. Each edit keeps the picks on the chips they were on. Codes
+// follow SongText (isThemeCode, isTitleCode, next_theme_code).
 
 #include <QObject>
 #include <QString>

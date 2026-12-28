@@ -1,10 +1,7 @@
 #pragma once
 
-// What the Convert dialog offers - the formats, sizes, frame rates and bit
-// rates its menus list - and what it shows about a conversion before it runs
-// - the new file's title, its size where that can be known, what the source
-// is - from media::convert, the same functions the conversion names its file
-// with. ``ConvertText`` in QML.
+// What the Convert dialog offers, and what it says of a conversion before it
+// runs (media/convert.hpp). ``ConvertText`` in QML.
 //
 // A probe is the map ConvertController's probe reports: ``width``,
 // ``height``, ``fps``, ``duration`` (seconds), ``size`` (bytes),

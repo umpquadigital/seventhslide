@@ -4,11 +4,8 @@
 // GUI thread, FileImporter), taken from a conversion or a download, adopted
 // with a Freeform import, or copied into a Freeform document's own folder.
 //
-// Every library file comes in through ``place_file``: an opaque name of its
-// own, moved into place, registered, and filed in its folder while that
-// folder exists. What follows - the size note, the thumbnails, the listing -
-// is ``announce_placed``'s. MediaController owns one (``importer()``) and
-// hands it its own state.
+// Every library file comes in through ``place_file``; what follows is
+// ``announce_placed``'s.
 
 #include "file_importer.hpp"
 

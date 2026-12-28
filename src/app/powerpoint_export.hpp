@@ -1,10 +1,8 @@
 #pragma once
 
-// A PowerPoint presentation's slides as pictures, made by the PowerPoint
-// installed on this computer. SeventhSlide reads nothing of the presentation
-// itself: PowerPoint opens it and draws each slide, so a slide looks as it
-// does there, and nothing of what it does (builds, transitions, video, notes)
-// comes with it.
+// A PowerPoint presentation's slides as pictures. The PowerPoint installed on
+// this computer draws each slide, so a slide looks as it does there, and
+// nothing of what it does (builds, transitions, video, notes) comes with it.
 //
 // Windows only: PowerShell drives PowerPoint through COM, and each slide
 // shown in a slide show (hidden ones are left out) is exported as a PNG of

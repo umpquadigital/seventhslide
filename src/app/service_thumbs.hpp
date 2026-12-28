@@ -1,10 +1,8 @@
 #pragma once
 
-// The Services window's thumbnails: a service's first slide on the first
-// output that is on, under the service's own themes, as it would show live;
-// and a signage program's, its schedule's first slide on its first output,
-// under its own themes. QML: ``session.serviceThumbs.thumbUrl(serviceId,
-// showing)``, ``programThumbUrl(programId, showing)``.
+// The Services window's thumbnails: a service's first slide on the first output
+// that is on, and a signage program's on its first output, each under its own
+// themes, as it would show live.
 //
 // The slide is laid out from copies, as an export lays one out
 // (still_frames.hpp), away from the GUI thread. The rows ahead of it that show

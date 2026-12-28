@@ -1,15 +1,9 @@
 #pragma once
 
-// What the operator is told when a file this computer keeps for itself (the
-// destinations, the console, the Audio Mixer's levels, how its timers run, its
-// settings, the API's tokens, the addresses typed for other computers) is
-// there but cannot be read, or is damaged.
-//
-// Such a file is never written over (library::JsonStoreFile), so what it
-// holds is not lost; but nothing changed meanwhile is saved, and the operator
-// should know why, once, rather than at every change. The messages go out
-// through ``errorOccurred``, as every failure with no command to answer does.
-// The file system's or the reader's own words go to the log.
+// What the operator is told when a file this computer keeps for itself is there
+// but cannot be read, or is damaged. It is never written over
+// (library::JsonStoreFile), and nothing changed meanwhile is saved: the
+// operator should know why, once, rather than at every change.
 //
 // Translated in a context of their own, "StoreProblem", as they belong to no
 // one class.

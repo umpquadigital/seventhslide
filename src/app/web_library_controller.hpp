@@ -1,13 +1,7 @@
 #pragma once
 
-// The Browser tab's web pages: the stored pages, the folder tree they live
-// in, and the browser model QML binds to.
-//
-// SessionFacade owns one and exposes it as `session.webLibrary`. Its folder
-// calls are every library's (FolderLibrary); its pages are keyed by id. It
-// makes what a rundown row or a live item showing a page carries
-// (``item_data``, ``folder_items_data``); the rundown controller adds the
-// rows and LiveController plays them.
+// The Browser tab's web pages, keyed by id, and what a rundown row or a live
+// item showing one carries.
 
 #include "folder_library.hpp"
 #include "web_thumbs.hpp"

@@ -1,10 +1,8 @@
 #pragma once
 
-// Scaled media thumbnails for library / controller galleries.
-// Serves ``image://mediathumb/images/<percent-encoded-filename>`` and
+// Scaled media thumbnails for library / controller galleries. Serves
+// ``image://mediathumb/images/<percent-encoded-filename>`` and
 // ``image://mediathumb/videos/...`` (a frame of the video).
-// Prefers the thumbs on the disk under ``media/thumbs/``, so the first browse is
-// cheap, and keeps the last ones drawn in memory.
 
 #include "function_image_provider.hpp"
 #include "image_lru_cache.hpp"

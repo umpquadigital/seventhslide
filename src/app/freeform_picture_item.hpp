@@ -1,9 +1,7 @@
 #pragma once
 
-// QML: FreeformPictureItem - the stage's picture, painted as the output
-// paints a picture object (render/picture_painter): its crop, fit, recolour
-// and transparency, with its effects round it. The picture is the library's
-// file, decoded through the session's image cache.
+// QML: FreeformPictureItem - the stage's picture, painted as the output paints
+// a picture object (render/picture_painter).
 
 #include "session_bound_item.hpp"
 

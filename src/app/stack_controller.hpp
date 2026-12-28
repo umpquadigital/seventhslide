@@ -1,16 +1,9 @@
 #pragma once
 
-// Stack list, the armed send-to target, per-stack auto-advance, and a
-// Preview's take (Transition), by the theme's way or by a Cut or this
-// computer's Fade.
-//
-// The stacks live in the session; their definitions are the show's setup
-// (IShowSetup), read and kept through it. Which stacks have a Preview is
-// this computer's alone, kept in the console store under the setup's key;
-// how long the Fade takes is this computer's too. Auto-advance steps on the
-// show's AdvanceTimer, which this tells of new settings and takes.
-// liveChanged tells the application when live content moved. A show's
-// ShowConsole owns one and exposes it as `show.stacks`.
+// Stack list, the armed send-to target, per-stack auto-advance, and a Preview's
+// take (Transition). The stacks live in the session, their definitions in the
+// show's setup (IShowSetup). Which stacks have a Preview, and how long the Fade
+// takes, is this computer's alone.
 
 #include "open_library.hpp"
 #include "show_setup.hpp"
@@ -147,10 +140,8 @@ public:
     void take_fade_edited_elsewhere() { emit takeFadeMsChanged(); }
 
     // --- per-stack auto-advance ---
-    // Owned by Session rather than ControllerColumn.qml so the web remote can
-    // both see and drive it, and so a stack keeps its timer across a focus
-    // change. It steps through the item the stack shows. New settings count
-    // the interval from now. Empty return = ok.
+    // It steps through the item the stack shows. New settings count the
+    // interval from now. Empty return = ok.
     Q_INVOKABLE [[nodiscard]] QString setAutoAdvance(const QString& stack_id,
                                                      bool enabled,
                                                      int interval_sec,
