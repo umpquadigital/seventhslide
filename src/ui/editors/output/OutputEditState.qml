@@ -20,7 +20,6 @@ QtObject {
     signal galleryMenusCloseRequested()
 
     property bool open: false
-    property string outputName: ""
     property string outputId: ""
     /// Why the last edit or Save was refused, shown in the footer until an
     /// edit goes through: General's fields changed, or a command that
@@ -48,7 +47,7 @@ QtObject {
         session: state.session
         editor: state.show ? state.show.destinations : null
         outputId: state.outputId
-        outputName: state.outputName
+        outputs: state.show ? state.show.outputs : null
         canvasW: state.canvasSize.width
         canvasH: state.canvasSize.height
         shown: state.open && state.tab === "destinations"
@@ -102,7 +101,6 @@ QtObject {
         if (!show || !id)
             return
         state.show = show
-        state.outputName = ""
         state.outputId = ""
         state.error.clear()
         state.loadGeneral(id)
@@ -132,7 +130,6 @@ QtObject {
         state.blankBackgrounds = !!d.blankBackgrounds
         state.audioFades = Fades.typed(d.audioFades)
         state.editIcon = d.icon
-        state.outputName = d.name
         state.outputId = d.id || ""
         state.loadedGeneral = state.generalKey()
         state.destState.refreshRuntimes()

@@ -118,7 +118,8 @@ struct DestinationState {
 /// first ({w, h}): its own, then each usual height under it, as
 /// ``render::part_send_size`` makes them. Empty for no canvas.
 [[nodiscard]] QVariantList destination_size_rows(QSize canvas, const render::OutputView& view);
-/// Screens a display destination can show on ({key, label, assignedOutput}).
+/// Screens a display destination can show on ({key, label, assignedOutput}),
+/// assignedOutput the id of the output on it; empty for none.
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
 /// v4l2loopback devices ({key, label, assignedOutput}); with no host,
 /// assignedOutput is empty.

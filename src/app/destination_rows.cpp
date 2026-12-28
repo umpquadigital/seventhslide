@@ -26,22 +26,6 @@
 namespace seventhslide::app {
 namespace {
 
-/// Target key -> the display name of the output a live ``kind`` destination
-/// on it shows; none with no host.
-[[nodiscard]] QHash<QString, QString> assigned_outputs(const render::OutputWindowHost* host,
-                                                       render::DestinationKind kind)
-{
-    QHash<QString, QString> out;
-    if (host == nullptr) {
-        return out;
-    }
-    const auto live = host->live_targets(kind);
-    for (auto it = live.cbegin(); it != live.cend(); ++it) {
-        out.insert(it.key(), host->registry().output_label(it.value()));
-    }
-    return out;
-}
-
 /// Each "srt://address:port" a receiver on the local network can open.
 [[nodiscard]] QStringList reach_addresses(int port)
 {
@@ -422,15 +406,15 @@ QVariantList display_rows(const render::OutputWindowHost& host)
         out.push_back(QVariantMap{
             {QStringLiteral("key"), s.key},
             {QStringLiteral("label"), s.label},
-            {QStringLiteral("assignedOutput"),
-             open.contains(s.key) ? host.registry().output_label(open.value(s.key)) : QString{}}});
+            {QStringLiteral("assignedOutput"), open.value(s.key)}});
     }
     return out;
 }
 
 QVariantList virtual_camera_rows(const render::OutputWindowHost* host)
 {
-    const auto assigned = assigned_outputs(host, render::DestinationKind::Vcam);
+    const auto assigned = host != nullptr ? host->live_targets(render::DestinationKind::Vcam)
+                                          : QHash<QString, QString>{};
     QVariantList out;
     for (const auto& info : render::list_virtual_camera_devices()) {
         out.push_back(QVariantMap{{QStringLiteral("key"), info.path},
@@ -442,7 +426,8 @@ QVariantList virtual_camera_rows(const render::OutputWindowHost* host)
 
 QVariantList blackmagic_device_rows(const render::OutputWindowHost* host)
 {
-    const auto assigned = assigned_outputs(host, render::DestinationKind::Bmd);
+    const auto assigned = host != nullptr ? host->live_targets(render::DestinationKind::Bmd)
+                                          : QHash<QString, QString>{};
     QVariantList out;
     for (const auto& d : render::bmd_list_devices()) {
         out.push_back(QVariantMap{

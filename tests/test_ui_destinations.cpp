@@ -15,6 +15,7 @@
 #include "facade_all.hpp"
 #include "output_host_test_helpers.hpp"
 #include "row_values.hpp"
+#include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 #include "ui_test_helpers.hpp"
 
@@ -479,6 +480,8 @@ TEST_CASE_METHOD(HostedDestinations,
     call(tab.dests, "addDestination", QStringLiteral("display"));
     const QString id = tab.text("selectedDestId");
     REQUIRE_FALSE(id.isEmpty());
+    const auto stage = facade.library_show().outputSettings()->createOutput(QStringLiteral("Stage"))
+                           .value(QStringLiteral("id"));
     // The menu a click on the ``kind`` picker opens; its rows' area.
     QQuickItem* menu = nullptr;
     const auto open = [&](const char* kind) {
@@ -540,7 +543,7 @@ TEST_CASE_METHOD(HostedDestinations,
         REQUIRE(tab.dests->setProperty(
             "cameras", QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("/dev/video9")},
                                                 {QStringLiteral("label"), QStringLiteral("Loop")},
-                                                {QStringLiteral("assignedOutput"), QStringLiteral("Stage")}}}));
+                                                {QStringLiteral("assignedOutput"), stage}}}));
         QTest::qWait(20);
         QQuickItem* loop = row(QStringLiteral("Loop (used by Stage)"));
         CHECK_FALSE(tab.said([&] { click(ui.window(), centre_of(loop)); }).isEmpty());  // not the session's
@@ -556,7 +559,7 @@ TEST_CASE_METHOD(HostedDestinations,
             "bmdDevices",
             QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("k1")},
                                      {QStringLiteral("label"), QStringLiteral("DeckLink Mini")},
-                                     {QStringLiteral("assignedOutput"), QStringLiteral("Stage")}}}));
+                                     {QStringLiteral("assignedOutput"), stage}}}));
         QTest::qWait(20);
         CHECK(row(QStringLiteral("DeckLink Mini (used by Stage)")) != nullptr);
         tab.close_menus();
@@ -625,6 +628,34 @@ TEST_CASE_METHOD(HostedFacade,
     REQUIRE(facade.library_show().destinations()->setEnabled(user, false).isEmpty());
     CHECK(QTest::qWaitFor([&] { return on_row(title); }));
     CHECK(tab.menu_open());
+}
+
+TEST_CASE_METHOD(HostedFacade, "Of two outputs with one name, a display is used by the one that has it",
+                 "[ui][output-edit][destinations]")
+{
+    auto outputs = facade.library_show().session().outputs();
+    outputs.push_back(seventhslide::test::make_output("Main"));
+    facade.set_outputs(outputs);
+    OperatorUi ui(facade);
+    const DestinationsTab tab(ui);
+    const QString title =
+        seventhslide::app::display_rows(host).front().toMap().value(QStringLiteral("label")).toString();
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("d1", "display", {{"key", seventhslide::test::first_display_key(host).toStdString()}})}));
+    // With ``output`` on the display: what is said of "d1", and the display's row in its menu.
+    const auto check = [&](const QString& output, const QString& said, const QString& row) {
+        open_on_first_display(host, output);
+        tab.select("d1");
+        CHECK(visible_text_under(tab.panel, said) != nullptr);
+        QQuickItem* picker = tab.picker("display");
+        click(ui.window(), centre_of(picker));
+        auto* menu = DestinationsTab::menu_of(picker)->property("contentItem").value<QQuickItem*>();
+        CHECK(visible_text_under(menu, row) != nullptr);
+        tab.close_menus();
+    };
+    check(QString::fromStdString(outputs.back().id), QStringLiteral("Used by Main"),
+          QStringLiteral("%1 (used by Main)").arg(title));
+    check(tab.text("outputId"), QStringLiteral("Used by another destination"), title);
 }
 
 // A destination's menu closes however the operator moves on, and its field

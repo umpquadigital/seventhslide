@@ -51,8 +51,8 @@ public:
     [[nodiscard]] QStringList others_on_target(DestinationKind kind,
                                                const QString& target_key,
                                                const QString& keep_id) const;
-    /// The output of another enabled destination on ``d``'s target; empty
-    /// when there is none.
+    /// The id of the output of another enabled destination on ``d``'s target;
+    /// empty when there is none.
     [[nodiscard]] QString conflict_output(const Destination& d) const;
     /// What the destination list calls each destination, in ``all()`` order:
     /// its title, or for one without a usable title ("", "0x40a0") the next
