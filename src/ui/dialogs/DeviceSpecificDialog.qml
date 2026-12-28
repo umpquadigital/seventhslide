@@ -8,6 +8,8 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    saves: true
+
     required property SessionFacade session
 
     property string name: ""

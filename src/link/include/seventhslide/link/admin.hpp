@@ -34,10 +34,12 @@
 #include "seventhslide/crypto/password_box.hpp"
 #include "seventhslide/sync/identity.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/sync/replicated_state.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -45,10 +47,14 @@
 namespace seventhslide::link {
 
 /// ``request`` done on ``library``, whose store is ``store``, by ``me``.
+/// ``files_here`` says how many change files of each computer on the list this
+/// computer has (``LibrarySync::files_here``), which an invite, a role and a removal
+/// go by; what it throws is why they are not done.
 /// ``params`` lock a new admin key (tests lock quicker).
 [[nodiscard]] nlohmann::json admin_work(sync::SyncStore& store, const sync::Identity& me,
                                         const std::string& library,
                                         const nlohmann::json& request,
+                                        const std::function<sync::FileCounts(const sync::Members&)>& files_here,
                                         crypto::BoxParams params = crypto::k_box_params);
 
 /// The current member ``who`` names (machine id, the start of one, or name,

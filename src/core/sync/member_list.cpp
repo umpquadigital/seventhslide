@@ -1702,13 +1702,21 @@ bool Members::holds_library(std::string_view machine) const
     return it != never_on.end() && it->second.holds_library;
 }
 
+namespace {
+
+constexpr std::string_view k_newer_invite = "This invite was made by a newer SeventhSlide. Update SeventhSlide on this "
+                                            "computer, then use the invite again.";
+
+}  // namespace
+
 json Invite::to_json() const
 {
     json list = json::array();
     for (const auto& s : through) {
         list.push_back({{"machine", s.machine}, {"key", s.key.base64()}, {"addresses", s.addresses}});
     }
-    json out{{"library", library},
+    json out{{"format", k_invite_format},
+             {"library", library},
              {"role", std::string(role_name(role))},
              {"expires", expires},
              {"id", id},
@@ -1729,6 +1737,17 @@ Invite Invite::from_json(const json& j)
     try {
         if (!j.is_object()) {
             throw Refusal("not an object");
+        }
+        const auto format = j.find("format");
+        if (format == j.end()) {
+            throw std::invalid_argument("This invite was made by an earlier SeventhSlide. Update SeventhSlide on the "
+                                        "computer that made it, then ask for a new one.");
+        }
+        if (!format->is_number_integer() || *format < k_invite_format) {
+            throw Refusal("its format is not one");
+        }
+        if (*format > k_invite_format) {
+            throw std::invalid_argument(std::string(k_newer_invite));
         }
         Invite out;
         out.library = text_of(j, "library");
@@ -1829,7 +1848,13 @@ SignedInvite read_invite(std::string_view code)
         }
         text = invite->get<std::string>();
     }
-    const auto envelope = unseal(text, "An invite");
+    const auto envelope = [&] {
+        try {
+            return unseal(text, "An invite");
+        } catch (const NewerFormat&) {
+            throw std::runtime_error(std::string(k_newer_invite));
+        }
+    }();
     const auto* admin = envelope.signed_as(k_signed_as_admin);
     if (admin == nullptr) {
         throw std::runtime_error("An invite could not be read (not signed by an admin key)");
@@ -2040,7 +2065,8 @@ struct Unusable {
 /// signatures checked once, and the list worked out again only when the
 /// files there are not those it was worked out from (one came, or one was
 /// set aside). Every store on the folder lists the same files, so this
-/// stays true whichever writes them.
+/// stays true whichever writes them. A lost one is read again each time: the
+/// read may have failed for once, or the file have been had again.
 struct SyncStore::MemberCache {
     using File = std::variant<detail::MemberEntries::Entry, Unusable>;
 
@@ -2067,6 +2093,12 @@ struct SyncStore::MemberCache {
 
 namespace {
 
+bool is_lost(const std::pair<const EntryName, SyncStore::MemberCache::File>& file)
+{
+    const auto* unusable = std::get_if<Unusable>(&file.second);
+    return unusable != nullptr && unusable->lost;
+}
+
 SyncStore::MemberCache::File read_file(const EntryName& name, const std::string& text, const std::string& library)
 {
     try {
@@ -2089,11 +2121,7 @@ SyncStore::MemberCache::File read_file(const EntryName& name, const std::string&
 
 bool SyncStore::MemberCache::lost() const
 {
-    const auto lost_file = [](const auto& file) {
-        const auto* unusable = std::get_if<Unusable>(&file.second);
-        return unusable != nullptr && unusable->lost;
-    };
-    return std::ranges::any_of(files, lost_file)
+    return std::ranges::any_of(files, is_lost)
            || std::ranges::any_of(entries->waiting(), [](const auto& entry) { return entry->kind != "join"; });
 }
 
@@ -2114,6 +2142,7 @@ void SyncStore::MemberCache::read(SyncStore& store, std::string_view of_library)
         library = std::string(of_library);
     }
     const auto here = store.entries();
+    std::erase_if(files, is_lost);
     if (entries && taken.empty()
         && std::ranges::equal(here, files, {}, {}, [](const auto& file) { return file.first; })) {
         return;
@@ -2139,6 +2168,13 @@ SyncStore::MemberCache& SyncStore::member_cache() const
     std::call_once(member_cache_made_, [this] { member_cache_ = std::make_shared<MemberCache>(); });
     return *member_cache_;
 }
+
+void SyncStore::share_member_cache(const SyncStore& other)
+{
+    static_cast<void>(other.member_cache());
+    std::call_once(member_cache_made_, [&] { member_cache_ = other.member_cache_; });
+}
+
 namespace {
 
 /// What a list never read is known as.
@@ -2219,6 +2255,24 @@ bool MemberList::had_lost(const crypto::PublicKey& key) const
            && std::ranges::any_of(read_->entries_->waiting(), [&](const auto& entry) { return entry->key() == key; });
 }
 
+bool MemberList::lacks(std::string_view entry) const
+{
+    if (!read_ || !lost_) {
+        return false;
+    }
+    std::string digest;
+    try {
+        digest = detail::read_entry(read_->library, entry).name.digest;
+    } catch (const std::exception&) {
+        return false;
+    }
+    return !has(digest)
+           && (std::ranges::any_of(read_->refused, [&](const auto& r) { return r.entry.digest == digest; })
+               || std::ranges::any_of(read_->entries_->waiting(), [&](const auto& waits) {
+                      return std::ranges::find(waits->seen, digest) != waits->seen.end();
+                  }));
+}
+
 MemberList MemberList::cannot_read(const MemberList& last, std::string why)
 {
     MemberList out;
@@ -2253,7 +2307,8 @@ MemberList member_list(SyncStore& store, std::string_view library)
         out.lost_ = cache.lost();
         if (out.lost_) {
             out.why_ = "Part of this library's list of computers is missing on this computer. Nothing of the library "
-                       "syncs until it has come from another computer.";
+                       "syncs until it has come from another computer. If it doesn't come, stop syncing the library "
+                       "here, then join again with a new invite, or share it again if no other computer can invite.";
         }
     } catch (const StoreUnreadable& ex) {
         out.why_ = std::string("This library's list of computers can't be read on this computer now. ") + ex.what()
@@ -2609,13 +2664,18 @@ void MemberLog::join(const SignedInvite& invite)
     write(b, {{k_signed_as_computer, &me_.key}, {k_signed_as_invite, &*invite.secret}});
 }
 
-std::map<std::string, std::int64_t> files_here(SyncStore& store, const Members& list)
+std::map<std::string, std::int64_t> files_here(SyncStore& store, const Members& list,
+                                               const std::map<std::string, std::int64_t>& held)
 {
     std::map<std::string, std::int64_t> out;
     for (const auto& member : list.members) {
         const auto& machine = member.first;
-        // Those let go of here (old files) were here, every one.
+        // Those let go of here (old files) were here, every one. So was what a
+        // snapshot brought, which the store may have no file of.
         std::int64_t last = store.dropped_through(machine);
+        if (const auto it = held.find(machine); it != held.end()) {
+            last = std::max(last, it->second);
+        }
         for (const auto n : store.sequences(Numbered::Changes, machine)) {
             if (n > last + 1) {
                 break;

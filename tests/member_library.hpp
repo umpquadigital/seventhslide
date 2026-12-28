@@ -114,6 +114,13 @@ public:
         start_over(std::make_shared<FaultStore>(store_, faults_));
     }
 
+    /// Its user calls the computer ``name``, while the app runs.
+    void rename(const std::string& name)
+    {
+        me_.computer = name;
+        pass_->set_computer_name(name);
+    }
+
     /// Copies its library and its store to the folder ``to``.
     void back_up(const std::filesystem::path& to)
     {

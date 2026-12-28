@@ -212,6 +212,17 @@ void add_files_asked_of(const RecordState& record, std::set<FileId>& files)
 
 }  // namespace
 
+FileCounts counts_held(db::Database& db)
+{
+    FileCounts out;
+    auto computers = exec(db, QStringLiteral("SELECT machine_id, absorbed FROM state_computers"), {},
+                          "read how many files of each computer are held");
+    while (computers.next()) {
+        out[text_of(computers, 0)] = computers.value(1).toLongLong();
+    }
+    return out;
+}
+
 ReplicatedState StateStorage::load()
 {
     const db::ReadTransaction read(db_);

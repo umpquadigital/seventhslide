@@ -96,8 +96,9 @@ struct PeerShared {
     /// says what it has (``Peer::let_go_of_unanswered``). A part of 16 MiB
     /// comes in pieces of 1 MiB, so it is one piece in two minutes, about 70
     /// kbit/s. What this computer could not keep (``not_kept``) is tried again
-    /// after as long.
+    /// ``try_again_ms`` after, and from then on after as long as this.
     int unanswered_ms = 120000;
+    int try_again_ms = 3000;
     /// A library taken back from a computer no longer on its list
     /// (``Peer::keep_sharing``) passes it its member list entries this long
     /// at most, for it to learn it is off the list; then a connection left
@@ -163,12 +164,17 @@ struct PeerShared {
     /// it until it is here, as it would a file the library says is missing,
     /// without waiting for the library to have taken the file in.
     std::map<std::string, std::map<std::string, db::MediaDigest>> owed_media;
+    /// What each computer heard from since this one started waits for of a library
+    /// (``Have::waits``), by library and the computer's key fingerprint, connected
+    /// still or gone; and who hears that some of it changed.
+    std::map<std::string, std::map<std::string, sync::FileCounts>> heard_waits;
+    std::function<void(const std::string& library)> waits_heard;
     /// Told each time something could not be kept here (``not_kept``): of
     /// which library, and why (``Link::troubled``).
     std::function<void(const std::string& library, const std::string& why)> troubled;
     /// ``name`` of ``library`` could not be kept here (``Put::Ours``: a full
     /// disk, a folder it may not write), for ``why``: asked of no connection
-    /// until ``unanswered_ms`` after, as no store change mends it
+    /// until ``try_again_ms`` after, as no store change mends it
     /// (``FetchTable::not_kept``, ``Peer::let_go_of_unanswered``), and told
     /// (``troubled``). Through ``Peer::not_taken``, or for a connection gone
     /// by the time a write ended.
@@ -179,6 +185,15 @@ struct PeerShared {
             troubled(library, why);
         }
     }
+    /// ``name`` of ``library`` was written here; told when nothing could be before
+    /// (``FetchTable::failing``, ``Link::keeps_again``).
+    void kept(const std::string& library, const std::string& name)
+    {
+        if (fetches.kept(library, name) && keeps_again) {
+            keeps_again(library);
+        }
+    }
+    std::function<void(const std::string& library)> keeps_again;
     /// Something of ``library`` that was not asked for may be now (``not_kept``
     /// let go of): every connection asks for what is missing.
     std::function<void(const std::string& library)> fetch_again;

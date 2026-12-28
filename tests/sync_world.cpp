@@ -10,7 +10,10 @@
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/sync/snapshot.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
+#include <seventhslide/sync/snapshot_file.hpp>
+#include <seventhslide/sync/state_storage.hpp>
+#include <seventhslide/sync/store_labels.hpp>
 
 #include "random_edits.hpp"
 #include "test_qt_app.hpp"
@@ -28,7 +31,7 @@
 #include <exception>
 #include <functional>
 #include <iomanip>
-#include <limits>
+#include <chrono>
 #include <mutex>
 #include <random>
 #include <regex>
@@ -277,7 +280,6 @@ constexpr auto k_causes = std::to_array<CauseRow>({
     {Cause::LetGoNeeded, "LetGoNeeded", "prune (L1: nothing irreversible)"},
     {Cause::AppliedDiffer, "AppliedDiffer", "engine"},
     {Cause::NotJoined, "NotJoined", "E5 / join"},
-    {Cause::Apart, "Apart", "E5 / join"},
     {Cause::RecordsDiffer, "RecordsDiffer", "engine"},
     {Cause::TroubleLeft, "TroubleLeft", "L1"},
     {Cause::RefusedHonest, "RefusedHonest", "L2 / gate"},
@@ -411,6 +413,26 @@ public:
                && std::ranges::any_of(s_.lives[life->second].machines, editor);
     }
 
+    /// Whether ``n`` is to hold what counts of ``folder``: the newest snapshot only where
+    /// those there leave out a file it holds. One counts there as it does for the engine:
+    /// with all its parts, and while its writer may write.
+    [[nodiscard]] bool wanted(const NodeRead& n, const std::string& folder) const
+    {
+        if (folder != "snapshot_index" && folder != "snapshot_parts") {
+            return true;
+        }
+        seventhslide::sync::FileCounts here;
+        for (const auto& [path, counts] : n.store.snapshot_files) {
+            if (!writes(parts_of(path).machine, false) || !has_parts(n, path)) {
+                continue;
+            }
+            for (const auto& [machine, files] : counts) {
+                here[machine] = std::max(here[machine], files);
+            }
+        }
+        return newest_files_.empty() || seventhslide::sync::of_use(newest_files_, here);
+    }
+
     /// Whether a live store holds a whole copy of ``path``.
     [[nodiscard]] bool held_live(const std::string& path) const
     {
@@ -486,6 +508,16 @@ public:
     }
 
 private:
+    /// Whether ``n`` holds every part of the snapshot at ``path`` whole.
+    [[nodiscard]] static bool has_parts(const NodeRead& n, const std::string& path)
+    {
+        const auto parts = n.store.snapshot_parts.find(path);
+        return parts == n.store.snapshot_parts.end() || std::ranges::all_of(parts->second, [&](const auto& sha256) {
+            const auto it = n.store.files.find("snapshot_parts/" + sha256);
+            return it != n.store.files.end() && it->second;
+        });
+    }
+
     /// The newest whole snapshot a live store holds, and its parts.
     void newest_snapshot()
     {
@@ -508,6 +540,10 @@ private:
             const auto it = s_.nodes[i].store.snapshot_parts.find(newest_);
             if (it != s_.nodes[i].store.snapshot_parts.end()) {
                 newest_parts_.insert(it->second.begin(), it->second.end());
+            }
+            const auto files = s_.nodes[i].store.snapshot_files.find(newest_);
+            if (files != s_.nodes[i].store.snapshot_files.end()) {
+                newest_files_ = files->second;
             }
         }
     }
@@ -612,6 +648,7 @@ private:
     std::vector<const Call*> drops_;
     std::string newest_;
     std::set<std::string> newest_parts_;
+    seventhslide::sync::FileCounts newest_files_;
 };
 
 std::string join_words(const std::vector<std::string>& words, std::string_view between = ", ")
@@ -720,6 +757,9 @@ std::vector<Finding> judge(const WorldState& state)
                     continue;
                 }
             }
+            if (!j.wanted(n, p.folder)) {
+                continue;
+            }
             stores_differ = true;
             add(Cause::StoresDiffer, n.name, path,
                 it != n.store.files.end() ? "held, not whole" : (n.store.unreadable.empty() ? "" : n.store.unreadable));
@@ -790,11 +830,11 @@ std::vector<Finding> judge(const WorldState& state)
             if (n.unsent) {
                 add(Cause::AppliedDiffer, n.name, "unsent", "");
             }
-            if (!n.not_applied.empty()) {
-                add(Cause::AppliedDiffer, n.name, "not applied", join_words(n.not_applied, "; "));
+            if (!n.refused.empty()) {
+                add(Cause::AppliedDiffer, n.name, "refused", join_words(n.refused));
             }
-            if (!n.waiting_on.empty()) {
-                add(Cause::AppliedDiffer, n.name, "waiting on", join_words(n.waiting_on));
+            if (!n.waits.empty()) {
+                add(Cause::AppliedDiffer, n.name, "waits", join_words(n.waits));
             }
         }
     }
@@ -803,9 +843,6 @@ std::vector<Finding> judge(const WorldState& state)
         const auto& n = state.nodes[i];
         if (!n.joined) {
             add(Cause::NotJoined, n.name, "", n.problem);
-        }
-        if (n.apart) {
-            add(Cause::Apart, n.name, "", "");
         }
     }
 
@@ -819,6 +856,10 @@ std::vector<Finding> judge(const WorldState& state)
             const auto& other = state.nodes[joined[b]];
             if (!other.library || other.applied != first.applied) {
                 continue;
+            }
+            if (other.state.records != first.state.records || other.state.values != first.state.values
+                || other.state.deletes != first.state.deletes) {
+                add(Cause::RecordsDiffer, other.name, "state", "against " + first.name);
             }
             int said = 0;
             for (const auto& d : order::compare(*first.library, *other.library)) {
@@ -1145,7 +1186,8 @@ struct World::Impl {
         }
         NodeTimes times;
         times.snapshot_after = script.snapshot_after;
-        times.prune_every_ms = script.prune_every_sync ? 0 : std::numeric_limits<qint64>::max() / 4;
+        times.now_and_then_ms =
+            script.prune_every_sync ? 0 : std::chrono::milliseconds(std::chrono::hours(24 * 365)).count();
         times.join_wait_ms = script.config.join_wait_ms;
         for (int i = 0; i < script.nodes; ++i) {
             Slot slot;
@@ -1293,7 +1335,6 @@ struct World::Impl {
         REQUIRE(reply->value("ok", false));
         REQUIRE(founded->has_value());
         admin = (*founded)->admin;
-        l->share_everything();
         f.state = Slot::State::Member;
         f.machines.push_back(l->machine());
         follow_library(f);
@@ -1338,7 +1379,7 @@ struct World::Impl {
             }
             follow_library(s);
             auto* l = lib(s);
-            if (script.config.move_join_clocks && l != nullptr && !l->report().joined
+            if (script.config.move_join_clocks && l != nullptr && !l->report().arrived
                 && s.host->join_looks() > s.join_looks_moved) {
                 s.join_looks_moved = s.host->join_looks();
                 s.host->clock().advance(ms(script.config.join_wait_ms));
@@ -1394,7 +1435,7 @@ struct World::Impl {
         case EventKind::Edit: {
             const auto at = pick(e.target, [&](const Slot& s) {
                 auto* l = lib(s);
-                return member(s) && l->report().joined && l->report().arrived;
+                return member(s) && l->report().shared;
             });
             if (!at) {
                 return "skipped: no computer has the library to edit";
@@ -1442,7 +1483,7 @@ struct World::Impl {
             if (e.wait && !wait_for(
                               [&] {
                                   const auto* l = lib(s);
-                                  return l != nullptr && l->report().joined && l->report().arrived;
+                                  return l != nullptr && l->report().shared;
                               },
                               within(ms(30000)))) {
                 held += ", not arrived in time";
@@ -1940,8 +1981,21 @@ struct World::Impl {
         return cut;
     }
 
+    /// What the library in ``db`` holds of what was synced.
+    static seventhslide::sync::ReplicatedState whole_state(Database& db)
+    {
+        seventhslide::sync::StateStorage storage(db);
+        auto out = storage.load();
+        std::set<seventhslide::sync::RecordId> records;
+        for (const auto& [id, record] : out.records) {
+            records.insert(id);
+        }
+        storage.load_values(out, records);
+        return out;
+    }
+
     /// A store read through a plain folder store.
-    static StoreRead read_store(const std::filesystem::path& root)
+    static StoreRead read_store(const std::filesystem::path& root, const std::string& uid)
     {
         StoreRead out;
         // Whether ``check`` says so, and throws nothing.
@@ -1954,6 +2008,8 @@ struct World::Impl {
         };
         try {
             seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root));
+            const auto list = seventhslide::sync::read_members(store, uid);
+            const auto key_of = [&list](const std::string& machine) { return list.find(machine)->key; };
             for (const auto& name : store.entries()) {
                 const auto path = "members/" + name.machine + "/" + std::to_string(name.sequence);
                 const bool whole =
@@ -1970,7 +2026,12 @@ struct World::Impl {
                 for (const auto& m : store.machines(kind)) {
                     for (const auto n : store.sequences(kind, m)) {
                         out.files[std::string(folder) + "/" + m + "/" + std::to_string(n)] = is_whole([&] {
-                            (void)seventhslide::sync::unseal(store.read(kind, m, n), "a file");
+                            const auto text = store.read(kind, m, n);
+                            if (kind == Numbered::Changes) {
+                                (void)seventhslide::sync::read_change_file(uid, {m, n}, key_of(m), text);
+                            } else {
+                                (void)seventhslide::sync::unseal(text, "a log entry");
+                            }
                             return true;
                         });
                     }
@@ -1982,9 +2043,9 @@ struct World::Impl {
             for (const auto& name : store.snapshots()) {
                 const auto path = "snapshot_index/" + name.machine + "/" + std::to_string(name.files);
                 out.files[path] = is_whole([&] {
-                    const auto index = seventhslide::sync::snapshot_index_from_json(
-                        seventhslide::sync::unseal(store.read_snapshot(name), "a snapshot").body);
-                    out.snapshot_files[path] = index.files;
+                    const auto index = seventhslide::sync::read_snapshot_index(uid, name, key_of(name.machine),
+                                                                               store.read_snapshot(name));
+                    out.snapshot_files[path] = seventhslide::sync::counts_in(index);
                     auto& parts = out.snapshot_parts[path];
                     for (const auto& p : index.parts) {
                         parts.push_back(p.sha256);
@@ -2044,23 +2105,25 @@ struct World::Impl {
                 const auto listed = state.listed.find(n.machine);
                 n.live = listed != state.listed.end() && !listed->second.removed;
                 const auto report = l->report();
-                n.joined = report.joined;
-                n.apart = report.apart;
+                n.joined = report.shared;
                 n.unsent = report.unsent;
                 n.problem = report.problem;
-                n.not_applied = report.not_applied;
-                for (const auto& w : report.waiting_on) {
-                    n.waiting_on.push_back(w.machine);
+                for (const auto& r : report.refused) {
+                    n.refused.push_back(r.machine);
                 }
-                n.applied = report.applied;
+                for (const auto& [machine, last] : report.waits) {
+                    n.waits.push_back(machine);
+                }
+                n.applied = report.held;
                 n.trouble = s.host->node().link().trouble(uid);
-                n.store = read_store(l->root());
+                n.store = read_store(l->root(), uid);
                 if (auto* db = window(s); db != nullptr && n.joined) {
                     auto library = order::state_of(*db);
                     const auto counter = library.value(order::Aspect::Counter, "-", "-");
                     n.counter = counter.empty() ? 0 : std::atoll(counter.c_str());
                     library.forget(order::Aspect::Counter);  // every computer edits
                     n.library = std::move(library);
+                    n.state = whole_state(*db);
                 }
             }
             state.nodes.push_back(std::move(n));

@@ -6,6 +6,7 @@
 #include <exception>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -31,12 +32,16 @@ enum class Flush { None, InOrder, Full };
 
 #if defined(_WIN32)
 
-/// Flush the file at ``path`` to the disk.
-[[nodiscard]] bool sync_path(const std::filesystem::path& path)
+/// Flush the file at ``path``, always onto the disk.
+[[nodiscard]] bool sync_path(const std::filesystem::path& path, Flush /*flush*/ = Flush::Full)
 {
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                              FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
+    HANDLE file = INVALID_HANDLE_VALUE;
+    const bool open = detail::patiently([&] {
+        file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+        return file != INVALID_HANDLE_VALUE;
+    });
+    if (!open) {
         return false;
     }
     const bool ok = FlushFileBuffers(file) != 0;
@@ -100,6 +105,9 @@ using detail::patiently;
     return error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS ? NewFile::There : NewFile::Failed;
 }
 
+/// Windows begins by itself.
+void begin_to_write(const std::filesystem::path& /*path*/) {}
+
 [[nodiscard]] bool remove_regular_file(const std::filesystem::path& path)
 {
     return patiently([&] {
@@ -135,14 +143,28 @@ using detail::patiently;
     return sync_fd(fd);
 }
 
-[[nodiscard]] bool sync_path(const std::filesystem::path& path)
+/// Flush the file at ``path``, as ``flush`` says.
+[[nodiscard]] bool sync_path(const std::filesystem::path& path, Flush flush = Flush::Full)
 {
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         return false;
     }
-    const bool ok = sync_fd(fd);
+    const bool ok = flush == Flush::Full ? sync_fd(fd) : order_fd(fd);
     return ::close(fd) == 0 && ok;
+}
+
+/// Have the disk begin to write the file at ``path``, and not wait: the flush of
+/// the first of many files then finds a place for them all, where each would else
+/// be flushed after a place was found for it alone.
+void begin_to_write([[maybe_unused]] const std::filesystem::path& path)
+{
+#if defined(__linux__)
+    if (const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC); fd >= 0) {
+        (void)::sync_file_range(fd, 0, 0, SYNC_FILE_RANGE_WRITE);  // the flush tells what fails
+        ::close(fd);
+    }
+#endif
 }
 
 /// Flush the folder ``dir``, where a rename into it lives. False only when the
@@ -407,6 +429,38 @@ NewFile write_new_file_atomically(const std::filesystem::path& path, std::string
 NewFile write_one_of_many_files(const std::filesystem::path& path, std::string_view contents)
 {
     return write_then_place(path, contents, Flush::InOrder, FileAccess::Default);
+}
+
+std::vector<NewFile> write_new_files_atomically(std::span<const NewFileText> files)
+{
+    std::vector<std::filesystem::path> temps;  // empty: could not be written
+    temps.reserve(files.size());
+    for (const auto& file : files) {
+        temps.push_back(write_own_temp(file.path, file.contents, Flush::None, FileAccess::Default)
+                            .value_or(std::filesystem::path()));
+        if (!temps.back().empty()) {
+            begin_to_write(temps.back());
+        }
+    }
+    std::vector<NewFile> out;
+    std::set<std::filesystem::path> folders;
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        out.push_back(NewFile::Failed);
+        if (temps[i].empty()) {
+            continue;
+        }
+        if (sync_path(temps[i], Flush::InOrder)) {
+            out.back() = place_file(temps[i], files[i].path, detail::Placement::Best);
+        }
+        remove_quietly(temps[i]);  // gone already, unless it was not placed
+        if (out.back() == NewFile::Written) {
+            folders.insert(files[i].path.parent_path());
+        }
+    }
+    for (const auto& folder : folders) {
+        (void)flush_folder(folder);  // the files are in place either way
+    }
+    return out;
 }
 
 bool flush_folder([[maybe_unused]] const std::filesystem::path& dir)

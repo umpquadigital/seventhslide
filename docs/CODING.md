@@ -74,6 +74,9 @@ when Preview is on, a Preview side. Each side is a `StackRuntime`.
   `SEVENTHSLIDE_UPDATE_SCHEMA=1`.
 - Every new table, and every new reference from one row to another, is added
   to `db/sync_tables.hpp`. Tests fail if one is missing.
+- A sync can hold the library for seconds (`OpenLibrary::held`): then a save is
+  refused at once, and what was typed stays (`AppDialog.saves`). What the app
+  writes to the library by itself goes through `OpenLibrary::once_free`.
 - Readers don't keep fallbacks for names that nothing writes any more
   (`tools/retired_names.py`).
 

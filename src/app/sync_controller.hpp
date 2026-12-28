@@ -113,15 +113,16 @@ class SyncController : public QObject {
     Q_PROPERTY(QVariantMap openLibrary READ openLibrary NOTIFY stateChanged)
     /// Each synced library's state by registry id: ``state`` ("starting",
     /// "uptodate", "sending", "downloading", "joining", "waiting", "paused",
-    /// "blocked" (waiting on changes from a computer this one does not accept),
+    /// "blocked" (what is still to come is on no computer connected),
     /// "earlier" (shared by an earlier version, which this one does not sync
     /// with: to be put online again, or joined again),
     /// "missing" (files no connected computer has), "elsewhere" (files not here
     /// that a connected computer is itself still getting), "full" (over its size
     /// limit: files not syncing), "problem", "removed" (off the list, or
     /// never let on it: ``sync::Members::turned_away``)), ``trouble`` (shown
-    /// as a warning: "problem", "earlier", "removed", "full", "missing",
-    /// "blocked"), ``text`` (for the operator),
+    /// as a warning: "problem", "earlier", "removed", "full", "missing", and
+    /// "waiting" or "blocked" once that has lasted a day), ``text`` (for the
+    /// operator),
     /// ``viewOnly``, ``active`` (something under way now: a sync, a file going
     /// either way), ``arriving`` (joined here, and not all of it here yet:
     /// it cannot be opened, and the bar shows it coming), ``progress`` (how
@@ -130,10 +131,9 @@ class SyncController : public QObject {
     /// library's, as the list of libraries has it), ``missing`` (how many
     /// files no computer has),
     /// ``elsewhere`` (how many are on their way to another computer),
-    /// ``tooLarge`` (what is too large to sync, in words, whatever the state;
-    /// the state is "problem" for it once nothing passing outranks it) and
-    /// ``snapshotProblem`` (why no snapshot is written, in words, likewise,
-    /// below ``tooLarge``). ``joinedAgain``, of an "earlier" one: the library
+    /// ``snapshotProblem`` (why no snapshot is written, in words, whatever the
+    /// state; the state is "problem" for it once nothing passing outranks
+    /// it). ``joinedAgain``, of an "earlier" one: the library
     /// that came of it is here too.
     Q_PROPERTY(QVariantMap libraryStates READ libraryStates NOTIFY stateChanged)
     /// The libraries an earlier version shared that the window is yet to tell
@@ -190,6 +190,9 @@ public:
         /// How often the libraries look for an edit in the window
         /// (``link::LibrarySync::Options``; tests look more often).
         int edit_check_ms = 1000;
+        /// How long another computer leaves a library out until that is said
+        /// (``link::Reach::Options``; tests wait less).
+        int left_out_ms = 60000;
     };
 
     SyncController(SessionFacade& facade, Options options, QObject* parent = nullptr);
@@ -303,6 +306,9 @@ signals:
     void stateChanged();
     void workingChanged();
     void finished(const QString& action, const QVariantMap& result);
+    /// Something a sync did that the operator is to know, and that is no failure.
+    /// Not while something is live (``tell``).
+    void noticed(const QString& message);
 
 private:
     struct Held;
@@ -349,8 +355,10 @@ private:
     /// for its media (``Link::has_all_of``). A file no computer has does not
     /// hold it back.
     [[nodiscard]] bool all_here(const Held& held) const;
-    /// Mark ``held`` as joined here and not all arrived, or no longer.
-    void mark_arriving(Held& held, bool arriving);
+    /// ``held``, joined here, is marked as not all here (``arriving_mark``) no more.
+    void all_arrived(Held& held);
+    /// Library ``id``'s name on the list of libraries; empty when it is not there.
+    [[nodiscard]] QString name_of(const std::string& id) const;
     /// Mark ``held`` as its member list has this computer: only viewing it
     /// (``viewing_mark``), or not.
     void mark_viewing(Held& held);
@@ -386,13 +394,18 @@ private:
     [[nodiscard]] bool views_only(const std::string& id) const;
     /// Why a signage machine's invite is not joined here, in words.
     [[nodiscard]] static QString signage_invite_here();
-    /// The open library changed, or its list did: read-only for a viewer,
-    /// and the pause.
+    /// The open library changed, its list did, or its sync said something:
+    /// read-only for a viewer, held while a sync holds it long, and the pause.
     void follow_open_library();
     /// Hold syncing back while something is live, and let it go on a moment
     /// after, when the operator wants that.
     void follow_live();
     void let_live_go();
+    /// ``noticed`` of ``message``, now or once nothing is live: a message over the
+    /// window has the keys that drive the show.
+    void tell(const QString& message);
+    /// What waited to be told is told ``live_grace_ms`` after the last live item.
+    void follow_untold();
     /// ``stateChanged`` soon, once, however many things changed.
     void changed();
     /// Keep ``settings``, have the node follow them (``apply``) and say so;
@@ -440,6 +453,8 @@ private:
     /// Syncing is held back for what is live, or was a moment ago.
     bool live_held_ = false;
     QTimer live_grace_;
+    QStringList untold_;
+    QTimer untold_wait_;
     /// The open library's files arrived since the window was last told, told
     /// together a moment after the first: they often come many at once.
     std::vector<std::string> arrived_;

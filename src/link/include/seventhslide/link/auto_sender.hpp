@@ -23,7 +23,7 @@
 //
 // It sends nothing until this computer has caught up with the library: a
 // sync turn has ended with nothing more of it on its way from the computers
-// that hold it (``Link::caught_up``), or none but this one holds it. It is
+// that hold it (``Link::has_all_of``), or none but this one holds it. It is
 // caught up no longer once no computer that holds the library is connected,
 // and catches up again before it sends again. So a computer switched off, or
 // away, for a week does not push its old copy before it has the others'

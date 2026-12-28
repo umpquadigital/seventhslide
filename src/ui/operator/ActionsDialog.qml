@@ -13,6 +13,8 @@ import "../js/Reorder.js" as Reorder
 AppDialog {
     id: root
 
+    saves: true
+
     required property ShowConsole show
     property var itemId: -1
     /// The row is a section's header.

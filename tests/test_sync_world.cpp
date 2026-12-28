@@ -9,7 +9,7 @@
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/peer.hpp>
 #include <seventhslide/sync/member_list.hpp>
-#include <seventhslide/sync/sync_engine.hpp>
+#include <seventhslide/sync/sync_pass.hpp>
 #include <seventhslide/sync/sync_store.hpp>
 
 #include "fault_store.hpp"
@@ -158,12 +158,12 @@ Judged seen_in(const std::set<int>& rounds, bool drop, int count = 3)
 std::string described(const seventhslide::link::LibrarySync::Report& r)
 {
     std::ostringstream out;
-    out << "joined " << r.joined << ", arrived " << r.arrived << ", applied {";
-    for (const auto& [m, n] : r.applied) {
+    out << "arrived " << r.arrived << ", shared " << r.shared << ", holds {";
+    for (const auto& [m, n] : r.held) {
         out << " " << m << ":" << n;
     }
-    out << " }, files applied " << r.files_applied << ", waiting on " << r.waiting_on.size() << ", not applied "
-        << r.not_applied_count << ", problem \"" << r.problem << "\", last sync "
+    out << " }, files applied " << r.files_applied << ", waits for " << r.waits.size() << ", refused "
+        << r.refused.size() << ", problem \"" << r.problem << "\", last sync "
         << r.last_sync.toString(Qt::ISODateWithMs).toStdString();
     return out.str();
 }
@@ -268,6 +268,33 @@ TEST_CASE("The judge finds each cause", "[world]")
         CHECK(finds(judge(s), Cause::StoresDiffer, "node1", "log/m9/1"));
         CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node1", "snapshot_index/m9/3"));
     }
+    SECTION("what a computer with a snapshot as good does without")
+    {
+        auto s = in_step();
+        s.nodes[0].store.files["snapshot_index/m1/3"] = true;
+        s.nodes[0].store.snapshot_files["snapshot_index/m1/3"] = {{"m0", 2}, {"m1", 1}};
+        for (const int i : {1, 2}) {
+            s.nodes[i].store.files["snapshot_index/m0/3"] = true;
+            s.nodes[i].store.snapshot_files["snapshot_index/m0/3"] = {{"m0", 2}, {"m1", 1}};
+        }
+        INFO(said(judge(s)));
+        CHECK(judge(s).empty());
+        s.nodes[2].store.snapshot_files["snapshot_index/m0/3"] = {{"m0", 3}};
+        CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "snapshot_index/m1/3"));
+        CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node1"));
+        // One that lacks a part, or whose writer is removed, is not as good.
+        s.nodes[2] = s.nodes[1];
+        s.nodes[2].name = "node2";
+        s.nodes[2].machine = "m2";
+        CHECK(judge(s).empty());
+        s.nodes[2].store.snapshot_parts["snapshot_index/m0/3"] = {"5e1f"};
+        CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "snapshot_index/m1/3"));
+        CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node1"));
+        s.nodes[2].store.files["snapshot_parts/5e1f"] = true;
+        CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node2"));
+        s.listed["m0"].removed = true;
+        CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "snapshot_index/m1/3"));
+    }
     SECTION("change files every store let go of, applied by none of its snapshots")
     {
         auto s = in_step();
@@ -295,29 +322,29 @@ TEST_CASE("The judge finds each cause", "[world]")
         s.nodes[1].unsent = true;
         CHECK(finds(judge(s), Cause::AppliedDiffer, "node1", "unsent"));
         s = in_step();
-        s.nodes[1].not_applied = {"changes/m0/2: no such record"};
-        CHECK(finds(judge(s), Cause::AppliedDiffer, "node1", "not applied"));
+        s.nodes[1].refused = {"m0"};
+        CHECK(finds(judge(s), Cause::AppliedDiffer, "node1", "refused"));
         s = in_step();
-        s.nodes[1].waiting_on = {"m0"};
-        CHECK(finds(judge(s), Cause::AppliedDiffer, "node1", "waiting on"));
+        s.nodes[1].waits = {"m0"};
+        CHECK(finds(judge(s), Cause::AppliedDiffer, "node1", "waits"));
         // Only once the stores are alike.
         s.nodes[0].store.files.erase("log/m0/1");
         CHECK_FALSE(finds(judge(s), Cause::AppliedDiffer, "node1"));
     }
-    SECTION("a member not joined, or apart")
+    SECTION("a member not joined")
     {
         auto s = in_step();
         s.nodes[2].joined = false;
         CHECK(finds(judge(s), Cause::NotJoined, "node2"));
-        s = in_step();
-        s.nodes[2].apart = true;
-        CHECK(finds(judge(s), Cause::Apart, "node2"));
     }
     SECTION("records that differ, the counter never compared")
     {
         auto s = in_step();
         s.nodes[2].library->values[{order::Aspect::Rows, "songs", "1"}] = "Amazing grace";
         CHECK(finds(judge(s), Cause::RecordsDiffer, "node2"));
+        s = in_step();
+        s.nodes[2].state.records[{"songs", "1"}].touches = {{"m0", 1}};
+        CHECK(finds(judge(s), Cause::RecordsDiffer, "node2", "state"));
         // Each two compared, not only each against the first.
         s = in_step();
         s.nodes[1].library->values[{order::Aspect::Rows, "songs", "1"}] = "Amazing grace";
@@ -663,8 +690,10 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
     // that time alone does not end it before the test does.
     script.config.move_join_clocks = false;
     script.config.join_wait_ms = 5000;
-    // The founder lets go of what a snapshot holds after every sync.
+    // The founder lets go of what a snapshot holds after every sync, and writes
+    // one once it holds what it was put online with and two edits.
     script.prune_every_sync = true;
+    script.snapshot_after = 3;
     script.events = {
         {.kind = EventKind::Edit},
         {.kind = EventKind::Edit},
@@ -679,23 +708,20 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
     auto& joiner = world.host(1);
     auto* at_founder = founder.library(uid);
     REQUIRE(at_founder != nullptr);
-    REQUIRE(wait_until([&] { return at_founder->report().arrived; }, world.left()));
-    for (std::size_t i = 0; i < 3; ++i) {
-        REQUIRE(world.apply(i));
-    }
-
-    // Each edit sent, then a snapshot written by hand, and the founder's
-    // change files let go of.
+    REQUIRE(wait_until([&] { return at_founder->report().shared; }, world.left()));
+    // Each edit sent, in a file of its own, then the founder's change files that
+    // its snapshot holds let go of.
+    const auto written = std::chrono::steady_clock::now();
     const auto root = *founder.root(uid);
     auto window = Database::open_file(seventhslide::library::database_file(root));
-    REQUIRE(wait_until([&] { return window.query_int("SELECT COUNT(*) FROM sync_outbox", 1) == 0 && !at_founder->busy(); },
-                       world.left()));
+    for (std::size_t i = 0; i < 3; ++i) {
+        REQUIRE(world.apply(i));
+        REQUIRE(wait_until(
+            [&] { return window.query_int("SELECT COUNT(*) FROM sync_outbox", 1) == 0 && !at_founder->busy(); },
+            world.left()));
+    }
     FolderStore store(seventhslide::library::sync_root(root));
     const auto machine = at_founder->machine();
-    const auto written = std::chrono::steady_clock::now();
-    seventhslide::sync::SyncEngine(window, store, seventhslide::library::media_root(root),
-                                   founder.node().identity(uid))
-        .snapshot();
     const auto snapshots = store.snapshots();
     REQUIRE(snapshots.size() == 1);
     const auto index = "snapshot_index/" + snapshots.front().machine + "/" + std::to_string(snapshots.front().files);
@@ -710,9 +736,6 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
             return false;
         },
         world.left()));
-    // The snapshot came from outside the library's thread: the link learns
-    // of it as it does of what that thread writes, once it is read.
-    at_founder->files().refresh(&founder.node(), [&founder, uid] { founder.node().link().library_changed(uid); });
     auto& plan = founder.faults();
     std::optional<Call> vouched;
     REQUIRE(wait_until(
@@ -778,16 +801,17 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
     REQUIRE(at_joiner_store.snapshots().empty());
     REQUIRE(store.dropped_through(machine) > 0);
     const auto before = described(at_joiner->report());
-    REQUIRE_FALSE(at_joiner->report().joined);
 
-    // Its wait to join passes, again each time it looks.
-    const auto t0 = QDateTime::currentDateTimeUtc();
+    // Its wait to join passes, again each time it looks. A sync may have ended before it was
+    // connected to the founder: this is one after.
+    const auto syncs = std::make_shared<int>(0);
+    QObject::connect(at_joiner, &seventhslide::link::LibrarySync::turn_ended, [syncs] { ++*syncs; });
     int looks = joiner.join_looks();
     joiner.clock().advance(scaled(script.config.join_wait_ms));
     const bool joined = wait_until(
         [&] {
             const auto r = at_joiner->report();
-            if (r.joined && r.last_sync.isValid() && r.last_sync >= t0) {
+            if (*syncs > 0 && r.end == seventhslide::sync::Outcome::End::Arriving) {
                 return true;
             }
             if (joiner.join_looks() > looks) {
@@ -804,7 +828,7 @@ TEST_CASE("Joining early, with no snapshot, after the others let go of their cha
     std::cout << "Early join, before its wait passed: " << before << "\n";
     std::cout << "Early join, while the snapshot was held: " << during << "; link busy " << busy_during
               << "; held on the thread its own read was: " << (held->thread == vouched->thread) << "\n";
-    // Joined with nothing: nothing applied, not arrived, nothing wrong.
+    // It synced with nothing: nothing applied, not arrived, nothing wrong.
     REQUIRE(still_held);
     REQUIRE(joined);
     CHECK_FALSE(report_during.arrived);
@@ -872,7 +896,7 @@ TEST_CASE("Worlds of computers, seeded", "[.world]")
         // Before it sizes anything: with a snapshot as seldom as the app
         // writes one.
         auto usual = script_of(r.seed);
-        usual.snapshot_after = seventhslide::sync::k_snapshot_after;
+        usual.snapshot_after = 200;
         World world(usual);
         const auto at_default = world.run();
         again << "seed " << r.seed << " failed " << failed << " of " << repeat << " again; with snapshot_after "

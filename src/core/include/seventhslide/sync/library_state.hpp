@@ -69,8 +69,8 @@ namespace seventhslide::sync {
 struct SendWith {
     /// The media files at ``paths`` ("images/a.png"), one or more, as they are on the
     /// disk, by path; without those that are not there or cannot be read. Such a one is
-    /// not declared, so the others miss it; it is tried again with the next work that
-    /// is sent.
+    /// not declared, so the others miss it; it is tried again at each sync, and
+    /// declared by itself if need be.
     std::function<std::map<std::string, db::MediaDigest>(const std::set<std::string>& paths)> read_media;
     /// Writes and signs a file.
     std::function<WrittenFile(const FileChanges&)> write;

@@ -61,8 +61,9 @@ QtObject {
     /// The operator wants to pick a library folder; pass it to attachLibrary.
     signal attachAsked()
     /// A name is needed (``title`` says for what, starting from ``initial``):
-    /// ``act`` is to run with the one given, trimmed.
-    signal nameAsked(string title, string acceptLabel, string initial, var act)
+    /// ``act`` is to run with the one given, trimmed. It ``saves`` in the library
+    /// (``AppDialog.saves``).
+    signal nameAsked(string title, string acceptLabel, string initial, bool saves, var act)
     /// The library or profile in use changed.
     signal settingsReplaced()
     /// An invite is needed to join a synced library: the card edits
@@ -114,7 +115,7 @@ QtObject {
     }
 
     function askNewLibrary() {
-        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New library"),
+        state.nameAsked(qsTr("New library"), qsTr("Create"), qsTr("New library"), false,
                         name => state._addLibrary(() => state.session.libraries.createLibrary(name)))
     }
 
@@ -149,7 +150,7 @@ QtObject {
     }
 
     function askRenameLibrary() {
-        state.nameAsked(qsTr("Rename library"), qsTr("Rename"), String(state.selectedLibrary.name),
+        state.nameAsked(qsTr("Rename library"), qsTr("Rename"), String(state.selectedLibrary.name), false,
                         name => state.libraryError(
                             state.session.libraries.renameLibrary(state.selectedLibraryId, name)))
     }
@@ -210,7 +211,7 @@ QtObject {
     }
 
     function askNewProfile() {
-        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New profile"),
+        state.nameAsked(qsTr("New profile"), qsTr("Create"), qsTr("New profile"), true,
                         name => state._addProfile(() => state.session.profiles.createProfile(name)))
     }
 
@@ -219,7 +220,7 @@ QtObject {
     }
 
     function askRenameProfile() {
-        state.nameAsked(qsTr("Rename profile"), qsTr("Rename"), state.selectedProfile?.name ?? "",
+        state.nameAsked(qsTr("Rename profile"), qsTr("Rename"), state.selectedProfile?.name ?? "", true,
                         name => state.libraryError(
                             state.session.profiles.renameProfile(state.selectedProfileId, name)))
     }

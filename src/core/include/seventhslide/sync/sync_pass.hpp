@@ -179,6 +179,9 @@ struct Outcome {
     /// large the one with the most is.
     FileCounts in_snapshots;
     std::int64_t snapshot_bytes = 0;
+    /// A file here, of the store or a media file to be declared, could not be read
+    /// just now and was passed over: a sync a while later is to try again.
+    bool unread = false;
 };
 
 class SyncPass {
@@ -196,6 +199,10 @@ public:
     /// Syncs once. It throws nothing: ``Outcome`` says what failed. On one
     /// thread.
     [[nodiscard]] Outcome run(const Heard& heard);
+
+    /// What it writes from the next sync on says that ``name`` wrote it. Between
+    /// syncs, on their thread.
+    void set_computer_name(std::string name);
 
 private:
     struct State;

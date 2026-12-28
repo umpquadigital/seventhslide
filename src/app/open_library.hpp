@@ -23,14 +23,19 @@
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/output_config.hpp>
 
+#include <QObject>
+#include <QPointer>
+#include <QScopeGuard>
 #include <QString>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace seventhslide::app {
@@ -98,6 +103,23 @@ public:
     /// Make the open library's connection refuse every write, or take them
     /// again. Throws ``db::DatabaseError`` when the connection cannot be set.
     void set_read_only(bool read_only);
+    /// A sync holds the library for longer than the window can stand still (a
+    /// joined snapshot, or many changes): until it does not, a write here waits
+    /// only a moment for it, and then fails, saying that the library is busy.
+    [[nodiscard]] bool held() const noexcept { return held_; }
+    /// Let go of, what waited for it (``once_free``) is done at once.
+    void set_held(bool held);
+    /// Do ``work`` now, or while the library is held once it is not: for what ends
+    /// work already done (an import's rows), and must not fail for a sync. Not done
+    /// once ``owner`` is gone. It is done before the library closes, at the latest.
+    void once_free(QObject* owner, std::function<void()> work);
+    /// For the scope of what it returns, a write waits as long as it does while the
+    /// library is not held: what is written now or never.
+    [[nodiscard]] auto wait_in_full()
+    {
+        set_wait(false);
+        return qScopeGuard([this] { set_wait(held_); });
+    }
     /// Start switching style profiles over ``songs`` and the live ``outputs``,
     /// and make sure one profile is active (not on a read-only library). Call
     /// once the outputs are loaded.
@@ -163,6 +185,8 @@ public:
     void set_last_error(QString message) { last_error_ = std::move(message); }
 
 private:
+    void set_wait(bool brief);
+
     std::unique_ptr<library::DestinationStore> destination_store_;
     std::unique_ptr<library::AudioMixStore> audio_mix_store_;
     std::unique_ptr<library::ConsoleStore> console_store_;
@@ -176,6 +200,8 @@ private:
     std::unique_ptr<db::StyleProfileRepository> profiles_;
     std::unique_ptr<db::StyleProfileService> profile_service_;
     bool read_only_ = false;
+    bool held_ = false;
+    std::vector<std::pair<QPointer<QObject>, std::function<void()>>> waiting_;
     bool beside_another_ = false;
 
     std::filesystem::path media_root_;

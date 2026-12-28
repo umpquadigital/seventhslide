@@ -192,6 +192,7 @@ ModalWindow {
         title: arrangementNamePrompt.mode === "new" ? qsTr("New arrangement")
                                                      : qsTr("Rename arrangement")
         placeholder: qsTr("Arrangement name")
+        saves: false
         acceptLabel: arrangementNamePrompt.mode === "new" ? qsTr("Create") : qsTr("Rename")
         onAccepted: songEditState.submitArrangementName(arrangementNamePrompt.mode,
                                                         arrangementNamePrompt.value)

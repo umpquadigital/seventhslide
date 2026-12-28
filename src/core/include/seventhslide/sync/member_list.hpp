@@ -284,6 +284,9 @@ namespace seventhslide::sync {
 
 /// The entries' format. An entry of another format is refused.
 inline constexpr int k_member_format = 6;
+/// The form of an invite. An earlier SeventhSlide's names none. Raised together with
+/// ``k_member_format``, as a join entry carries its invite.
+inline constexpr int k_invite_format = 1;
 
 enum class Role { Editor, Viewer, Signage };
 
@@ -708,6 +711,9 @@ public:
     /// Whether the computer with ``key`` wrote an entry here that rests on a lost one: it
     /// had that.
     [[nodiscard]] bool had_lost(const crypto::PublicKey& key) const;
+    /// Whether ``entry``, one as it was written, is lost here: damaged, or not there though
+    /// another rests on it.
+    [[nodiscard]] bool lacks(std::string_view entry) const;
     /// Why it cannot be read now, in words for people naming the folder or
     /// file; empty when it can.
     [[nodiscard]] const std::string& unreadable() const noexcept { return why_; }
@@ -814,9 +820,11 @@ std::optional<std::vector<LetGo>> set_aside_lost(SyncStore& store, std::string_v
 /// withdrawn, nor run out by this computer's clock. The soonest to run out first.
 [[nodiscard]] std::vector<InviteMade> waiting_invites(const Members& list);
 
-/// How many change files of each computer in ``list`` ``store`` holds, from
-/// the first with none missing, those let go of as old counting as held.
-[[nodiscard]] std::map<std::string, std::int64_t> files_here(SyncStore& store, const Members& list);
+/// How many change files of each computer in ``list`` are here, from the first
+/// with none missing: those the library holds (``held``: ``counts_held``), those
+/// let go of as old, and those that ``store`` has after them.
+[[nodiscard]] std::map<std::string, std::int64_t> files_here(SyncStore& store, const Members& list,
+                                                             const std::map<std::string, std::int64_t>& held);
 
 /// Writing entries to this computer's own place in the store, under its
 /// machine id in the library (``me``). Each call writes one entry, numbered

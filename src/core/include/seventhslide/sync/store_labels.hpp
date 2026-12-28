@@ -59,7 +59,10 @@ public:
         bool operator()(const SnapshotName& a, const SnapshotName& b) const { return older(a, b); }
     };
 
-    /// ``on_damaged`` is told of each change file before it is set aside.
+    /// ``on_damaged`` is told of each damaged change file before it is set aside.
+    /// With none, it is left where it is, and read again at each look: for one
+    /// that reads beside the library's sync, which first keeps the number of one of
+    /// this computer's own.
     StoreLabels(SyncStore& store, std::function<void(const FileId&)> on_damaged)
         : store_(store)
         , vouches_(store)
@@ -75,6 +78,11 @@ public:
     [[nodiscard]] const std::map<SnapshotName, Snapshot, Older>& snapshots() const noexcept { return snapshots_; }
     /// The change files that say what no computer takes, and why.
     [[nodiscard]] const std::map<FileId, std::string>& refused() const noexcept { return refused_; }
+    /// Whether the last look left a damaged change file where it is.
+    [[nodiscard]] bool left_damaged() const noexcept { return left_damaged_; }
+    /// Whether a change file, a snapshot or a part of one could not be read since the last
+    /// look began: it is read again at the next.
+    [[nodiscard]] bool unread() const noexcept { return unread_; }
     /// Whether the label of every snapshot in the store is here.
     [[nodiscard]] bool knows_every_snapshot() const noexcept { return knows_every_snapshot_; }
     [[nodiscard]] Vouches& vouches() noexcept { return vouches_; }
@@ -112,6 +120,8 @@ private:
     std::map<SnapshotName, Snapshot, Older> snapshots_;
     std::map<FileId, std::string> refused_;
     bool knows_every_snapshot_ = false;
+    bool left_damaged_ = false;
+    bool unread_ = false;
 };
 
 }  // namespace seventhslide::sync

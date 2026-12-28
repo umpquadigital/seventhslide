@@ -57,6 +57,11 @@ Window {
     }
 
     Component.onCompleted: Modals.overLive = true
+    Binding {
+        target: Modals
+        property: "libraryHeld"
+        value: root.session.libraryHeld
+    }
 
     OperatorKey {
         sequences: ["Right", "Down", "PgDown"]
@@ -543,6 +548,24 @@ Window {
         target: root.show.outputSettings
         function onCanvasFitted(message) {
             canvasFittedDialog.ask(message)
+        }
+    }
+
+    // What a sync did to a library that its operator is to know.
+    AppDialog {
+        id: syncNoticeDialog
+        objectName: "syncNoticeDialog"
+        property list<string> messages: []
+        title: qsTr("This library has changed")
+        blurb: syncNoticeDialog.messages.join("\n\n")
+        acknowledge: true
+    }
+
+    Connections {
+        target: root.sync
+        function onNoticed(message) {
+            syncNoticeDialog.messages = [...(syncNoticeDialog.open ? syncNoticeDialog.messages : []), message]
+            syncNoticeDialog.open = true
         }
     }
 }

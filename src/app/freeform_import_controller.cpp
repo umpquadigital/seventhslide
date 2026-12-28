@@ -513,7 +513,11 @@ try {
             plan->discard_staged();
         }
         QMetaObject::invokeMethod(
-            this, [this, id, plan, cancelled] { commit(id, plan, cancelled); }, Qt::QueuedConnection);
+            this,
+            [this, id, plan, cancelled] {
+                open_library_.once_free(this, [this, id, plan, cancelled] { commit(id, plan, cancelled); });
+            },
+            Qt::QueuedConnection);
     });
     return id;
 } catch (const std::exception& ex) {

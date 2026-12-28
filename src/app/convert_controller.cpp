@@ -447,7 +447,9 @@ void ConvertController::write(qint64 conversion_id)
     conversion->writing = true;
     conversion->job_id = tools_.jobs().start(
         std::move(spec), this,
-        [this, conversion_id](const ToolJob& job) { on_written(conversion_id, job); });
+        [this, conversion_id](const ToolJob& job) {
+            library_.once_free(this, [this, conversion_id, job] { on_written(conversion_id, job); });
+        });
     emit jobsChanged();
 }
 

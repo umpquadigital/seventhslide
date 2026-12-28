@@ -65,6 +65,11 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
         // Until the store here changes (``store_changed``).
         fetches_.say(uid, this, name, FetchTable::Said::NotYet);
         return;
+    case Put::Damaged:
+        emit refused(QString::fromStdString(taken.why));
+        fetches_.say(uid, this, name, FetchTable::Said::Damaged);
+        came_damaged(uid, name);
+        return;
     case Put::Bad:
         // By name and sender, as the other ``refused`` do not say: what a test
         // of many computers judges by.
@@ -86,8 +91,54 @@ void Peer::not_taken(const std::string& uid, const std::string& name, const Take
     }
 }
 
-void Peer::not_let_in(const std::string& uid, const std::string& name, const sync::MemberList& by)
+void Peer::came_damaged(const std::string& uid, const std::string& name)
 {
+    using std::chrono::milliseconds;
+    const LibraryState::Damaged once{shared_.now(), milliseconds(shared_.try_again_ms)};
+    if (const auto [it, first] = state_[uid].damaged.try_emplace(name, once); !first) {
+        const milliseconds longest = std::chrono::hours(1);
+        const milliseconds wait = std::min(it->second.wait * 2, longest);
+        it->second = {once.since, std::max(wait, milliseconds(shared_.unanswered_ms))};
+    }
+}
+
+void Peer::ask_damaged_again()
+{
+    const auto now = shared_.now();
+    std::vector<std::string> ask;
+    for (auto& [uid, st] : state_) {
+        bool any = false;
+        std::erase_if(st.damaged, [&](auto& each) {
+            auto& [name, came] = each;
+            if (now - came.since < came.wait) {
+                return false;
+            }
+            if (!fetches_.lift(uid, this, name, FetchTable::Said::Damaged)) {
+                return true;  // asked for since, and not damaged then
+            }
+            came.since = now;
+            any = true;
+            if (is_member(name) && st.their_have && st.their_have->ends.empty()) {
+                st.their_have->ends = std::exchange(st.their_have->ends_after_damage, {});
+            }
+            return false;
+        });
+        if (any) {
+            ask.push_back(uid);
+        }
+    }
+    for (const auto& uid : ask) {
+        want_more(uid);
+    }
+}
+
+void Peer::entry_not_taken(const std::string& uid, const std::string& name, const Taken& taken,
+                           const sync::MemberList& by)
+{
+    if (taken.put != Put::NotYet) {
+        not_taken(uid, name, taken);
+        return;
+    }
     const auto* lib = library(uid);
     if (lib == nullptr) {
         return;
@@ -102,81 +153,91 @@ void Peer::not_let_in(const std::string& uid, const std::string& name, const syn
     }
 }
 
-void Peer::take_entry(const SyncedLibrary& lib, const std::string& name, std::function<void(const sync::Gate&)> check,
-                      std::function<void(sync::SyncStore&)> keep, bool shared_log)
+void Peer::take_admin_key(const SyncedLibrary& lib, const json& m)
 {
+    const auto fingerprint = text_of(m, "fingerprint");
+    const auto name = item("admin_key", fingerprint);
+    auto text = std::make_shared<const std::string>(text_of(m, "text"));
     // Gated by the list as the worker reads it: by every entry put before
     // this one, through any connection. ``by``: that list.
     auto by = std::make_shared<sync::MemberList>();
     put_entry(
         lib, name,
-        [uid = lib.uid, vouches = lib.vouches, check = std::move(check), keep = std::move(keep),
-         by](sync::SyncStore& store) {
+        [uid = lib.uid, fingerprint, text, by](sync::SyncStore& store) {
             return put(
                 [&] {
                     *by = sync::member_list(store, uid);
-                    return gate_of(vouches.get(), *by);
+                    return gate_of(nullptr, *by);
                 },
-                check, [&](const sync::Gate&) { keep(store); });
+                [&](const sync::Gate& gate) { gate.admin_key(fingerprint, *text); },
+                [&](const sync::Gate&) { store.write_admin_key(fingerprint, *text); });
         },
-        shared_log, [this, uid = lib.uid, name, by](const Taken& taken) {
-            if (taken.put == Put::NotYet) {
-                not_let_in(uid, name, *by);
-            } else {
-                not_taken(uid, name, taken);
-            }
-        });
+        [this, uid = lib.uid, name, by](const Taken& taken) { entry_not_taken(uid, name, taken, *by); });
 }
 
-void Peer::put_entry(const SyncedLibrary& lib, const std::string& name, std::function<Taken(sync::SyncStore&)> work,
-                     bool shared_log, std::function<void(const Taken&)> not_kept)
+bool Peer::begin_to_store(const SyncedLibrary& lib, const std::string& name)
 {
     // Sent only in answer to a want (``serve``), and put once: anything else
     // is let by.
     if (!asked(lib.uid, name)) {
-        return;
+        return false;
     }
     // Still fetched, until put, whether or not this connection lasts that
     // long, or pauses: the link's once it is gone (``FetchTable::release_all``).
     state_[lib.uid].requested.erase(name);
     fetches_.storing(lib.uid, name, this, shared_.now());
-    lib.files->put(
-        std::move(work), &shared_.context,
-        [this, here = QPointer(this), shared = &shared_, uid = lib.uid, name, shared_log,
-         not_kept = std::move(not_kept)](const Taken& taken) {
-            shared->fetches.stored(uid, name);
-            // This connection is gone, or shares the library no more.
-            if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
-                const auto& told = shared_log ? shared->logged : shared->stored;
-                if (taken.kept() && told) {
-                    told(uid);
-                }
-                // As ``Peer::not_taken`` has it.
-                if (taken.put == Put::Ours) {
-                    shared->not_kept(uid, name, taken.why);
-                } else if (!taken.kept() && shared->fetch_again) {
-                    shared->fetch_again(uid);  // another may have it
-                }
-                return;
+    return true;
+}
+
+void Peer::put_entry(const SyncedLibrary& lib, const std::string& name, std::function<Taken(sync::SyncStore&)> work,
+                     std::function<void(const Taken&)> not_kept)
+{
+    if (begin_to_store(lib, name)) {
+        lib.files->put(std::move(work), &shared_.context, hear_of(lib.uid, name, false, std::move(not_kept)));
+    }
+}
+
+std::function<void(const Taken&)> Peer::hear_of(const std::string& uid, const std::string& name, bool shared_log,
+                                                std::function<void(const Taken&)> not_kept)
+{
+    return [this, here = QPointer(this), shared = &shared_, uid, name, shared_log,
+            not_kept = std::move(not_kept)](const Taken& taken) {
+        shared->fetches.stored(uid, name);
+        if (taken.put == Put::Stored) {
+            shared->kept(uid, name);
+        }
+        // This connection is gone, or shares the library no more.
+        if (!here || closed_ || failing_ || !allowed_.contains(uid)) {
+            const auto& told = shared_log ? shared->logged : shared->stored;
+            if (taken.kept() && told) {
+                told(uid);
             }
-            contained([&] {
-                if (taken.kept()) {
-                    // The log changes nothing the gate lets in by: no
-                    // ``store_changed``.
-                    if (shared_log) {
-                        logged_.insert(uid);
-                    } else {
-                        store_changed(uid);
-                    }
+            // As ``Peer::not_taken`` has it.
+            if (taken.put == Put::Ours) {
+                shared->not_kept(uid, name, taken.why);
+            } else if (!taken.kept() && shared->fetch_again) {
+                shared->fetch_again(uid);  // another may have it
+            }
+            return;
+        }
+        contained([&] {
+            if (taken.kept()) {
+                // The log changes nothing the gate lets in by: no
+                // ``store_changed``.
+                if (shared_log) {
+                    logged_.insert(uid);
                 } else {
-                    not_kept(taken);
+                    store_changed(uid);
                 }
-                got(uid, name, taken.kept() ? Got::Stored : Got::NotHere);
-                // Once for every entry the same read let be told.
-                tell_stored_soon();
-                check_next();
-            });
+            } else {
+                not_kept(taken);
+            }
+            got(uid, name, taken.kept() ? Got::Stored : Got::NotHere);
+            // Once for every entry the same read let be told.
+            tell_stored_soon();
+            check_next();
         });
+    };
 }
 
 void Peer::take_log(const SyncedLibrary& lib, const json& m)
@@ -187,19 +248,14 @@ void Peer::take_log(const SyncedLibrary& lib, const json& m)
         malformed("a shared log entry that is not one");
     }
     auto text = std::make_shared<const std::string>(text_of(m, "text"));
-    take_entry(
-        lib, item("log", machine, n), [machine, n, text](const sync::Gate& gate) { gate.log_entry(machine, n, *text); },
-        [machine, n, text](sync::SyncStore& store) { store.write(sync::Numbered::Log, machine, n, *text); }, true);
-}
-
-void Peer::take_admin_key(const SyncedLibrary& lib, const json& m)
-{
-    const auto fingerprint = text_of(m, "fingerprint");
-    auto text = std::make_shared<const std::string>(text_of(m, "text"));
-    take_entry(
-        lib, item("admin_key", fingerprint),
-        [fingerprint, text](const sync::Gate& gate) { gate.admin_key(fingerprint, *text); },
-        [fingerprint, text](sync::SyncStore& store) { store.write_admin_key(fingerprint, *text); }, false);
+    const auto name = item("log", machine, n);
+    if (!begin_to_store(lib, name)) {
+        return;
+    }
+    auto by = std::make_shared<sync::MemberList>();
+    auto not_kept = [this, uid = lib.uid, name, by](const Taken& taken) { entry_not_taken(uid, name, taken, *by); };
+    lib.files->put_log({machine, n, std::move(text), by, hear_of(lib.uid, name, true, std::move(not_kept))},
+                       &shared_.context);
 }
 
 void Peer::take_file(const SyncedLibrary& lib, std::string machine, std::int64_t number,
@@ -224,7 +280,7 @@ void Peer::take_file(const SyncedLibrary& lib, std::string machine, std::int64_t
 void Peer::check_next()
 {
     // The member entries that came before a file may let its writer in: it is
-    // checked once they are written (``take_entry`` checks on), by the list
+    // checked once they are written (``hear_of`` checks on), by the list
     // that holds them. The files of a library keep their order; another's
     // are checked meanwhile.
     const auto entries_coming = [this](const std::string& uid) {
@@ -270,12 +326,9 @@ void Peer::check_next()
                         // Each part here is kept a while longer: this one
                         // is about to name it.
                         std::int64_t bytes = 0;
-                        const auto parts = gate.snapshot({file.machine, file.number}, *file.text).parts;
-                        if (parts.size() > k_most_parts) {
-                            out.taken = {Put::Bad, "A sync snapshot names more parts than any library has ("
-                                                       + std::to_string(parts.size()) + ")"};
-                            return out;
-                        }
+                        out.label = std::make_shared<const sync::SnapshotLabel>(
+                            gate.snapshot_label({file.machine, file.number}, *file.text));
+                        const auto& parts = out.label->parts;
                         for (const auto& part : parts) {
                             if (!store->keep_part(part.sha256)) {
                                 out.parts_absent.emplace(part.sha256, part.size);
@@ -295,7 +348,7 @@ void Peer::check_next()
                         }
                         return out;
                     }
-                    for (const auto& digest : gate.read_change_file(file.machine, file.number, *file.text).media) {
+                    for (const auto& digest : gate.changes({file.machine, file.number}, *file.text).label.media) {
                         std::error_code ec;
                         if (!std::filesystem::exists(media / digest.path, ec)) {
                             out.absent.push_back(digest);
@@ -303,6 +356,14 @@ void Peer::check_next()
                     }
                 } catch (const sync::NotYet& ex) {
                     out.taken = {Put::NotYet, ex.what()};
+                } catch (const sync::DamagedFile& ex) {
+                    out.taken = {Put::Damaged, ex.what()};
+                } catch (const sync::RefusedFile& ex) {
+                    // A change file is kept all the same, as every computer has it
+                    // so: the library's sync says whose it is.
+                    if (file.snapshot) {
+                        out.taken = {Put::Bad, ex.what()};
+                    }
                 } catch (const std::exception& ex) {
                     out.taken = {Put::Bad, ex.what()};
                 }
@@ -365,7 +426,7 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
         // Kept once its parts are; it stays this connection's to fetch
         // meanwhile.
         fetches_.move(file.library, name, this, FetchTable::Stage::Held, shared_.now());
-        st.waiting.push_back({file.machine, file.number, file.text, std::move(checked.parts_absent)});
+        st.waiting.push_back({file.machine, file.number, file.text, checked.label, std::move(checked.parts_absent)});
         how = Got::Held;
         settle_waiting(file.library);
     } else if (taken.kept()) {
@@ -407,8 +468,8 @@ void Peer::file_checked(const Arrived& file, FileCheck checked)
     check_next();
 }
 
-void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string& machine, std::int64_t number,
-                      std::shared_ptr<const std::string> text)
+void Peer::store_file(const SyncedLibrary& lib, const std::string& machine, std::int64_t number,
+                      std::shared_ptr<const std::string> text, std::shared_ptr<const sync::SnapshotLabel> snapshot)
 {
     const auto uid = lib.uid;
     const auto name = item(snapshot ? StoreFile::Snapshot : StoreFile::Change, machine, number);
@@ -420,14 +481,14 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
     // once it is done.
     auto gone = std::make_shared<std::map<std::string, std::int64_t>>();
     lib.files->put(
-        [vouches = lib.vouches, snapshot, machine, number, text, gone](sync::SyncStore& store) {
+        [snapshot, machine, number, text, gone](sync::SyncStore& store) {
             // Checked at the gate already: there already (or a change file
             // let go of here meanwhile) is had; the disk is this computer's.
-            const auto taken = put_checked([&] {
+            return put_checked([&] {
                 if (snapshot) {
                     // Each part once more, kept a while longer: housekeeping
                     // may have let one go since it was found here.
-                    for (const auto& part : sync::snapshot_index_label(sync::unseal(*text, "A sync snapshot").body).parts) {
+                    for (const auto& part : snapshot->parts) {
                         if (!store.keep_part(part.sha256)) {
                             gone->emplace(part.sha256, part.size);
                         }
@@ -439,25 +500,16 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
                     store.write(sync::Numbered::Changes, machine, number, *text);
                 }
             });
-            if (!gone->empty() || taken.put != Put::Stored) {
-                return taken;
-            }
-            // Before the window hears it is stored, so what it vouches for is
-            // let in when asked for next.
-            if (vouches) {
-                if (snapshot) {
-                    vouches->stored(sync::SnapshotName{machine, number});
-                } else {
-                    vouches->stored(machine, number);
-                }
-            }
-            return taken;
         },
         &shared_.context,
-        [this, here = QPointer(this), shared = &shared_, uid, name, machine, number, text, gone](const Taken& taken) {
+        [this, here = QPointer(this), shared = &shared_, uid, name, machine, number, text, snapshot,
+         gone](const Taken& taken) {
             const StoreOutcome out{taken, std::move(*gone)};
             --shared->storing;
             const bool written = out.gone.empty() && out.taken.kept();
+            if (written && out.taken.put == Put::Stored) {
+                shared->kept(uid, name);
+            }
             const bool gone_here = !here || closed_ || failing_ || !allowed_.contains(uid);
             // A part gone: fetched again over this connection, and the index
             // waits for it as before, while the fetch is still its own. Anything
@@ -487,12 +539,16 @@ void Peer::store_file(const SyncedLibrary& lib, bool snapshot, const std::string
                 heard_answer();
                 auto& st = state_[uid];
                 if (again) {
-                    st.waiting.push_back({machine, number, text, out.gone});
+                    st.waiting.push_back({machine, number, text, snapshot, out.gone});
                     want_media(uid);
                     return;
                 }
                 if (written) {
                     store_changed(uid);
+                    if (snapshot && out.taken.put == Put::Had) {
+                        // There, though this computer cannot read it.
+                        fetches_.say(uid, this, name, FetchTable::Said::Missing);
+                    }
                 } else {
                     not_taken(uid, name, out.taken);
                 }
@@ -526,7 +582,7 @@ void Peer::settle_pending(const std::string& uid)
         }
         // What has not come is owed: fetched on, over any connection.
         owe(uid, *it);
-        store_file(*lib, false, it->machine, it->number, it->text);
+        store_file(*lib, it->machine, it->number, it->text, nullptr);
         it = st.pending.erase(it);
     }
     hold_until_next();
@@ -597,14 +653,11 @@ void Peer::store_held()
         // longer than this connection: it is gone before the write is done.
         ++shared_.storing;
         lib->files->put(
-            [vouches = lib->vouches, held = std::exchange(st.pending, {})](sync::SyncStore& store) {
+            [held = std::exchange(st.pending, {})](sync::SyncStore& store) {
                 bool any = false;
                 for (const auto& file : held) {
                     try {
                         store.write(sync::Numbered::Changes, file.machine, file.number, *file.text);
-                        if (vouches) {
-                            vouches->stored(file.machine, file.number);
-                        }
                         any = true;
                     } catch (const std::exception&) {
                         // There already (come through another connection), or

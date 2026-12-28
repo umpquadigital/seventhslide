@@ -2,6 +2,7 @@
 // computers on one network, here this computer's loopback address, each
 // announcing to the others' discovery ports.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <seventhslide/link/discovery.hpp>
@@ -9,8 +10,10 @@
 #include <seventhslide/link/tls.hpp>
 
 #include "link_test_helpers.hpp"
+#include "store_file_helpers.hpp"
 #include "test_wait.hpp"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSslSocket>
@@ -106,7 +109,7 @@ void join(Computer& joiner, Computer& church, const MemberLog::Founded& founded,
     REQUIRE(settle({&church, &joiner}));
     INFO("church closed: " << why(church) << "; joiner closed: " << why(joiner));
     REQUIRE(church.list().find(joiner.me.machine) != nullptr);
-    joiner.engine.join(church.uid);
+    joiner.joins();
     joiner.sync();
 }
 
@@ -403,7 +406,7 @@ TEST_CASE("Computers of a library on one network find each other, one connection
 
     // A change on the laptop reaches the office.
     laptop.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
-    REQUIRE(laptop.sync().changes_sent == 1);
+    REQUIRE(laptop.sync().sent.size() == 1);
     REQUIRE(settle({&church, &laptop, &office}));
     CHECK(office.sync().files_applied >= 1);
     CHECK(office.text("SELECT key FROM songs WHERE title = 'Amazing Grace'") == "A");
@@ -586,7 +589,7 @@ TEST_CASE("A file two computers have is fetched from one of them", "[discovery]"
     const auto founded = put_online(church);
     church.put_file("videos/big.mp4", std::string(3 * 256 * 1024 + 7, 'v'));
     church.db.exec("INSERT INTO video_files (filename, display_name) VALUES ('big.mp4', 'Big')");
-    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(church.sync().sent.size() == 1);
     join(server, church, founded, Role::Viewer);
     REQUIRE(server.file("videos/big.mp4").size() == 3 * 256 * 1024 + 7);
 
@@ -612,8 +615,7 @@ TEST_CASE("A file two computers have is fetched from one of them", "[discovery]"
         INFO(path);
         CHECK(through.size() == 1);
     }
-    laptop.engine.join(church.uid);
-    CHECK(laptop.sync().files_applied == 2);
+    CHECK(laptop.joins().files_applied == 2);
     seventhslide::test::check_same_records(laptop.db, church.db);
 }
 
@@ -801,6 +803,181 @@ TEST_CASE("A computer reaching out for an invite stops only for the library that
     CHECK(wait_until([&] { return ready_peers(church) == 1; }));
 }
 
+TEST_CASE("A computer that had the library's list when its join was cut off is let in by any that holds the library",
+          "[discovery]")
+{
+    Computer church{"church", "Church PC"};
+    Computer server{"server", "Church server"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    join(server, church, founded, Role::Viewer);
+    for (auto* c : {&church, &server}) {
+        c->members().set_addresses({"127.0.0.1:" + std::to_string(c->port())});
+        c->changed();
+    }
+    REQUIRE(settle({&church, &server}));
+    const auto invite =
+        seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded.admin));
+    church.changed();
+    REQUIRE(settle({&church, &server}));
+    laptop.share(church.uid);
+    laptop.members().join(invite);
+    laptop.reread();
+    const auto file = laptop.root.path / "addresses.json";
+    {
+        Reach before(laptop.link, file, quick_reach());
+        before.check();
+        CHECK(before.unheard(laptop.me.machine));
+        drop_all({&laptop, &church, &server});
+    }
+    REQUIRE_FALSE(laptop.list().founded());
+
+    // The list came, and the connection ended before the church had the laptop's join.
+    copy_member_entries(church.store, laptop.store);
+    laptop.reread();
+    REQUIRE(laptop.list().find(laptop.me.machine) != nullptr);
+    REQUIRE(church.list().find(laptop.me.machine) == nullptr);
+    REQUIRE(server.list().find(laptop.me.machine) == nullptr);
+    Reach reach(laptop.link, file, quick_reach());
+    CHECK(reach.unheard(laptop.me.machine));
+
+    SECTION("by the one that invited it, and it is offered no more")
+    {
+        server.link.remove_library(church.uid);
+        reach.start();
+        REQUIRE(wait_until([&] { return church.list().find(laptop.me.machine) != nullptr; }));
+        REQUIRE(settle({&church, &laptop}));
+        CHECK(laptop.joins().files_applied == 1);
+        CHECK(wait_until([&] { return !reach.unheard(laptop.me.machine); }));
+        CHECK_FALSE(Reach(laptop.link, file, quick_reach()).unheard(laptop.me.machine));
+        drop_all({&laptop, &church});
+        REQUIRE(wait_until([&] { return ready(laptop, church); }));
+        CHECK(laptop.link.peer_with(church.key())->joining().empty());
+    }
+    SECTION("by another, the one that invited it being off")
+    {
+        church.link.remove_library(church.uid);
+        reach.start();
+        REQUIRE(wait_until([&] { return server.list().find(laptop.me.machine) != nullptr; }));
+        REQUIRE(settle({&server, &laptop}));
+        CHECK(laptop.joins().files_applied == 1);
+    }
+    SECTION("by none that the list has off it since")
+    {
+        // The church took the server off, and the laptop's list says so.
+        church.members().remove(server.me.machine, founded.admin);
+        copy_member_entries(church.store, laptop.store);
+        laptop.reread();
+        church.link.remove_library(church.uid);
+        laptop.link.connect_to("127.0.0.1", server.port(), server.key(), {{church.uid, laptop.join_entry()}});
+        REQUIRE(settle({&server, &laptop}));
+        const auto* peer = laptop.link.peer_with(server.key());
+        CHECK((peer == nullptr || !peer->libraries().contains(church.uid)));
+    }
+}
+
+TEST_CASE("A computer that joined through another is let in by one that was off, the other gone for good",
+          "[discovery]")
+{
+    Computer church{"church", "Church PC"};
+    Computer server{"server", "Church server"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    join(server, church, founded, Role::Editor);
+    church.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
+    church.changed();
+    REQUIRE(settle({&church, &server}));
+    const bool runs_out = GENERATE(false, true);
+    // The church is off as the laptop joins through the server, which then goes.
+    drop_all({&church, &server});
+    church.link.remove_library(church.uid);
+    const auto until = QDateTime::currentDateTimeUtc().addMSecs(seventhslide::test::scaled(runs_out ? 6000 : 600000));
+    const auto code = seventhslide::sync::read_invite(server.members().invite(
+        Role::Editor, until.toString(QStringLiteral("yyyy-MM-dd'T'HH:mm:ss'Z'")).toStdString(), founded.admin));
+    server.changed();
+    laptop.share(church.uid);
+    laptop.members().join(code);
+    laptop.reread();
+    auto options = quick_reach();
+    options.left_out_ms = 1000;
+    Reach reach(laptop.link, laptop.root.path / "addresses.json", options);
+    laptop.link.connect_to("127.0.0.1", server.port(), server.key(), {{church.uid, laptop.join_entry()}});
+    REQUIRE(wait_until([&] { return server.list().find(laptop.me.machine) != nullptr && laptop.list().founded(); }));
+    reach.check();
+    CHECK_FALSE(reach.unheard(laptop.me.machine));
+    drop_all({&laptop, &server});
+    server.link.remove_library(church.uid);
+    if (runs_out) {
+        REQUIRE(wait_until([&] { return QDateTime::currentDateTimeUtc() > until.addSecs(1); }));
+    }
+
+    church.share(church.uid);
+    REQUIRE(church.list().find(laptop.me.machine) == nullptr);
+    QElapsedTimer started;
+    started.start();
+    reach.start();
+    if (!runs_out) {
+        REQUIRE(wait_until([&] { return church.list().find(laptop.me.machine) != nullptr; }));
+        REQUIRE(wait_until([&] { return ready(laptop, church); }));
+        CHECK_FALSE(reach.left_out(laptop.me.machine));
+        return;
+    }
+    // Not said of one answer, which a computer gives as it starts, too.
+    CHECK(wait_until([&] { return reach.left_out(laptop.me.machine); }));
+    CHECK(started.elapsed() >= options.left_out_ms);
+    CHECK(church.list().find(laptop.me.machine) == nullptr);
+    // Nor is it tried again at once, each time.
+    const auto times = church.closed.size();
+    QElapsedTimer tried;
+    tried.start();
+    REQUIRE(wait_until([&] { return church.closed.size() >= times + 2; }));
+    CHECK(tried.elapsed() >= 1000);
+    if (GENERATE(false, true)) {
+        // It has the library off since, as the laptop hears from another.
+        server.members().remove(church.me.machine, founded.admin);
+        copy_member_entries(server.store, laptop.store);
+        laptop.changed();
+        CHECK(wait_until([&] { return !reach.left_out(laptop.me.machine); }));
+        return;
+    }
+    // The server came back, and told the church.
+    copy_member_entries(server.store, church.store);
+    church.changed();
+    REQUIRE(wait_until([&] { return ready(laptop, church); }));
+    CHECK(wait_until([&] { return !reach.left_out(laptop.me.machine); }));
+}
+
+TEST_CASE("A computer whose join another lost offers it again, though its invite ran out since", "[discovery]")
+{
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};
+    const auto founded = put_online(church);
+    church.members().set_addresses({"127.0.0.1:" + std::to_string(church.port())});
+    const auto until = QDateTime::currentDateTimeUtc().addMSecs(seventhslide::test::scaled(6000));
+    const auto code = church.members().invite(
+        Role::Editor, until.toString(QStringLiteral("yyyy-MM-dd'T'HH:mm:ss'Z'")).toStdString(), founded.admin);
+    church.changed();
+    join_through(laptop, church.uid, code, church.key(), church.port());
+    REQUIRE(settle({&church, &laptop}));
+    REQUIRE(church.list().find(laptop.me.machine) != nullptr);
+    drop_all({&church, &laptop});
+    church.link.remove_library(church.uid);
+    const auto join = seventhslide::sync::entry_name(laptop.join_entry());
+    seventhslide::test::write_file_bytes(church.root.path / "sync" / "members" / join.machine
+                                             / seventhslide::test::entry_file_name(join.sequence, join.digest),
+                                         "{");
+    REQUIRE(wait_until([&] { return QDateTime::currentDateTimeUtc() > until.addSecs(1); }));
+
+    church.share(church.uid, std::make_shared<seventhslide::sync::FolderStore>(church.root.path / "sync"));
+    const auto list = [&] { return church.link.files(church.uid)->view()->members; };
+    REQUIRE(list().lost());
+    Reach reach(laptop.link, laptop.root.path / "addresses.json", quick_reach());
+    reach.start();
+    REQUIRE(wait_until([&] { return list().now() != nullptr; }));
+    CHECK(list().now()->find(laptop.me.machine) != nullptr);
+    CHECK(wait_until([&] { return ready(laptop, church); }));
+}
+
 TEST_CASE("A computer that came by one of two invites is left to join before it is reached for the other",
           "[discovery]")
 {
@@ -876,7 +1053,7 @@ TEST_CASE("Connected some other way, a computer heard on the network moves there
         run_events_for(800);
         CHECK(laptop.closed.size() == 1);
         church.db.exec("UPDATE services SET name = 'Divine Service'");
-        REQUIRE(church.sync().changes_sent == 1);
+        REQUIRE(church.sync().sent.size() == 1);
         REQUIRE(settle({&church, &laptop}));
         CHECK(laptop.store.sequences(Numbered::Changes, "church").size() == 2);
     }
@@ -962,7 +1139,7 @@ TEST_CASE("Connected some other way, a computer heard on the network moves there
             QObject::connect(peer, &seventhslide::link::Peer::media_progress,
                              [&](const std::string&, const std::string&, std::int64_t) { came_over_the_new = true; });
         });
-        REQUIRE(church.sync().changes_sent == 1);
+        REQUIRE(church.sync().sent.size() == 1);
         REQUIRE(wait_until([&] { return laptop.file("videos/moved.mp4").size() == video.size(); }, 60000));
         REQUIRE(settle({&church, &laptop}));
         INFO("laptop closed: " << why(laptop));

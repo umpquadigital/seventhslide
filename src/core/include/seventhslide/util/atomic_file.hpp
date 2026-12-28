@@ -5,7 +5,9 @@
 
 #include <chrono>
 #include <filesystem>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace seventhslide::util {
 
@@ -50,6 +52,17 @@ enum class NewFile { Written, There, Failed };
 /// ``write_one_of_many_files`` put there. False when the disk failed or is
 /// full; a folder that cannot be opened or flushed at all is let be.
 [[nodiscard]] bool flush_folder(const std::filesystem::path& dir);
+
+/// A file to write new.
+struct NewFileText {
+    std::filesystem::path path;
+    std::string_view contents;
+};
+
+/// ``write_new_file_atomically`` for many small files, flushed together: for a
+/// hundred of them the disk takes little longer than for one. What came of each,
+/// in the order of ``files``.
+[[nodiscard]] std::vector<NewFile> write_new_files_atomically(std::span<const NewFileText> files);
 
 namespace detail {
 

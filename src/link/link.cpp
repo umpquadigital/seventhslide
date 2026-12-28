@@ -5,6 +5,8 @@
 #include "seventhslide/link/tls.hpp"
 #include "seventhslide/sync/member_list.hpp"
 
+#include "peer_internal.hpp"
+
 #include <QNetworkProxy>
 
 #ifdef Q_OS_WIN
@@ -89,12 +91,20 @@ Link::Link(sync::Identity me, QObject* parent)
     shared_.troubled = [this](const std::string& uid, const std::string& why) {
         emit troubled(uid, QString::fromStdString(why));
     };
+    shared_.keeps_again = [this](const std::string& uid) { emit keeps_again(uid); };
     shared_.fetch_again = shared_.part_free;
     shared_.stored = [this](const std::string& uid) {
         contained("The other computers were not told of all that was stored:", [&] { stored(uid); });
     };
     shared_.logged = [this](const std::string& uid) {
         contained("The other computers were not told of all that was stored:", [&] { logged(uid); });
+    };
+    shared_.waits_heard = [this](const std::string& uid) {
+        contained("The other computers were not told what is waited for:", [&] {
+            for (auto* peer : peers_) {
+                peer->waits_changed(uid);
+            }
+        });
     };
     shared_.part_stored = [this](const Peer* by, const std::string& uid, const std::string& sha256) {
         for (auto* other : peers_) {
@@ -181,9 +191,6 @@ void Link::add_library(SyncedLibrary library)
 {
     remove_library(library.uid);
     const auto uid = library.uid;
-    if (!library.vouches) {
-        library.vouches = std::make_shared<sync::Vouches>(*library.store);
-    }
     if (library.files == nullptr) {
         library.files = own_files_.insert_or_assign(uid, std::make_unique<LibraryStore>(uid, library.store))
                             .first->second.get();
@@ -192,35 +199,9 @@ void Link::add_library(SyncedLibrary library)
     for (auto* peer : peers_) {
         peer->library_added(uid);
     }
-    refresh_vouches(uid);
-}
-
-void Link::refresh_vouches(const std::string& uid)
-{
-    const auto lib = std::ranges::find(libraries_, uid, &SyncedLibrary::uid);
-    if (lib == libraries_.end()) {
-        return;
-    }
-    if (const auto running = refreshing_.find(uid); running != refreshing_.end()) {
-        running->second = true;  // once more when this one is done
-        return;
-    }
-    refreshing_[uid] = false;
-    run_off_thread(
-        this, shared_.files,
-        // ``store`` is held for as long as ``vouches`` reads it.
-        [store = lib->store, vouches = lib->vouches] {
-            vouches->refresh();
-            return true;
-        },
-        [this, uid](bool) {
-            const bool again = refreshing_[uid];
-            refreshing_.erase(uid);
-            fetch_more(uid);
-            if (again) {
-                refresh_vouches(uid);
-            }
-        });
+    // What its files say of themselves is read there: each connection says then what
+    // is here.
+    files(uid)->refresh(this, [this, uid] { library_changed(uid); });
 }
 
 void Link::remove_library(const std::string& uid)
@@ -231,6 +212,7 @@ void Link::remove_library(const std::string& uid)
     std::erase_if(libraries_, [&](const SyncedLibrary& lib) { return lib.uid == uid; });
     own_files_.erase(uid);
     shared_.owed_media.erase(uid);
+    shared_.heard_waits.erase(uid);
     shared_.fetches.forget(uid);
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
     share_media_soon();  // room, for the others' files
@@ -384,6 +366,7 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
     connect(peer, &Peer::refused, this, &Link::refused);
     connect(peer, &Peer::not_yet, this, &Link::not_yet);
     connect(peer, &Peer::opening_read, this, [this, peer] { emit opening_read(peer); });
+    connect(peer, &Peer::left_out, this, [this, peer](const std::string& uid) { emit left_out(peer, uid); });
     connect(peer, &Peer::update_asked, this,
             [this, peer](const std::string& version) { emit update_asked(peer, version); });
     connect(peer, &Peer::name_set, this, &Link::name_set);
@@ -397,9 +380,19 @@ Peer* Link::adopt(QSslSocket* socket, std::optional<crypto::PublicKey> expected,
                 emit signage_status(peer, uid, status, direct);
             });
     connect(peer, &Peer::progress, this, &Link::progress);
+    connect(peer, &Peer::heard, this, &Link::heard_from);
     connect(peer, &Peer::files_coming, this, &Link::files_coming);
     connect(peer, &Peer::closed, this, [this, peer](const QString& why) {
         std::erase(peers_, peer);
+        // A sync may have waited to hear what it has. By name: a sync that begins may
+        // share a library anew.
+        std::vector<std::string> uids;
+        for (const auto& lib : libraries_) {
+            uids.push_back(lib.uid);
+        }
+        for (const auto& uid : uids) {
+            emit heard_from(uid);
+        }
         // Back by another connection, it is introduced to the others again.
         if (peer->key()) {
             for (auto* other : peers_) {
@@ -472,8 +465,6 @@ void Link::keep_one(Peer* fresh)
 
 void Link::library_changed(const std::string& uid)
 {
-    // The engine's own change files and snapshots vouch too.
-    refresh_vouches(uid);
     // Every peer hears at once: the view holds what changed, so one taken
     // off the list is served nothing more from now.
     for (auto* peer : peers_) {
@@ -546,6 +537,13 @@ std::set<std::string> Link::media_going(const std::string& library) const
 std::string Link::trouble(const std::string& library) const
 {
     return shared_.fetches.trouble(library);
+}
+
+std::string Link::failing(const std::string& library) const
+{
+    const bool shared = std::ranges::any_of(
+        peers_, [&](const Peer* peer) { return peer->ready() && peer->libraries().contains(library); });
+    return shared ? shared_.fetches.failing(library) : std::string();
 }
 
 bool Link::nobody_has(const std::string& library, const std::string& path) const
@@ -807,34 +805,60 @@ bool Link::others_yet_to_say() const
     });
 }
 
-bool Link::caught_up(const std::string& library)
+bool Link::none_to_come(const std::string& library, bool records_only)
 {
+    const auto* files = this->files(library);
+    if (files == nullptr) {
+        return false;
+    }
+    // Nor while what is here is not known, or a record that came could not be kept.
+    // A media file that could not is missing, and holds nothing back; nor does the log.
+    const auto view = files->view();
+    if (view->members.now() == nullptr || !view->unlisted.empty() || !view->labeled || view->damaged
+        || shared_.fetches.has_trouble(library, {"media/", "log/"})) {
+        return false;
+    }
     bool told = false;
     for (auto* peer : peers_) {
         if (!peer->ready() || peer->is_closed()) {
             continue;
         }
-        if (peer->coming(library)) {
+        if (peer->coming(library, records_only)) {
             return false;
         }
-        told = told || (peer->holds_both(library) && peer->told(library));
+        told = told || (peer->holds_both(library) && peer->told(library) && !shared_.fetches.quiet(library, peer));
     }
     return told;
 }
 
+bool Link::settled(const std::string& library)
+{
+    return none_to_come(library, true);
+}
+
 bool Link::has_all_of(const std::string& library)
 {
-    bool told = false;
+    return none_to_come(library, false);
+}
+
+HeardOf Link::heard(const std::string& library)
+{
+    HeardOf out;
     for (auto* peer : peers_) {
-        if (!peer->ready() || peer->is_closed()) {
+        if (!peer->ready() || peer->is_closed() || !peer->libraries().contains(library)) {
             continue;
         }
-        if (peer->coming(library)) {
-            return false;
-        }
-        told = told || peer->told(library);
+        out.connected = out.connected || peer->holds_both(library);
+        out.yet_to_say = out.yet_to_say || peer->awaited(library);
+        peer->hear(library, out.heard);
     }
-    return told;
+    if (const auto waits = shared_.heard_waits.find(library); waits != shared_.heard_waits.end()) {
+        for (const auto& [by, counts] : waits->second) {
+            sync::raise(out.heard.waits, counts);
+        }
+    }
+    out.heard.settled = settled(library);
+    return out;
 }
 
 }  // namespace seventhslide::link

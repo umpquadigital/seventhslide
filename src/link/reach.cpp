@@ -71,6 +71,8 @@ Reach::Reach(Link& link, std::filesystem::path remembered, Options options, QObj
     soon_.setInterval(200);
     connect(&soon_, &QTimer::timeout, this, &Reach::check);
     connect(&link_, &Link::peer_ready, this, &Reach::reached);
+    connect(&link_, &Link::left_out, this,
+            [this](const Peer* peer, const std::string& uid) { leaves_out(*peer, uid); });
     connect(&link_, &Link::peer_closed, this, [this](Peer* peer, const QString& why) {
         const auto it = attempts_.find(peer);
         if (it != attempts_.end()) {
@@ -345,27 +347,127 @@ std::optional<std::string> Reach::to_try(const std::string& address, bool local_
     return it == addresses->end() ? std::string() : *it;
 }
 
+bool Reach::to_offer(const SyncedLibrary& lib, const sync::MemberList::Read& list, const sync::SignedInvite& invite,
+                     const std::string& fingerprint) const
+{
+    if (list.founded() && list.turned_away(lib.machine)) {
+        return false;
+    }
+    std::optional<bool> has;
+    if (const auto here = told_.find(lib.machine); here != told_.end()) {
+        if (const auto said = here->second.find(fingerprint); said != here->second.end()) {
+            has = said->second.has;
+        }
+    }
+    return sync::invite_expired(invite.invite) ? list.founded() && has == false : has != true;
+}
+
 std::vector<Joining> Reach::joining_through(const crypto::PublicKey& key) const
 {
     std::vector<Joining> out;
     for (const auto& lib : link_.libraries()) {
-        // Joined through nobody while its list cannot be read now
-        // (``sync::MemberList``).
+        // Joined through nobody while its list cannot be read now (``sync::MemberList``).
         const auto view = lib.files->view();
-        const auto* now = view->members.now();
-        if (now == nullptr || now->founded()) {
+        const auto* list = view->members.now();
+        if (list == nullptr
+            || (list->founded() && std::ranges::none_of(list->on_list(key), [](const auto* m) {
+                    return sync::holds_library(m->role);
+                }))) {
             continue;
         }
-        const auto invite = sync::own_invite(*now, lib.machine);
-        if (!invite || sync::invite_expired(invite->invite)) {
+        const auto invite = sync::own_invite(*list, lib.machine);
+        if (!invite || !to_offer(lib, *list, *invite, key.fingerprint())) {
             continue;
         }
         const auto names = [&](const sync::ComputerAddress& c) { return c.key == key; };
-        if (std::ranges::any_of(invite->invite.through, names) || (invite->invite.from && names(*invite->invite.from))) {
+        if (list->founded() || std::ranges::any_of(invite->invite.through, names)
+            || (invite->invite.from && names(*invite->invite.from))) {
             out.push_back({lib.uid, invite->entry});
         }
     }
     return out;
+}
+
+void Reach::follow_joins()
+{
+    bool moved = false;
+    for (const auto& lib : link_.libraries()) {
+        auto& told = told_[lib.machine];
+        const auto view = lib.files->view();
+        // One that left or was removed since has nothing to share.
+        std::erase_if(told, [&](const auto& each) {
+            return !each.second.has && std::ranges::none_of(view->members.known().members, [&](const auto& m) {
+                return !m.second.removed && sync::holds_library(m.second.role)
+                       && m.second.key.fingerprint() == each.first;
+            });
+        });
+        for (const auto* peer : link_.peers()) {
+            if (!peer->ready() || !peer->key()) {
+                continue;
+            }
+            const auto fingerprint = peer->key()->fingerprint();
+            const auto said = told.find(fingerprint);
+            if (said != told.end() && said->second.has) {
+                continue;
+            }
+            if (peer->has_own(lib.uid)) {
+                told[fingerprint] = {.has = true};
+            } else if (said != told.end() && peer->told(lib.uid)) {
+                told.erase(said);
+            } else if (said != told.end()) {
+                // Connected for another library.
+                said->second.lasts = said->second.since.elapsed() >= options_.left_out_ms;
+            }
+        }
+        if (std::ranges::any_of(told, [](const auto& each) { return each.second.has; })) {
+            moved = unheard_.erase(lib.machine) > 0 || moved;
+            continue;
+        }
+        // Without its list, nobody can have let this computer in yet. With it, that is
+        // not known from here.
+        const auto* now = view->members.now();
+        if (now != nullptr && !now->founded() && sync::own_invite(*now, lib.machine)) {
+            moved = unheard_.insert(lib.machine).second || moved;
+        }
+    }
+    if (moved) {
+        save();
+    }
+}
+
+void Reach::leaves_out(const Peer& peer, const std::string& library)
+{
+    const auto lib = std::ranges::find(link_.libraries(), library, &SyncedLibrary::uid);
+    const auto& key = peer.key();
+    if (lib == link_.libraries().end() || !key) {
+        return;
+    }
+    const auto view = lib->files->view();
+    if (std::ranges::none_of(view->members.known().on_list(*key),
+                             [](const auto* m) { return sync::holds_library(m->role); })) {
+        return;
+    }
+    auto& said = told_[lib->machine][key->fingerprint()];
+    if (said.has || !said.since.isValid()) {
+        said = {};
+        said.since.start();
+    }
+    said.lasts = said.since.elapsed() >= options_.left_out_ms;
+}
+
+bool Reach::left_out(const std::string& machine) const
+{
+    const auto here = told_.find(machine);
+    return here != told_.end()
+           && std::ranges::any_of(here->second, [](const auto& each) { return !each.second.has && each.second.lasts; });
+}
+
+void Reach::forget(const std::string& machine)
+{
+    told_.erase(machine);
+    if (unheard_.erase(machine) > 0) {
+        save();
+    }
 }
 
 void Reach::set_invite_addresses(const std::string& library, const std::string& invite, const std::string& expires,
@@ -403,6 +505,11 @@ std::vector<std::string> Reach::invite_addresses(const std::string& library, con
     return it == expected_.end() ? std::vector<std::string>{} : it->addresses;
 }
 
+bool Reach::came_by_invite(const Peer& peer) const
+{
+    return std::ranges::any_of(expected_, [&](const Expected& e) { return peer.invited_by(e.library) == e.invite; });
+}
+
 bool Reach::got_through(const Attempt& attempt, const Peer& peer)
 {
     if (!peer.ready()) {
@@ -411,7 +518,11 @@ bool Reach::got_through(const Attempt& attempt, const Peer& peer)
     // Reached out to for whoever was invited there: something else answering
     // (a computer of the library, or this one by its invite to another library) is no
     // reason to try again at once, in place of the connection there is.
-    return !attempt.fingerprint.empty() || peer.invited_by(attempt.library) == attempt.invite;
+    if (attempt.fingerprint.empty()) {
+        return peer.invited_by(attempt.library) == attempt.invite;
+    }
+    // Nor is one that has yet to let this computer in: it may close in a moment.
+    return !peer.libraries().empty() || came_by_invite(peer);
 }
 
 bool Reach::all_reached() const
@@ -493,6 +604,11 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
         }
         return w;
     };
+    const auto offer = [](Wanted& w, Joining joining) {
+        if (std::ranges::find(w.joining, joining.library, &Joining::library) == w.joining.end()) {
+            w.joining.push_back(std::move(joining));
+        }
+    };
     for (const auto& lib : link_.libraries()) {
         // Whom to dial, as the list is known; joining only by a list read now
         // (``sync::MemberList``).
@@ -502,25 +618,31 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
         // Signage machines never reach each other: neither holds anything
         // for the other.
         const bool signage_here = !list.holds_library(lib.machine) && list.find(lib.machine) != nullptr;
+        const auto* now = read.now();
+        const auto invite = now != nullptr ? sync::own_invite(*now, lib.machine) : std::nullopt;
         for (const auto& [machine, m] : list.members) {
             if (!m.removed && m.key.fingerprint() != fingerprint_
                 && !(signage_here && !sync::holds_library(m.role))) {
-                (void)want(m.key, m.addresses);
+                auto& w = want(m.key, m.addresses);
+                // Once the list has come, any computer that holds the library can let
+                // this one in: the one that made the invite may be off for days.
+                if (invite && sync::holds_library(m.role)
+                    && to_offer(lib, *now, *invite, m.key.fingerprint())) {
+                    offer(w, {lib.uid, invite->entry});
+                }
             }
         }
-        // Joining, while the library's own list has not come: through
-        // whoever the invite names, with the invite.
-        const auto* now = read.now();
-        const auto invite = now == nullptr || now->founded() ? std::nullopt : sync::own_invite(*now, lib.machine);
-        if (invite && !sync::invite_expired(invite->invite)) {
-            const Joining joining{lib.uid, invite->entry};
+        // Joining: through whoever the invite names, where it says they are, with the
+        // invite. Not one that the list, once it has come, no longer has.
+        if (invite) {
             auto through = invite->invite.through;
             if (invite->invite.from) {
                 through.push_back(*invite->invite.from);
             }
             for (const auto& s : through) {
-                if (s.key.fingerprint() != fingerprint_) {
-                    want(s.key, s.addresses).joining.push_back(joining);
+                if (s.key.fingerprint() != fingerprint_ && (!list.founded() || !list.on_list(s.key).empty())
+                    && to_offer(lib, *now, *invite, s.key.fingerprint())) {
+                    offer(want(s.key, s.addresses), {lib.uid, invite->entry});
                 }
             }
         }
@@ -530,6 +652,7 @@ std::map<std::string, Reach::Wanted> Reach::wanted() const
 
 void Reach::check()
 {
+    follow_joins();
     const auto wants = wanted();
     wanted_.clear();
     for (const auto& [fp, want] : wants) {
@@ -806,6 +929,11 @@ void Reach::load()
             }
         }
     }
+    for (auto& machine : seventhslide::json::strings_in(j.value("unheard", json()))) {
+        if (sync::is_machine_id(machine)) {
+            unheard_.insert(std::move(machine));
+        }
+    }
     for (const auto& [fp, addresses] : j["computers"].items()) {
         if (!sync::is_fingerprint(fp) || !addresses.is_array()) {
             continue;
@@ -833,6 +961,7 @@ void Reach::save() const
     if (!file_.write({{"format", k_file_format},
                       {"computers", remembered_},
                       {"typed", typed_},
+                      {"unheard", unheard_},
                       {"invites", std::move(invites)}})) {
         qCWarning(lc_reach).noquote() << "Could not write" << QString::fromStdString(file_.path().string());
     }

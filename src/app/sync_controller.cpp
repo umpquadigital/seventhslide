@@ -230,6 +230,49 @@ QString utilization_text(std::int64_t used, std::int64_t limit)
                      : SyncController::tr("%1 GB used, no limit").arg(number(used));
 }
 
+using End = sync::Outcome::End;
+
+/// Why the library does not sync until its user does something, for the operator;
+/// empty when it does.
+QString stopped_text(const link::LibrarySync::Report& report)
+{
+    if (report.end == End::PutBack) {
+        return SyncController::tr("This library was put back from an older copy. Stop syncing it here, then join again "
+                                  "with a new invite. Your copy stays here as a library of its own.");
+    }
+    if (report.end == End::NotEmpty) {
+        return SyncController::tr("This library already holds something, so the shared one can’t be put into it. Stop "
+                                  "syncing it here, then join again with a new invite.");
+    }
+    if (report.end == End::TooLarge && report.too_large) {
+        const auto name = report.too_large->title.empty() ? SyncController::tr("A record")
+                                                          : SyncController::tr("“%1”").arg(q(report.too_large->title));
+        return SyncController::tr("%1 is too large to sync, so this library doesn’t sync on this computer. Make it "
+                                  "smaller or delete it.")
+            .arg(name);
+    }
+    return q(report.problem);
+}
+
+/// What another computer sent that cannot be read here, for the operator; empty for
+/// nothing. One that a newer SeventhSlide made comes first: this computer's user can
+/// see to it.
+QString refused_text(const link::LibrarySync::Report& report)
+{
+    using Refused = link::LibrarySync::Report::Refused;
+    if (report.refused.empty()) {
+        return {};
+    }
+    const auto newer = std::ranges::find_if(report.refused, &Refused::newer);
+    const auto& one = newer != report.refused.end() ? *newer : report.refused.front();
+    const auto from = one.name.empty() ? SyncController::tr("another computer") : SyncController::tr("“%1”").arg(q(one.name));
+    return one.newer ? SyncController::tr("A change from %1 was made by a newer SeventhSlide. Update SeventhSlide here.")
+                           .arg(from)
+                     : SyncController::tr("A change from %1 can’t be read. Nothing newer from it arrives here. Stop "
+                                          "syncing there, then join again with a new invite.")
+                           .arg(from);
+}
+
 }  // namespace
 
 /// A library synced here.
@@ -251,6 +294,8 @@ struct SyncController::Held {
     /// before the first measure. And whether a measure is under way.
     std::optional<std::int64_t> here;
     bool measuring = false;
+    /// Why nobody shares it, as last seen: time alone changes that.
+    link::SyncNode::ShutOut shut_out = link::SyncNode::ShutOut::No;
     /// Whether it is marked as one this computer only views
     /// (``viewing_mark``); none until its list says.
     std::optional<bool> viewing;
@@ -304,13 +349,14 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     node.library.watch_edits = true;  // the window's
     node.library.edit_settle_ms = options_.edit_settle_ms;
     node.library.edit_check_ms = options_.edit_check_ms;
+    node.reach_options.left_out_ms = options_.left_out_ms;
     node.library.box_params = options_.box_params;
     node_ = std::make_unique<link::SyncNode>(
         sync::Identity{machine->machine_id(), computerName().toStdString(),
                        library::load_computer_key(options_.data_dir)},
         node);
     if (const auto problem = store_problem_to_tell(node_->reach())) {
-        facade_.tell_at_start(*problem);
+        facade_.tell_soon(*problem);
     }
     connect(node_.get(), &link::SyncNode::changed, this, &SyncController::changed);
     // The Signage page's machines: the list each library has, those connected
@@ -368,7 +414,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
         const auto why = why_not_open(id);
         // Let open while arriving: all of it is here, so it no longer is.
         if (auto* held = held_for_id(id); why.isEmpty() && held != nullptr && held->arriving) {
-            mark_arriving(*held, false);
+            all_arrived(*held);
         }
         return why;
     });
@@ -416,6 +462,13 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
     connect(&facade_.library_show(), &ShowConsole::sessionChanged, this, &SyncController::follow_live);
     live_grace_.setSingleShot(true);
     connect(&live_grace_, &QTimer::timeout, this, &SyncController::let_live_go);
+    connect(&facade_.library_show(), &ShowConsole::sessionChanged, this, &SyncController::follow_untold);
+    untold_wait_.setSingleShot(true);
+    connect(&untold_wait_, &QTimer::timeout, this, [this] {
+        for (const auto& message : std::exchange(untold_, {})) {
+            emit noticed(message);
+        }
+    });
 
     // A transfer that starts or ends says nothing here on its own (one going
     // out, above all): look every second, and tell when what is moving has
@@ -455,7 +508,7 @@ SyncController::SyncController(SessionFacade& facade, Options options, QObject* 
         // (``all_here``). Nothing opens it by itself: the operator does.
         for (auto& entry : held_) {
             if (entry.second->arriving && all_here(*entry.second)) {
-                mark_arriving(*entry.second, false);
+                all_arrived(*entry.second);
             }
         }
         follow_log();
@@ -474,6 +527,7 @@ SyncController::~SyncController()
 void SyncController::end()
 {
     facade_.set_read_only_check({});
+    facade_.set_library_held(false);
     facade_.signageMachines()->set_network({});
     facade_.libraries()->set_open_check({});
     facade_.libraries()->set_delete_wait({});
@@ -793,6 +847,13 @@ std::string SyncController::open_id() const
     return registry->active_id();
 }
 
+QString SyncController::name_of(const std::string& id) const
+{
+    const auto* registry = facade_.open_library().registry();
+    const auto* entry = registry != nullptr ? registry->find(id) : nullptr;
+    return entry != nullptr ? q(entry->name) : QString();
+}
+
 SyncController::Held* SyncController::held_for_id(const std::string& id) const
 {
     const auto it = held_.find(id);
@@ -808,17 +869,21 @@ SyncController::Held* SyncController::open_held() const
 bool SyncController::all_here(const Held& held) const
 {
     const auto report = held.sync->report();
-    // Every file here applied, too: one received that waits on a computer this
-    // one refuses leaves the library short of what the others have.
-    return report.joined && report.arrived && report.problem.empty() && report.waiting_on.empty()
-           && !held.sync->busy() && node_->link().has_all_of(held.sync->uid());
+    // By a sync that knew all there is to come. A change that cannot be read here
+    // never comes, so it holds nothing back, but one that a newer SeventhSlide made
+    // does until this one is updated.
+    // Nor does what no computer connected has either: a computer that went off as it
+    // sent, say.
+    return report.arrived && report.end == End::Synced && report.settled && !held.sync->waits_nearby()
+           && std::ranges::none_of(report.refused, &link::LibrarySync::Report::Refused::newer)
+           && !held.sync->busy() && !held.sync->put_off() && node_->link().has_all_of(held.sync->uid());
 }
 
-void SyncController::mark_arriving(Held& held, bool arriving)
+void SyncController::all_arrived(Held& held)
 {
-    (void)set_mark(arriving_mark(held.root), arriving ? "Joined here: not all of the library has arrived yet.\n" : "");
+    (void)set_mark(arriving_mark(held.root), "");
     // For this run: a mark that will not go is seen again at the next start.
-    held.arriving = arriving;
+    held.arriving = false;
     // The states say it (``state_of``), and are worked out again: neither
     // ``state_soon_``, which clears it, nor the open check goes through
     // ``changed``.
@@ -948,6 +1013,14 @@ SyncController::Held& SyncController::hold(const std::string& id, link::LibraryS
             facade_.reload_after_sync(changed);
         }
     });
+    connect(sync, &link::LibrarySync::unsent_dropped, this, [this, id] {
+        tell(tr("This computer only views “%1” now. Changes made here that had not reached the other "
+                "computers yet are gone.")
+                 .arg(name_of(id)));
+    });
+    connect(sync, &link::LibrarySync::rebuilt, this, [this, id] {
+        tell(tr("“%1” was loaded again from what the other computers have.").arg(name_of(id)));
+    });
     connect(sync, &link::LibrarySync::reportChanged, this, [this, id] {
         if (auto* reported = held_for_id(id)) {
             mark_viewing(*reported);
@@ -1025,6 +1098,9 @@ QString SyncController::signage_invite_here()
 void SyncController::follow_open_library()
 {
     facade_.set_read_only(views_only(open_id()));
+    const auto* open = open_held();
+    const auto report = open != nullptr ? open->sync->report() : link::LibrarySync::Report();
+    facade_.set_library_held(report.holds_long);
     // Joined here now, perhaps: the shipped Bibles are not this computer's to
     // copy in.
     facade_.library()->recheck_taking_bibles();
@@ -1045,7 +1121,7 @@ void SyncController::follow_arrivals()
         const auto& uid = held->sync->uid();
         const auto& net = node_->link();
         const bool connected = std::ranges::any_of(net.peers(), [&](const link::Peer* p) {
-            return p->ready() && p->libraries().contains(uid);
+            return p->ready() && p->holds_both(uid);
         });
         for (const auto& [path, arriving] : net.media_arriving(uid)) {
             arrivals[path] = {FileArrival::State::Downloading, arriving.bytes, arriving.size};
@@ -1118,6 +1194,24 @@ void SyncController::let_live_go()
     }
 }
 
+void SyncController::tell(const QString& message)
+{
+    if (facade_.anything_live() || untold_wait_.isActive()) {
+        untold_.push_back(message);
+    } else {
+        emit noticed(message);
+    }
+}
+
+void SyncController::follow_untold()
+{
+    if (facade_.anything_live()) {
+        untold_wait_.stop();
+    } else if (!untold_.empty() && !untold_wait_.isActive()) {
+        untold_wait_.start(options_.live_grace_ms);
+    }
+}
+
 void SyncController::changed()
 {
     states_.reset();
@@ -1136,7 +1230,7 @@ QVariantMap SyncController::state_of(const Held& held) const
     const auto* me = list.find(held.sync->machine());
     const auto& uid = held.sync->uid();
     const bool connected = std::ranges::any_of(node_->link().peers(), [&](const link::Peer* p) {
-        return p->ready() && p->libraries().contains(uid);
+        return p->ready() && p->holds_both(uid);
     });
     // What is missing here comes only from a computer that has it: what every
     // connected computer said it has not got, or sent wrong, is not
@@ -1162,25 +1256,8 @@ QVariantMap SyncController::state_of(const Held& held) const
     }
     const auto coming = static_cast<int>(on_its_way.size());
     const auto going = static_cast<int>(node_->link().media_going(uid).size());
-    // Said whatever the state; the state itself once nothing passing outranks it.
-    QString too_large;
-    if (!report.too_large.empty()) {
-        const auto& first = report.too_large.front();
-        const auto others = static_cast<int>(report.too_large.size()) - 1;
-        const auto kept = report.kept_with_too_large;
-        const auto name = first.title.empty() ? tr("A record") : tr("“%1”").arg(q(first.title));
-        const auto what = others == 0 ? tr("%1 is too large to sync").arg(name)
-                                      : tr("%1 and %n other(s) are too large to sync", nullptr, others).arg(name);
-        const auto stays = others == 0
-                               ? (kept == 0 ? tr("it stays on this computer")
-                                            : tr("it and %n record(s) using it stay on this computer", nullptr, kept))
-                               : (kept == 0 ? tr("they stay on this computer")
-                                            : tr("they and %n record(s) using them stay on this computer", nullptr,
-                                                 kept));
-        const auto fix = others == 0 ? tr("Shorten it or delete it.") : tr("Shorten them or delete them.");
-        too_large = tr("%1, so %2. %3").arg(what, stays, fix);
-    }
-    // Likewise why no snapshot is written: syncing goes on meanwhile.
+    // Said whatever the state, as syncing goes on meanwhile; the state itself once
+    // nothing passing outranks it.
     QString no_snapshot;
     if (!report.snapshot_problem.empty()) {
         auto why = q(report.snapshot_problem);
@@ -1190,17 +1267,12 @@ QVariantMap SyncController::state_of(const Held& held) const
         no_snapshot =
             tr("%1. Old change files are kept until a snapshot can be written. Sync goes on.").arg(why);
     }
-    // Likewise what could not be applied: the rest syncs meanwhile.
-    QString not_applied;
-    if (!report.not_applied.empty()) {
-        auto why = q(report.not_applied.front());
-        if (why.endsWith(u'.')) {
-            why.chop(1);
-        }
-        const auto more = static_cast<int>(std::max<std::size_t>(report.not_applied_count, 1)) - 1;
-        not_applied = more == 0 ? tr("%1. The rest syncs meanwhile.").arg(why)
-                                : tr("%1, and %n more. The rest syncs meanwhile.", nullptr, more).arg(why);
-    }
+    // Said only once no computer connected has more of the library to give.
+    const bool more_comes = node_->more_comes(uid);
+    const bool long_waited = report.waiting_since.isValid()
+                             && report.waiting_since.addDays(1) <= QDateTime::currentDateTimeUtc();
+    const auto refused = refused_text(report);
+    bool trouble = false;
     QString state;
     QString text;
     const auto& invite = held.invite(read);
@@ -1214,33 +1286,71 @@ QVariantMap SyncController::state_of(const Held& held) const
         state = QStringLiteral("removed");
         text = tr("This computer was removed from the library. To come back, stop syncing it here, then "
                   "join with a new invite.");
-    } else if (report.apart) {
+    } else if (const auto why = stopped_text(report); !why.isEmpty()) {
         state = QStringLiteral("problem");
-        text = tr("This computer and the others were apart too long to combine their changes, so this library no "
-                  "longer syncs here. Stop syncing it here, then join it again by a new invite.");
-    } else if (!report.problem.empty()) {
-        state = QStringLiteral("problem");
-        text = q(report.problem);
+        text = why;
     } else if (!report.opened) {
         state = QStringLiteral("starting");
         text = tr("Starting…");
-    } else if (invite && sync::invite_expired(invite->invite)) {
+    } else if (const auto shut = node_->shut_out(uid); shut == link::SyncNode::ShutOut::LeftOut) {
         state = QStringLiteral("problem");
-        text = tr("The invite ran out before the library could be reached. Remove this library "
-                  "here, and ask for a new invite.");
+        text = held.arriving
+                   ? tr("The other computers don’t share this library with this one: they haven’t heard that it "
+                        "joined, or it was removed. Connect every computer of the library. If that doesn’t help, "
+                        "remove this library here, and ask for a new invite.")
+                   : tr("The other computers don’t share this library with this one: they haven’t heard that it "
+                        "joined, or it was removed. Connect every computer of the library. If that doesn’t help, "
+                        "stop syncing this library here, then join again with a new invite. Your copy stays here "
+                        "as a library of its own.");
+    } else if (shut == link::SyncNode::ShutOut::RanOut) {
+        state = QStringLiteral("problem");
+        text = held.arriving ? tr("The invite ran out before the library could be reached. Remove this library "
+                                  "here, and ask for a new invite.")
+                             // All of it came first, and may have been worked in.
+                             : tr("The invite ran out before the other computers heard that this one joined. Stop "
+                                  "syncing this library here, then join again with a new invite. Your copy stays "
+                                  "here as a library of its own.");
     } else if (held.arriving && !invite && !list.founded()) {
         // Its join entry, written before this, is gone or cannot be read: no
         // founding is let in without the invite it holds.
         state = QStringLiteral("problem");
         text = tr("What this computer joins the library by can’t be read. If it stays so, remove this library here "
                   "and ask for a new invite.");
+    } else if (report.first_share) {
+        state = QStringLiteral("sending");
+        text = tr("Putting the library online…");
     } else if (!report.arrived && node_->waiting_for_sync_now()) {
         state = QStringLiteral("paused");
         text = tr("Waiting for Sync Now");
-    } else if (!report.arrived) {
+    } else if (!report.arrived && !node_->link().heard(uid).connected) {
+        state = QStringLiteral("waiting");
+        text = tr("Waiting for another computer that shares this library. Open SeventhSlide there. The library can "
+                  "be opened here after that.");
+        trouble = long_waited;
+    } else if (!node_->link().failing(uid).empty()) {
+        state = QStringLiteral("problem");
+        text = tr("This computer couldn’t save what the other computers sent. Make sure its disk isn’t full. "
+                  "SeventhSlide keeps trying.");
+    } else if (!report.arrived && more_comes) {
         state = QStringLiteral("joining");
-        text = connected ? tr("Getting the library…")
-                         : tr("Trying to reach the computer the invite came from");
+        text = tr("Getting the library…");
+    } else if (report.end == End::WaitsForMove) {
+        state = QStringLiteral("blocked");
+        text = tr("Waiting to hear from the other computers.");
+        trouble = long_waited;
+    } else if (!refused.isEmpty()) {
+        state = QStringLiteral("problem");
+        text = refused;
+    } else if (const auto viewer = held.sync->only_viewer(); !more_comes && !viewer.empty()) {
+        // A viewer writes no snapshot, so waiting for an editor does not help.
+        state = QStringLiteral("blocked");
+        text = tr("Some changes are only on “%1”, which only views this library. Make it an editor to get them.")
+                   .arg(q(viewer));
+        trouble = true;
+    } else if (!more_comes && (!report.arrived || report.end == End::WaitsForFiles || !report.waits.empty())) {
+        state = QStringLiteral("blocked");
+        text = tr("Waiting for another computer that can edit this library. Open SeventhSlide there.");
+        trouble = long_waited;
     } else if (!report.media.over.empty()) {
         state = QStringLiteral("full");
         const auto& over = report.media.over;
@@ -1250,25 +1360,6 @@ QVariantMap SyncController::state_of(const Held& held) const
                          .arg(gigabytes(report.media.limit), q(over.front().title))
                    : tr("Over its size limit of %1: “%2” and %n other file(s) aren't syncing", nullptr, others)
                          .arg(gigabytes(report.media.limit), q(over.front().title));
-    } else if (!report.waiting_on.empty()) {
-        state = QStringLiteral("blocked");
-        QStringList names;
-        int unnamed = 0;
-        for (const auto& computer : report.waiting_on) {
-            if (computer.name.empty()) {
-                ++unnamed;
-            } else {
-                names.push_back(tr("“%1”").arg(q(computer.name)));
-            }
-        }
-        if (unnamed > 0) {
-            names.push_back(unnamed == 1 ? tr("another computer")
-                                         : tr("%n other computers", nullptr, unnamed));
-        }
-        text = tr("Waiting on changes from %1, which this computer can't accept. They come once "
-                  "another computer with this version of SeventhSlide or later sends a copy of the "
-                  "whole library.")
-                   .arg(QLocale().createSeparatedList(names));
     } else if (held.sync->paused()) {
         state = QStringLiteral("paused");
         text = node_->waiting_for_sync_now() ? tr("Waiting for Sync Now")
@@ -1283,12 +1374,6 @@ QVariantMap SyncController::state_of(const Held& held) const
     } else if (going > 0) {
         state = QStringLiteral("sending");
         text = tr("Sending %n file(s)", nullptr, going);
-    } else if (!not_applied.isEmpty()) {
-        state = QStringLiteral("problem");
-        text = not_applied;
-    } else if (!too_large.isEmpty()) {
-        state = QStringLiteral("problem");
-        text = too_large;
     } else if (!no_snapshot.isEmpty()) {
         state = QStringLiteral("problem");
         text = no_snapshot;
@@ -1308,20 +1393,16 @@ QVariantMap SyncController::state_of(const Held& held) const
         state = QStringLiteral("uptodate");
         text = tr("Up to date");
     }
-    const auto* registry = facade_.open_library().registry();
-    const auto* entry = registry != nullptr ? registry->find(held.id) : nullptr;
-    const bool trouble = state == QStringLiteral("problem") || state == QStringLiteral("removed")
-                         || state == QStringLiteral("full") || state == QStringLiteral("missing")
-                         || state == QStringLiteral("blocked");
+    trouble = trouble || state == QStringLiteral("problem") || state == QStringLiteral("removed")
+              || state == QStringLiteral("full") || state == QStringLiteral("missing");
     QVariantMap out{{QStringLiteral("state"), state},
                     {QStringLiteral("text"), text},
                     {QStringLiteral("trouble"), trouble},
-                    {QStringLiteral("tooLarge"), too_large},
                     {QStringLiteral("snapshotProblem"), no_snapshot},
                     {QStringLiteral("viewOnly"), me != nullptr && !sync::edits(me->role)},
                     {QStringLiteral("active"), active(held)},
                     {QStringLiteral("arriving"), held.arriving},
-                    {QStringLiteral("name"), entry != nullptr ? q(entry->name) : QString()},
+                    {QStringLiteral("name"), name_of(held.id)},
                     {QStringLiteral("missing"), nowhere},
                     {QStringLiteral("elsewhere"), elsewhere}};
     if (held.arriving && held.progress) {
@@ -1334,10 +1415,14 @@ void SyncController::follow_joins()
 {
     const auto percent = [](const std::optional<double>& p) { return p ? static_cast<int>(*p * 100) : -1; };
     for (const auto& [id, held] : held_) {
+        const auto& uid = held->sync->uid();
+        if (const auto shut = node_->shut_out(uid); shut != held->shut_out) {
+            held->shut_out = shut;
+            changed();
+        }
         if (!held->arriving) {
             continue;
         }
-        const auto& uid = held->sync->uid();
         if (const auto size = node_->link().library_size(uid); size > 0) {
             held->size = size;
         }
@@ -1419,7 +1504,7 @@ QVariantMap SyncController::libraryStates() const
                          "Sync Now to try again, or start SeventhSlide again; or stop syncing it here, then join it "
                          "again by a new invite.")
                     : tr("This computer has no place of its own in this synced library here: stop syncing it, then "
-                         "join it again by a new invite.");
+                         "join it again by a new invite, or share it again if no other computer can invite.");
             out[q(id)] = QVariantMap{{QStringLiteral("state"), QStringLiteral("problem")},
                                      {QStringLiteral("text"), text},
                                      {QStringLiteral("trouble"), true}};
@@ -1695,7 +1780,6 @@ QString SyncController::putOnline(const QString& passphrase)
         [this, id](json reply) {
             if (auto* h = held_for_id(id); h != nullptr) {
                 if (reply.value("ok", false)) {
-                    h->sync->share_everything();
                     if (!node_->sync_automatically()) {
                         node_->sync_now();
                     }
@@ -1758,6 +1842,14 @@ QString SyncController::joinLibrary(const QString& code)
     }
     const auto* entry = registry->find(created.id);
     const auto id = created.id;
+    // Before anything of it is here: at no moment may it be opened short of the rest.
+    std::error_code ec;
+    fs::create_directories(library::sync_root(entry->root), ec);
+    if (!set_mark(arriving_mark(entry->root), "Joined here: not all of the library has arrived yet.\n")) {
+        const auto root = q(entry->root.string());
+        discard(id);
+        return tr("The library could not be made in %1.").arg(root);
+    }
     auto* sync = node_->hold_joining(invite.invite, entry->root);
     if (sync == nullptr) {
         discard(id);
@@ -1777,9 +1869,6 @@ QString SyncController::joinLibrary(const QString& code)
                 // server), or the computer that made it (on the church
                 // network), from the join entry, and keeps trying until the
                 // library comes.
-                if (auto* joined = held_for_id(id)) {
-                    mark_arriving(*joined, true);
-                }
                 note_joined_again(uid, name);
                 reply["id"] = id;
                 if (!node_->sync_automatically()) {
@@ -1818,20 +1907,33 @@ QString SyncController::stopSyncing(const QString& id_text)
     const auto uid = held->sync->uid();
     began();
     run(*held,
-        [uid](sync::SyncStore& store, const sync::Identity& me) {
-            // Not while the list cannot be read: the leave goes on it.
-            if (const auto read = sync::member_list(store, uid); read.now() == nullptr) {
+        [uid, sync = held->sync](sync::SyncStore& store, const sync::Identity& me) {
+            const auto not_left = [](const std::string& why, const std::string& when) {
                 return json{{"ok", false},
-                            {"error", read.unreadable()
-                                          + " To stop syncing it before then, remove the library from this "
-                                            "computer; the other computers are not told."}};
+                            {"error", why + " To stop syncing it " + when
+                                          + ", remove the library from this computer; the other computers are not "
+                                            "told."}};
+            };
+            // Not while the list cannot be read: the leave goes on it, with what this
+            // computer has of the library.
+            // Where part of it is lost, none can be written: it stops without one.
+            if (const auto read = sync::member_list(store, uid); read.lost()) {
+                return json{{"ok", true}, {"untold", true}};
+            } else if (read.now() == nullptr) {
+                return not_left(read.unreadable(), "before then");
             }
             sync::MemberLog log(store, me, uid);
             const auto list = log.members();
             const auto* self = list.find(me.machine);
             const bool leaving = self != nullptr && !self->removed;
             if (leaving) {
-                log.leave(sync::files_here(store, list)[me.machine]);
+                sync::FileCounts here;
+                try {
+                    here = sync->files_here(list);
+                } catch (const std::exception& ex) {
+                    return not_left(util::message_for_people(ex), "here");
+                }
+                log.leave(here[me.machine]);
             }
             // What the others are to have: this computer's last entries (its
             // leave, now or from a stop that went no further); none when it
@@ -1843,6 +1945,10 @@ QString SyncController::stopSyncing(const QString& id_text)
         [this, id](json reply) {
             if (!reply.value("ok", false)) {
                 done(QStringLiteral("stopSyncing"), reply);  // still synced, as it was
+                return;
+            }
+            if (reply.value("untold", false)) {
+                finish_stop(id, false);
                 return;
             }
             // Not syncing automatically, nothing would carry the leave out.
@@ -1864,22 +1970,26 @@ void SyncController::await_leave(const std::string& id, const std::vector<std::s
     // Until a computer connected now says it has the leave, or a while has
     // passed: once the library is put aside, nothing here sends it.
     const auto uid = held->sync->uid();
-    const auto taken = [this, uid, entries] {
-        return std::ranges::any_of(node_->link().peers(), [&](const link::Peer* p) {
+    auto* poll = new QTimer(this);
+    poll->setInterval(200);
+    // Noted as it is said: it may close the connection right after.
+    const auto taken = std::make_shared<bool>(false);
+    const auto look = [&link = node_->link(), uid, entries, taken] {
+        *taken = *taken || std::ranges::any_of(link.peers(), [&](const link::Peer* p) {
             return p->ready() && p->has_all(uid, entries);
         });
     };
-    auto* poll = new QTimer(this);
-    poll->setInterval(200);
-    connect(poll, &QTimer::timeout, this, [this, poll, id, taken, until = QDeadlineTimer(options_.leave_wait_ms)] {
-        const bool heard = taken();
-        if (heard || until.hasExpired()) {
-            // Stopped now, so it cannot fire again before it is deleted.
-            poll->stop();
-            poll->deleteLater();
-            finish_stop(id, heard);
-        }
-    });
+    connect(&node_->link(), &link::Link::heard_from, poll, look);
+    connect(poll, &QTimer::timeout, this,
+            [this, poll, id, look, taken, until = QDeadlineTimer(options_.leave_wait_ms)] {
+                look();
+                if (*taken || until.hasExpired()) {
+                    // Stopped now, so it cannot fire again before it is deleted.
+                    poll->stop();
+                    poll->deleteLater();
+                    finish_stop(id, *taken);
+                }
+            });
     poll->start();
 }
 

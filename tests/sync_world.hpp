@@ -24,6 +24,7 @@
 // ends any join's wait still running.
 
 #include <seventhslide/link/library_sync.hpp>
+#include <seventhslide/sync/replicated_state.hpp>
 
 #include "fault_store.hpp"
 #include "node_test_helpers.hpp"
@@ -148,7 +149,7 @@ struct Script {
     int nodes = 3;
     /// Every computer's libraries': how many change files before a snapshot
     /// is due, and whether old files go after every sync or never.
-    std::int64_t snapshot_after = seventhslide::sync::k_snapshot_after;
+    std::int64_t snapshot_after = 200;
     bool prune_every_sync = false;
     std::vector<Event> events;
 };
@@ -215,11 +216,12 @@ struct NodeRead {
     bool live = false;
     /// Its library thread's report.
     bool joined = false;
-    bool apart = false;
     bool unsent = false;
     std::string problem;
-    std::vector<std::string> not_applied;
-    std::vector<std::string> waiting_on;
+    /// The computers one of whose change files it refused, and those whose files
+    /// it waits for.
+    std::vector<std::string> refused;
+    std::vector<std::string> waits;
     std::map<std::string, std::int64_t> applied;
     std::string trouble;
     bool not_held = false;
@@ -234,6 +236,8 @@ struct NodeRead {
     /// Its library, its counter left out (every computer edits).
     std::optional<order::LibraryState> library;
     std::int64_t counter = 0;
+    /// What it holds of what was synced.
+    seventhslide::sync::ReplicatedState state;
 };
 
 /// One computer over the whole run, its restarts and rejoins too.
@@ -295,7 +299,6 @@ enum class Cause : std::uint8_t {
     LetGoNeeded,
     AppliedDiffer,
     NotJoined,
-    Apart,
     RecordsDiffer,
     TroubleLeft,
     RefusedHonest,

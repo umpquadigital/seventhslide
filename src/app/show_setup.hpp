@@ -75,6 +75,9 @@ public:
     /// Whether this computer has kept which of the show's strips it listens
     /// to. When not, the show's first output Listens.
     [[nodiscard]] virtual bool listen_kept() const = 0;
+    /// Whether keeping the mix is better left for a moment: a sync holds the
+    /// library that has it.
+    [[nodiscard]] virtual bool mix_waits() const { return false; }
     /// Keep ``mix`` as the show's. Nothing when it was kept, or the show
     /// keeps none; otherwise what to tell the operator, empty when they have
     /// been told already.

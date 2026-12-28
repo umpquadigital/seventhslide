@@ -16,8 +16,8 @@
 #include <seventhslide/server/data_folder.hpp>
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/server/settings_edit.hpp>
-#include <seventhslide/sync/change_file.hpp>
-#include <seventhslide/sync/envelope.hpp>
+#include <seventhslide/sync/file_bytes.hpp>
+#include <seventhslide/sync/signed_file.hpp>
 #include <seventhslide/util/file_lock.hpp>
 #include <seventhslide/link/discovery.hpp>
 #include <seventhslide/link/frames.hpp>
@@ -33,6 +33,7 @@
 #include "test_wait.hpp"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QLocalSocket>
 #include <QLockFile>
@@ -47,6 +48,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -286,7 +288,7 @@ TEST_CASE("A server joins by an invite, and keeps the library as a library of it
 
     const auto lib = host.library(church.uid);
     CHECK(lib["standing"] == "member");
-    CHECK(lib["joined"] == true);
+    CHECK(lib["arrived"] == true);
     CHECK(lib["problem"] == "");
     CHECK(lib["missing_media"] == 0);
     CHECK(lib["change_files"] == 1);
@@ -463,7 +465,7 @@ TEST_CASE("The server's status says what media is on its way, in and out", "[ser
         return seventhslide::server::describe_library_state({{"uid", std::string(32, 'a')},
                                                              {"standing", "member"},
                                                              {"problem", ""},
-                                                             {"joined", true},
+                                                             {"arrived", true},
                                                              {"over_limit", 0},
                                                              {"media_coming", coming},
                                                              {"missing_media", missing},
@@ -499,7 +501,7 @@ TEST_CASE("The server's status says what media is on its way, in and out", "[ser
     held.emplace(church.link.shared().checks);
     church.put_file("images/new1.png", "a new picture");
     church.db.exec("INSERT INTO image_files (filename, display_name) VALUES ('new1.png', 'New')");
-    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(church.sync().sent.size() == 1);
     REQUIRE(until([&] { return host.library(church.uid)["media_coming"] == 1; }));
     CHECK(church.link.media_going(church.uid) == file);
     CHECK(host.library(church.uid)["media_going"] == 0);
@@ -519,6 +521,58 @@ TEST_CASE("The server's status says what media is on its way, in and out", "[ser
     CHECK(laptop.file("images/new1.png") == "a new picture");
 }
 
+TEST_CASE("The server's status says what the library waits for, and calls it a problem once it has lasted a day",
+          "[server]")
+{
+    json lib{{"uid", "0123456789abcdef0123456789abcdef"}, {"standing", "member"}, {"problem", ""}, {"arrived", true}};
+    const auto said = [&](const json& more) {
+        auto now = lib;
+        now.update(more);
+        return seventhslide::server::describe_library_state(now);
+    };
+    const auto ago = [](qint64 hours) {
+        return QDateTime::currentDateTimeUtc().addSecs(-hours * 3600).toString(Qt::ISODate).toStdString();
+    };
+    const std::string to_edit = "Waiting for another computer that can edit this library. Open SeventhSlide there.";
+    // Hours, not nights: 23 hours nearly always hold a midnight.
+    CHECK(said({{"waits", true}, {"waiting_since", ago(23)}}) == to_edit);
+    CHECK(said({{"waits", true}, {"waiting_since", ago(25)}}) == "Problem: " + to_edit);
+    // Not while a computer connected has more to give: it may be that.
+    CHECK(said({{"waits", true}, {"more_comes", true}, {"waiting_since", ago(25)}}) == "Up to date.");
+    CHECK(said({{"end", "waits_for_move"}, {"waiting_since", ago(1)}}) == "Waiting to hear from the other computers.");
+    CHECK(said({{"waits", true}, {"only_viewer", "Stage"}, {"waiting_since", ago(1)}})
+          == "Problem: some changes are only on \"Stage\", which only views this library. Make it an editor to get "
+             "them.");
+
+    // One joined and not here yet.
+    lib["arrived"] = false;
+    lib["end"] = "arriving";
+    CHECK(said({{"waiting_since", ago(1)}})
+          == "Waiting for another computer that shares this library. Open SeventhSlide there.");
+    CHECK(said({{"connected", true}, {"more_comes", true}}) == "Getting the library.");
+    CHECK(said({{"connected", true}, {"waiting_since", ago(1)}}) == to_edit);
+
+    // What no wait ends.
+    const std::string let_go =
+        "Let it go (seventhslide --server leave 01234567), then join it again by a new invite.";
+    CHECK(said({{"standing", "ran_out"}})
+          == "Problem: the invite ran out before the library could be reached. " + let_go);
+    CHECK(said({{"standing", "left_out"}})
+          == "Problem: the other computers don't share this library with this server: they haven't heard that it "
+             "joined, or it was removed. Connect every computer of the library. If that doesn't help: "
+             + let_go);
+    CHECK(said({{"end", "put_back"}, {"problem", "in words"}})
+          == "Problem: this library was put back from an older copy. " + let_go);
+    CHECK(said({{"end", "not_empty"}, {"problem", "in words"}})
+          == "Problem: this library already held something, so the shared one can't be put into it. " + let_go);
+    CHECK(said({{"end", "too_large"}, {"problem", "in words"}, {"too_large", "Psalm 119"}})
+          == "Problem: \"Psalm 119\" is too large to sync, so this library doesn't sync on this server.");
+    CHECK(said({{"end", "failed"}, {"problem", "The disk is full."}}) == "Problem: The disk is full.");
+    CHECK(said({{"connected", true}, {"more_comes", true}, {"not_kept", "in words"}})
+          == "Problem: this server couldn't save what the other computers sent. Make sure its disk isn't full. It "
+             "keeps trying.");
+}
+
 TEST_CASE("The server's status says why no snapshot is written, below what is on its way", "[server]")
 {
     const auto said = [](std::int64_t going, const std::string& why) {
@@ -526,7 +580,7 @@ TEST_CASE("The server's status says why no snapshot is written, below what is on
                                                              {"standing", "member"},
                                                              {"problem", ""},
                                                              {"snapshot_problem", why},
-                                                             {"joined", true},
+                                                             {"arrived", true},
                                                              {"over_limit", 0},
                                                              {"media_coming", 0},
                                                              {"missing_media", 0},
@@ -546,8 +600,8 @@ TEST_CASE("The server's status shows what other computers named, with no control
     const auto list = [&](const std::string& text) { return json::array({text + escape}); };
     json lib{{"uid", std::string(32, 'a')},
              {"standing", "member"},
-             {"joined", true},
-             {"not_applied", list("Change file 2 from")},
+             {"arrived", true},
+             {"refused", json::array({json{{"machine", machine_of("pew")}, {"name", "Pew" + escape}, {"newer", false}}})},
              {"computers", json::array({json{{"name", "Pew" + escape},
                                              {"role", "viewer"},
                                              {"machine", machine_of("pew")},
@@ -559,10 +613,10 @@ TEST_CASE("The server's status shows what other computers named, with no control
                                            {"made_by", "Office" + escape},
                                            {"addresses", list("10.0.0.4:8766")}}})}};
     const auto state = seventhslide::server::describe_library_state(lib);
-    CHECK_THAT(state, ContainsSubstring("Problem: Change file 2 from]52;c;cm0gLXJmIH4K[2J"));
+    CHECK_THAT(state, ContainsSubstring("a change from \"Pew]52;c;cm0gLXJmIH4K[2J\""));
     CHECK(std::ranges::none_of(state, [](char c) { return static_cast<unsigned char>(c) < 0x20; }));
 
-    lib["waiting_on"] = json::array({json{{"machine", machine_of("laptop")}, {"name", "Laptop" + escape}}});
+    lib["only_viewer"] = "Laptop" + escape;
     const json status{{"server", json{{"name", "Server" + escape},
                                       {"version", "1.0"},
                                       {"started", ""},
@@ -615,13 +669,12 @@ TEST_CASE("Computers that never meet sync through the server", "[server]")
     REQUIRE(settle_all({&laptop}, host));
     INFO("laptop closed: " << why(laptop));
     CHECK(laptop.file("images/ab12.png") == "lilies");
-    laptop.engine.join(church.uid);
-    CHECK(laptop.sync().files_applied == 1);
+    CHECK(laptop.joins().files_applied == 1);
     seventhslide::test::check_same_records(laptop.db, church.db);
 
     // The laptop's change waits at the server for the church.
     laptop.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
-    REQUIRE(laptop.sync().changes_sent == 1);
+    REQUIRE(laptop.sync().sent.size() == 1);
     REQUIRE(settle_all({&laptop}, host));
     {
         auto db = host.database(church.uid);
@@ -646,19 +699,41 @@ TEST_CASE("The server joins from the newest snapshot, not from the first change 
     Computer church{"church", "Church PC"};
     ServerHost host;
     const auto founded = put_online(church);
-    REQUIRE(church.engine.snapshot());
+    church.snapshot();
     church.db.exec("UPDATE services SET name = 'Divine Service'");
-    REQUIRE(church.sync().changes_sent == 1);
+    REQUIRE(church.sync().sent.size() == 1);
     keep_at(church, host, founded.admin);
     REQUIRE(settle_all({&church}, host));
     const auto lib = host.library(church.uid);
-    CHECK(lib["joined"] == true);
-    // The snapshot held the first file: only the second was replayed.
-    CHECK(lib["files_applied"] == 1);
+    CHECK(lib["arrived"] == true);
+    // The snapshot held the first file, which is not at the church any more.
+    CHECK(lib["files_applied"] == 2);
+    CHECK(church.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{2});
     auto db = host.database(church.uid);
     CHECK(text(db, "SELECT name FROM services") == "Divine Service");
     seventhslide::test::check_same_records(db, church.db);
 }
+
+namespace {
+
+/// ``church`` edits a song and sends it: its file 2, its body as ``change`` makes
+/// it, signed by the church. The link hears of it.
+void rewrite_last(Computer& church, const std::function<void(json&)>& change)
+{
+    const seventhslide::sync::FileId file{"church", 2};
+    church.db.exec("UPDATE songs SET key = 'A' WHERE title = 'Amazing Grace'");
+    REQUIRE(church.run_pass(200).files_sent == 1);
+    const auto text = church.store.read(Numbered::Changes, file.machine, file.sequence);
+    auto body = json::parse(text.substr(text.find('\n') + 1));
+    change(body);
+    seventhslide::test::write_file_bytes(
+        church.root.path / "sync" / "changes" / "church" / "0000000002.json",
+        seventhslide::sync::sign_file(seventhslide::sync::change_file_name(church.uid, file), body.dump(),
+                                      church.me.key));
+    church.changed();
+}
+
+}  // namespace
 
 TEST_CASE("A server older than a computer keeps and passes on its files, and says to update",
           "[server]")
@@ -669,52 +744,41 @@ TEST_CASE("A server older than a computer keeps and passes on its files, and say
     const auto& founded = kept.founded;
     Computer laptop{"laptop", "Laptop"};
 
-    // The church's next file, as a newer SeventhSlide would write it: a
-    // format this one does not read, beyond its label.
-    seventhslide::sync::ChangeFile newer;
-    newer.format = seventhslide::sync::k_change_format + 1;
-    newer.library = church.uid;
-    newer.machine = "church";
-    newer.sequence = 2;
-    newer.counter = 50;
-    newer.seen = {{"church", 1}};
-    newer.stamp = seventhslide::sync::stamp_file(church.me.key, church.uid, "church", 2);
-    auto body = seventhslide::sync::change_file_to_json(newer);
-    body["changes"] = "in a shape only the newer SeventhSlide knows";
-    church.store.write(Numbered::Changes, "church", 2,
-                       seventhslide::sync::seal(body, {{seventhslide::sync::k_signed_as_computer, &church.me.key}}));
-    church.changed();
+    // The church's next file, as a newer SeventhSlide would write it: of a
+    // format this one reads the label of alone.
+    rewrite_last(church, [](json& body) {
+        body["format"] = seventhslide::sync::k_change_file_format + 1;
+        body["changes"] = "in a shape only the newer SeventhSlide knows";
+    });
     REQUIRE(settle_all({&church}, host));
     INFO("church refused: " << (church.refused.empty() ? "" : church.refused.front().toStdString()));
     REQUIRE(host->library(church.uid)->store().sequences(Numbered::Changes, "church")
             == std::vector<std::int64_t>{1, 2});
-    const auto lib = host.library(church.uid);
-    REQUIRE(lib["not_applied"].size() == 1);
-    CHECK_THAT(lib["not_applied"][0].get<std::string>(), ContainsSubstring("newer version of SeventhSlide"));
-    CHECK_THAT(seventhslide::server::describe_library_state(lib), ContainsSubstring("newer version of SeventhSlide"));
+    REQUIRE(seventhslide::test::wait_until([&] { return !host.library(church.uid)["refused"].empty(); }));
+    CHECK(seventhslide::server::describe_library_state(host.library(church.uid))
+          == "Problem: a change from \"Church PC\" was made by a newer version of SeventhSlide. Update SeventhSlide on "
+             "this server.");
 
     // Passed on to a computer that joins through the server.
     const auto code = church.members().invite(Role::Editor, k_expires, founded.admin);
     join_via(laptop, church.uid, code, host);
     REQUIRE(settle_all({&church, &laptop}, host));
     CHECK(laptop.store.sequences(Numbered::Changes, "church") == std::vector<std::int64_t>{1, 2});
+}
 
-    // A file of a format this SeventhSlide reads is read whole: one that
-    // would stop the engine is not let in.
-    seventhslide::sync::ChangeFile broken;
-    broken.library = church.uid;
-    broken.machine = "church";
-    broken.sequence = 3;
-    broken.seen = {{"church", 2}};
-    broken.stamp = seventhslide::sync::stamp_file(church.me.key, church.uid, "church", 3);
-    auto broken_body = seventhslide::sync::change_file_to_json(broken);
-    broken_body["changes"] = "not a list";
-    church.store.write(Numbered::Changes, "church", 3,
-                       seventhslide::sync::seal(broken_body, {{seventhslide::sync::k_signed_as_computer, &church.me.key}}));
-    church.changed();
-    REQUIRE(settle_all({&church, &laptop}, host));
+TEST_CASE("A change file no computer can read is kept and passed on as it is, and its writer named", "[server]")
+{
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    rewrite_last(church, [](json& body) { body["changes"] = "not a list"; });
+    REQUIRE(settle_all({&church}, host));
+    REQUIRE(seventhslide::test::wait_until([&] { return !host.library(church.uid)["refused"].empty(); }));
     CHECK(host->library(church.uid)->store().sequences(Numbered::Changes, "church")
           == std::vector<std::int64_t>{1, 2});
+    CHECK(seventhslide::server::describe_library_state(host.library(church.uid))
+          == "Problem: a change from \"Church PC\" can't be read. Nothing newer from it arrives here. Stop syncing "
+             "there, then join again with a new invite.");
 }
 
 TEST_CASE("Admin work at the server reaches the computers", "[server]")
@@ -839,7 +903,7 @@ TEST_CASE("Admin work at the server says how many of each computer's files the s
     Computer laptop{"laptop", "Laptop"};
     join_via(laptop, uid, church.members().invite(Role::Editor, k_expires, kept.founded.admin), host);
     REQUIRE(settle_all({&church, &laptop}, host));
-    laptop.engine.join(uid);
+    laptop.joins();
     laptop.sync();
     for (const auto* key : {"A", "B"}) {
         laptop.db.exec(std::string("UPDATE songs SET key = '") + key + "' WHERE title = 'Amazing Grace'");
@@ -1620,7 +1684,7 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
         const auto [code, out] = command({QStringLiteral("status"), QStringLiteral("--json")});
         REQUIRE(code == 0);
         const auto now = json::parse(out);
-        if (!now["libraries"].empty() && now["libraries"][0]["joined"] == true
+        if (!now["libraries"].empty() && now["libraries"][0]["arrived"] == true
             && now["libraries"][0]["last_sync"] != "") {
             lib = now["libraries"][0];
             break;
@@ -1688,89 +1752,27 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
 #endif
 }
 
-namespace {
-
-/// A server holding the church's library, made apart from the others while
-/// it was off: it let go of the church's files, which a snapshot held, and the
-/// laptop, a member, wrote a newer snapshot holding none of them, nor the
-/// song "It Is Well". Stopped.
-struct ApartServer {
-    Computer church{"church", "Church PC"};
-    Identity laptop{named("laptop", "Laptop")};
-    ServerHost host;
-    std::optional<MemberLog::Founded> founded;
-    std::string uid;
-    std::string machine;
-    std::string songs;
-
-    ApartServer()
-    {
-        founded = put_online(church);
-        MemberLog(church.store, laptop, church.uid)
-            .join(seventhslide::sync::read_invite(church.members().invite(Role::Editor, k_expires, founded->admin)));
-        keep_at(church, host, founded->admin);
-        REQUIRE(settle_all({&church}, host));
-        uid = church.uid;
-        machine = host.machine(uid);
-        songs = text(church.db, "SELECT COUNT(*) FROM songs");
-        host.stop();
-        REQUIRE(church.engine.snapshot());
-        const auto held = church.store.snapshots().back();
-        auto snapshot = seventhslide::test::read_snapshot(church.store, held);
-        seventhslide::test::write_snapshot(store(), held, snapshot, church.me.key);
-        store().drop_changes_through("church", church.store.sequences(Numbered::Changes, "church").back());
-        snapshot.machine = machine_of("laptop");
-        snapshot.files = {{machine_of("laptop"), held.files + 1}};
-        snapshot.stamps = {{machine_of("laptop"),
-                            seventhslide::sync::stamp_file(laptop.key, uid, machine_of("laptop"), held.files + 1)}};
-        std::erase_if(snapshot.records, [](const auto& r) {
-            return r.table == "songs" && r.document && r.document->value("title", std::string()) == "It Is Well";
-        });
-        seventhslide::test::write_snapshot(store(), {machine_of("laptop"), held.files + 1}, snapshot, laptop.key);
-    }
-    FolderStore& store()
-    {
-        if (!store_) {
-            store_.emplace(seventhslide::library::sync_root(host.root(uid)));
-        }
-        return *store_;
-    }
-
-private:
-    std::optional<FolderStore> store_;
-};
-
-}  // namespace
-
-TEST_CASE("A server apart from the others too long says so, and keeps the library as it has it", "[server]")
+TEST_CASE("A server removed while it was off is shown removed, and keeps the library", "[server]")
 {
-    ApartServer a;
-    a.host.start();
-    REQUIRE(seventhslide::test::wait_until([&] { return a.host.library(a.uid)["apart"] == true; }));
-    CHECK_THAT(seventhslide::server::describe_status(a.host->status()),
-               ContainsSubstring("this server and the others were apart too long"));
-    CHECK(a.host.machine(a.uid) == a.machine);
-    auto db = a.host.database(a.uid);
-    CHECK(text(db, "SELECT COUNT(*) FROM songs") == a.songs);
-}
-
-TEST_CASE("A server removed while it was apart is shown removed", "[server]")
-{
-    ApartServer a;
-    a.church.members().remove(a.machine, a.founded->admin);
-    const auto have = entry_numbers(a.store(), "church");
-    for (const auto n : entry_numbers(a.church.store, "church")) {
+    KeptAtServer kept;
+    auto& church = kept.church;
+    auto& host = kept.host;
+    const auto uid = church.uid;
+    const auto machine = host.machine(uid);
+    host.stop();
+    church.members().remove(machine, kept.founded.admin);
+    FolderStore store(seventhslide::library::sync_root(host.root(uid)));
+    const auto have = entry_numbers(store, "church");
+    for (const auto n : entry_numbers(church.store, "church")) {
         if (std::ranges::find(have, n) == have.end()) {
-            keep_entry(a.store(), entry_text(a.church.store, "church", n));
+            keep_entry(store, entry_text(church.store, "church", n));
         }
     }
-    a.host.start();
-    REQUIRE(seventhslide::test::wait_until([&] {
-        const auto* lib = a.host->library(a.uid);
-        return lib != nullptr && lib->report().last_sync.isValid() && !a.host->node().busy();
-    }));
-    const auto lib = a.host.library(a.uid);
+    host.start();
+    REQUIRE(seventhslide::test::wait_until([&] { return host.library(uid)["end"] == "removed"; }));
+    const auto lib = host.library(uid);
     CHECK(lib["standing"] == "removed");
-    CHECK_FALSE(lib["apart"].get<bool>());
-    CHECK(a.host.machine(a.uid) == a.machine);
+    CHECK(host.machine(uid) == machine);
+    auto db = host.database(uid);
+    seventhslide::test::check_same_records(db, church.db);
 }

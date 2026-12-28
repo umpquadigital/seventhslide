@@ -223,7 +223,7 @@ void Peer::media_arrived(const std::string& uid, const std::string& path)
 void Peer::take_have_media(const SyncedLibrary& lib, const json& message)
 {
     // Come there since it said it had not got it: it may be asked again.
-    if (fetches_.has_now(lib.uid, this, item("media", media_path_of(message)))) {
+    if (fetches_.lift(lib.uid, this, item("media", media_path_of(message)), FetchTable::Said::Missing)) {
         want_more(lib.uid);
     }
 }
@@ -288,6 +288,7 @@ void Peer::media_failed(const std::string& uid, const std::string& path, const Q
 void Peer::media_placed(const std::string& uid, const std::string& path)
 {
     heard_answer();
+    shared_.kept(uid, item("media", path));
     if (edition_file_asked(uid, path)) {
         edition_file_placed(uid, path);
         return;

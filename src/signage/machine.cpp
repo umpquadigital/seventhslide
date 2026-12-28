@@ -230,6 +230,10 @@ Machine::Machine(MachineOptions options)
     }
     connect(node_.get(), &link::SyncNode::changed, this, &Machine::changed);
     connect(node_.get(), &link::SyncNode::changed, this, &Machine::leave_if_removed);
+    // Seen from the computers that send to it, too (``problem``).
+    const auto say = [this] { node_->signage_status_changed(); };
+    connect(&node_->link(), &link::Link::troubled, this, say);
+    connect(&node_->link(), &link::Link::keeps_again, this, say);
     connect(&node_->link(), &link::Link::name_set, this, [this](const std::string& uid, const std::string& given) {
         if (held_ && held_->uid == uid) {
             rename(given);
@@ -315,6 +319,33 @@ Machine::Machine(MachineOptions options)
 }
 
 Machine::~Machine() = default;
+
+std::string Machine::problem() const
+{
+    if (!unheld_.empty() || !problem_.empty()) {
+        return unheld_.empty() ? problem_ : unheld_;
+    }
+    if (!held_) {
+        return {};
+    }
+    const auto& uid = held_->uid;
+    auto* lib = node_->library(uid);
+    if (lib == nullptr) {
+        return {};
+    }
+    if (lib->files().view()->members.lost()) {
+        return "Part of the library's list of computers is missing on this machine. It keeps playing, but gets nothing "
+               "new until that has come from another computer. If it doesn't come, link the machine again.";
+    }
+    if (!node_->link().failing(uid).empty()) {
+        return "This machine couldn't save what the other computers sent. Make sure its disk isn't full. It keeps "
+               "trying.";
+    }
+    return node_->shut_out(uid) != link::SyncNode::ShutOut::No
+               ? "The other computers don't share the library with this machine: they haven't heard that it joined, or "
+                 "it was removed. Connect every computer of the library. If that doesn't help, link the machine again."
+               : std::string();
+}
 
 void Machine::set_problem(std::string why)
 {

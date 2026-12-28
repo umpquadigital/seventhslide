@@ -14,6 +14,8 @@
 #include "machine_controller.hpp"
 
 #include <seventhslide/crypto/signing.hpp>
+#include <seventhslide/json/read.hpp>
+#include <seventhslide/library/library.hpp>
 #include <seventhslide/link/pairing.hpp>
 #include <seventhslide/link/sync_settings.hpp>
 #include <seventhslide/machine/machine.hpp>
@@ -32,6 +34,7 @@
 #include <QProcessEnvironment>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 #include <QThread>
@@ -51,6 +54,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <future>
 #include <iterator>
@@ -215,6 +219,33 @@ TEST_CASE("A signage machine joins over real peers, and an editor connected to i
         REQUIRE(wait_until([&] { return displays == 2; }));
         CHECK(std::ranges::none_of(church.link.peers(),
                                    [&](const auto* peer) { return peer->machine_in(church.uid) == id; }));
+    }
+    SECTION("while it cannot save what comes, the computers that send to it are told")
+    {
+        const auto folder = seventhslide::library::sync_root(lib->root()) / "members" / "church";
+        namespace fs = std::filesystem;
+        const auto may_write = [&](bool may) {
+            fs::permissions(folder, fs::perms::owner_write, may ? fs::perm_options::add : fs::perm_options::remove);
+        };
+        const auto restore = qScopeGuard([&] { may_write(true); });
+        may_write(false);
+        if (std::ofstream(folder / "probe").is_open()) {
+            SKIP("Permissions do not stop this user from writing in a folder");
+        }
+        const auto said = [&] {
+            const auto machines = host->node().found_machines(church.uid);
+            return seventhslide::json::str_or(machines.at(id).status, "problem");
+        };
+        machine.node().link().shared().unanswered_ms = seventhslide::test::scaled(5000);  // tried again after it
+        church.members().rename("Church office");
+        church.changed();
+        CHECK(wait_until([&] {
+            return said() == "This machine couldn't save what the other computers sent. Make sure its disk isn't full. "
+                             "It keeps trying.";
+        }, seventhslide::test::scaled(30000)));
+        may_write(true);
+        CHECK(wait_until([&] { return said().empty(); }, seventhslide::test::scaled(30000)));
+        CHECK(machine.problem().empty());
     }
     SECTION("an editor that reaches it over any network is told its status")
     {
@@ -886,6 +917,48 @@ TEST_CASE("A signage machine removed from its library stops playing, and its scr
     CHECK(net.machine->library().has_value());
     INFO(shown.warnings.join(QStringLiteral("\n")).toStdString());
     CHECK(shown.warnings.isEmpty());
+}
+
+TEST_CASE("A signage machine the other computers leave out, or whose own list lost an entry, says so",
+          "[signage][machine]")
+{
+    OnNetwork net;
+    const auto data = net.dir.path / "machine";
+    const auto id = net.id();
+    const bool own = GENERATE(false, true);
+    CAPTURE(own);
+    net.machine.reset();
+    net.host.stop();
+    seventhslide::sync::FolderStore at_machine(data / "libraries" / net.uid() / "sync");
+    auto& loses = own ? static_cast<seventhslide::sync::SyncStore&>(at_machine) : net.church.store;
+    for (const auto& name : loses.entries()) {
+        if ((name.machine == id && !own) || (name.machine == net.church.me.machine && name.sequence == 1)) {
+            loses.set_aside_entry(name);
+        }
+    }
+    net.church.changed();
+    auto options = options_in(data, &net.hardware, /*discovery=*/false);
+    options.reach_options.left_out_ms = 1000;
+    Machine machine(std::move(options));
+    if (own) {
+        CHECK_THAT(machine.problem(), ContainsSubstring("list of computers is missing on this machine"));
+        // It knows no computer without the founding: they reach it.
+        net.church.link.connect_to("127.0.0.1", machine.port(), std::nullopt);
+    } else {
+        CHECK(machine.problem().empty());
+        machine.node().reach().set_typed_addresses(net.church.key().fingerprint(),
+                                                   {"127.0.0.1:" + std::to_string(net.church.port())});
+        REQUIRE(wait_until([&] { return !machine.problem().empty(); }, 60000));
+        CHECK_THAT(machine.problem(), ContainsSubstring("don't share the library with this machine"));
+        CHECK(machine.status()["problem"] == machine.problem());
+        seventhslide::test::copy_member_entries(at_machine, net.church.store);
+        net.church.changed();
+        machine.node().reach().try_again_now();
+    }
+    // It has what it lost from the church, or the church has.
+    INFO(machine.problem());
+    CHECK(wait_until([&] { return machine.problem().empty(); }, 60000));
+    CHECK(machine.library().has_value());
 }
 
 TEST_CASE("A signage machine whose list has it removed as it starts leaves its library", "[signage][machine]")

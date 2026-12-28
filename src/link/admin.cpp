@@ -140,7 +140,8 @@ FoundInvite find_invite(const sync::Members& list, std::string_view id)
 }
 
 json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::string& library,
-                const json& request, crypto::BoxParams params)
+                const json& request, const std::function<sync::FileCounts(const sync::Members&)>& files_here,
+                crypto::BoxParams params)
 {
     try {
         sync::MemberLog log(store, me, library);
@@ -171,7 +172,7 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
                                            it->value("addresses", std::vector<std::string>{})};
             }
             const auto name = request.value("name", std::string());
-            const auto code = log.invite(role, expires, sync::files_here(store, list), admin, name, from);
+            const auto code = log.invite(role, expires, files_here(list), admin, name, from);
             return {{"ok", true},
                     {"code", code},
                     {"invite_id", sync::read_invite(code).invite.id},
@@ -218,7 +219,7 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
             }
             const auto admin = unlock(log, request);
             if (new_role) {
-                log.set_role(target.machine, role, sync::files_here(store, list), admin);
+                log.set_role(target.machine, role, files_here(list), admin);
             }
             if (new_holds) {
                 log.set_key_holder(target.machine, *holds, admin);
@@ -242,7 +243,7 @@ json admin_work(sync::SyncStore& store, const sync::Identity& me, const std::str
         }
         if (action == "remove") {
             const auto& target = computer(list, request);
-            log.remove(target.machine, sync::files_here(store, list), unlock(log, request));
+            log.remove(target.machine, files_here(list), unlock(log, request));
             return {{"ok", true}, {"removed", target.name}};
         }
         if (action == "limit") {

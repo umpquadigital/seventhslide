@@ -1,7 +1,7 @@
 #pragma once
 
 // One synced library on this computer: an ordinary library folder (database,
-// media, ``sync/``) whose engine runs on a thread of its own, so a large
+// media, ``sync/``) that syncs on a thread of its own, so a large
 // library applying never holds up the network, the window, or the other
 // libraries. The app keeps one for every synced library, open or not; the
 // server one for every library it holds.
@@ -11,47 +11,47 @@
 // link's own bookkeeping read the folder through ``files()``
 // (``LibraryStore``), which the library's thread asks to read it again at the
 // end of each piece of its work, before it says what it did. The library's
-// thread has a store of its own on the same folder (a store keeps nothing in
-// memory, and a file is written whole under a name no listing takes, then
-// renamed into place). The database connection is the thread's alone; the
-// app's window has its own on the same file (SQLite, WAL), so the two take
-// turns writing.
+// thread has a store of its own on the same folder: a file is written whole
+// under a name no listing takes, then renamed into place. What the two keep in
+// memory of the member list is one (``SyncStore::share_member_cache``). The
+// database connection is the thread's alone; the app's window has its own on
+// the same file (SQLite, WAL), so the two take turns writing.
 //
-// While the library's member list cannot be read (``sync::MemberList``), a
-// sync does nothing at all, the report's problem says why, and it is tried
-// again, less often each time; once the list reads, ``listReadable`` says so.
+// One sync is one ``sync::SyncPass::run``, which says what it does in which
+// order, and what it came to (``sync::Outcome``). While the library's member
+// list cannot be read (``sync::MemberList``) it does nothing, and is tried
+// again, less often each time, whoever found that and with nobody connected too;
+// once the list reads, ``listReadable`` says so.
 //
-// A sync while the link has anything on its way does not catch up from a
-// snapshot (``SyncEngine::sync``), nor say which computers it waits on for
-// good (``Report::waiting_on``): the files it lacks may be coming. One that
-// left either runs again once the link has nothing more on its way.
+// **When one runs.** Soon after something new: an edit here, a file, or another
+// computer that waits for something (``heard_from``); and every hour. None runs
+// between a connection and the first word of what that computer has
+// (``HeardOf::yet_to_say``): it could give a number that was given before. It
+// is held back until then, which the link sees to. One that ran while there was
+// still something to come (``sync::Heard::settled``) is run once more when there
+// is not.
 //
-// While this computer is apart from the others (``sync/housekeeping.hpp``), a
-// sync applies and sends nothing, and the others are told nothing of what it
-// has applied (``applied_files``), which no longer moves: heard from as one
-// that is away, it holds up their letting old files go no longer than one
-// away does.
+// **Joining.** A library that was not joined yet waits while the computers
+// connected have more of it to give, so that it is made once, of the newest
+// snapshot, and goes on without once nothing has come for a while
+// (``files_coming``, ``Options::join_wait_ms``). Until it has arrived
+// (``Report::arrived``), nothing but sync writes its database: a record there
+// before would stop the join. Until then, what a signage machine has
+// (``record_machine``) is let go of, and a Send (``write_send``) is refused.
 //
-// The library is joined (``SyncEngine::join``) the first time it syncs with
-// its member list here, once the link has nothing more on its way, so it
-// starts from the newest snapshot rather than replaying every change file.
-// It waits while the library's files go on coming (``files_coming``), and
-// joins anyway once none has come for a while (``Options::join_wait_ms``).
-// Until the library has arrived (``Report::arrived``), nothing but sync
-// writes its database: a record there before the join would stop it, and
-// one after it would pass for the library having come. Until then, what a
-// signage machine has (``record_machine``) is let go of, and a Send
-// (``write_send``) is refused.
+// **While a sync holds the library long** (``Report::holds_long``), what others
+// write to it is refused soon: it would wait longer than they do. The end of a
+// sync ends that, however it ended.
 //
 // A signage machine keeps the member list of a library alone
 // (``Options::list_only``): no database is opened, no media folder made, and
 // nothing applied, sent or let go of; its store holds the list, which the
 // link fills, and this computer's own entries.
 //
-// Seam: Qt Core (a thread, timers), the sync engine.
+// Seam: Qt Core (a thread, timers), ``sync::SyncPass``.
 
 #include "seventhslide/crypto/password_box.hpp"
-#include "seventhslide/db/sync_bookkeeping.hpp"
+#include "seventhslide/link/heard_of.hpp"
 #include "seventhslide/link/library_store.hpp"
 #include "seventhslide/link/sync_turns.hpp"
 #include "seventhslide/model/signage_machine.hpp"
@@ -60,7 +60,8 @@
 #include "seventhslide/sync/changed.hpp"
 #include "seventhslide/sync/housekeeping.hpp"
 #include "seventhslide/sync/identity.hpp"
-#include "seventhslide/sync/sync_engine.hpp"
+#include "seventhslide/sync/library_media.hpp"
+#include "seventhslide/sync/sync_pass.hpp"
 #include "seventhslide/sync/sync_store.hpp"
 
 #include <QDateTime>
@@ -110,11 +111,12 @@ public:
         /// The time ``join_wait_ms`` is counted by: the steady clock unless
         /// given (tests move one on by hand). Read on this object's thread.
         std::function<std::chrono::steady_clock::time_point()> clock;
-        /// How often old files go (``sync/housekeeping.hpp``), after a sync.
-        qint64 prune_every_ms = 60LL * 60 * 1000;
+        /// How often a library syncs with nothing new, and what a sync does now
+        /// and then is done (``sync::SyncWith::now_and_then``).
+        qint64 now_and_then_ms = 60LL * 60 * 1000;
         /// How many change files come before a snapshot is due
-        /// (``sync::k_snapshot_after``; tests write one sooner).
-        std::int64_t snapshot_after = sync::k_snapshot_after;
+        /// (tests write one sooner).
+        std::int64_t snapshot_after = 200;
         /// Shared by the libraries of this computer: how many sync at once.
         /// None: each syncs when it will.
         std::shared_ptr<SyncTurns> turns;
@@ -127,17 +129,18 @@ public:
 
     /// ``root`` is the library's folder, made when it is not there. ``me`` is
     /// this computer as it writes there: its machine id in the library.
-    /// ``link_busy`` says whether the link has anything on its way, which
-    /// holds back joining (above).
-    LibrarySync(std::filesystem::path root, std::string uid, sync::Identity me,
-                std::function<bool()> link_busy, Options options, QObject* parent = nullptr);
-    /// Waits for work under way on the library's thread.
+    /// ``heard`` says what the computers connected said of the library
+    /// (``Link::heard``); without it there are none, and all is here.
+    LibrarySync(std::filesystem::path root, std::string uid, sync::Identity me, std::function<HeardOf()> heard,
+                Options options, QObject* parent = nullptr);
+    /// Stops the sync under way (``stop``), and waits for it.
     ~LibrarySync() override;
     LibrarySync(const LibrarySync&) = delete;
     LibrarySync& operator=(const LibrarySync&) = delete;
 
     [[nodiscard]] const std::string& uid() const noexcept { return uid_; }
-    /// This computer's machine id in the library.
+    /// This computer's machine id in the library. A sync may change it
+    /// (``sync::Outcome::machine``), said by ``wrote`` and ``reportChanged``.
     [[nodiscard]] const std::string& machine() const noexcept { return machine_; }
     [[nodiscard]] const std::filesystem::path& root() const noexcept { return root_; }
     [[nodiscard]] std::filesystem::path media() const;
@@ -168,10 +171,17 @@ public:
     /// (``Link::progress``): kept (``<sync>/progress.json``), for old files
     /// to go once every member has them.
     void heard_progress(const std::string& machine, const std::map<std::string, std::int64_t>& applied);
-    /// What this library has applied of each computer's change files, as of
-    /// the last sync, for the link to tell the others; none while it is apart
-    /// (``Report::apart``), when it applies nothing.
-    [[nodiscard]] std::optional<std::map<std::string, std::int64_t>> applied_files() const;
+    /// ``Report::held`` and ``Report::waits``, for the link to tell the others.
+    [[nodiscard]] sync::FileCounts held_files() const;
+    [[nodiscard]] sync::FileCounts waits() const;
+    /// What the computers connected say of the library may have changed
+    /// (``Link::heard_from``): a sync held back may go on, and one is due when
+    /// another computer waits for something new, or let go of files that the library
+    /// lacks.
+    void heard_from();
+    /// The library is let go of soon: a sync under way ends at its next step, and
+    /// the next start goes on from there. Nothing else stops one.
+    void stop();
     /// The bytes of media the size limit has room for, as of the last sync;
     /// -1 for no limit. The link fetches no file a change brings that is
     /// larger, before storing the change.
@@ -184,17 +194,17 @@ public:
     void schedule_sync();
     /// Sync now (unless paused).
     void sync_now();
-    /// Sync, marking every record to be sent first: a library put online.
-    /// One it could not mark is marked at the next sync, or once the library
-    /// is next opened (founded here, and nothing sent).
-    void share_everything();
     /// What this computer is called in what it writes from now on.
     void set_computer_name(std::string name);
     /// While paused, no sync runs; one asked for runs when it ends.
     void set_paused(bool paused);
     [[nodiscard]] bool paused() const noexcept { return paused_; }
-    /// Whether a sync is due or under way, or admin work.
+    /// Whether a sync is due, held back or under way, or admin work. Not one that
+    /// waits for a pause to end (``put_off``).
     [[nodiscard]] bool busy() const;
+    /// Whether a sync, asked for or owed, waits for the pause to end: what came
+    /// since the last one is not in the library yet.
+    [[nodiscard]] bool put_off() const noexcept { return paused_ && (wanted_while_paused_ || owed_); }
 
     /// Keep what signage machine ``machine`` said it has, on the library's
     /// thread, when it differs from its row (``db::SignageRepository::record_machine``);
@@ -260,71 +270,85 @@ public:
     /// returned, or ``{"ok": false, "error": why}`` when it threw.
     void run(std::function<nlohmann::json(sync::SyncStore&, const sync::Identity&)> work,
              std::function<void(nlohmann::json)> done);
+    /// For ``work`` of ``run``, on the library's thread: how many change files of
+    /// each computer on ``list`` are here (``sync::files_here``). Throws where the
+    /// library cannot be read: it may hold more than its store has files of.
+    [[nodiscard]] sync::FileCounts files_here(const sync::Members& list) const;
+
+    /// A computer connected now has some of ``Report::waits``: they come by a snapshot
+    /// of it, or of an editor.
+    [[nodiscard]] bool waits_nearby() const;
+    /// Where only a computer that views the library has some of those, its name: it
+    /// writes no snapshot, so they come once it is an editor. Empty for none.
+    [[nodiscard]] std::string only_viewer() const;
 
     struct Report {
         /// Whether the database opened: when it did not, ``problem`` says
         /// why, and the store is still passed on.
         bool opened = false;
-        /// Whether it is the library its store holds yet.
-        bool joined = false;
-        /// Whether, joined, the library is in it: the others' records taken
-        /// in (from a snapshot or change files), or its own when it was
-        /// founded here. A library joins empty, and a window opening it
-        /// before then would make a library of its own in it (a profile, an
-        /// output) for every computer to get.
+        /// The library is in the database: founded here, or joined.
         bool arrived = false;
+        /// It was put online, or joined: the first sync of one founded here is
+        /// done.
+        bool shared = false;
+        /// That first sync is under way.
+        bool first_share = false;
+        /// The sync under way holds the library long, or is about to
+        /// (``sync::SyncWith::holds_long``).
+        bool holds_long = false;
+        /// How the last sync ended; none before the first.
+        std::optional<sync::Outcome::End> end;
         /// What went wrong at the last open or sync, in words; empty for
         /// nothing.
         std::string problem;
+        /// Nothing was still to come from another computer when the last sync
+        /// began (``sync::Heard::settled``).
+        bool settled = false;
+        /// When one last ended well.
         QDateTime last_sync;
         /// Since this object started.
         std::int64_t files_applied = 0;
         std::int64_t snapshots_written = 0;
         std::int64_t changes_sent = 0;
-        /// Changes here not sent yet, as of the last look; after a sync, not
-        /// counting what it kept as too large, or with one.
+        /// Changes here not sent yet, as of the last look.
         bool unsent = false;
-        /// Whether this computer is apart from the others
-        /// (``sync/housekeeping.hpp``), as of the last sync, which applied and
-        /// sent nothing.
-        bool apart = false;
-        /// The media against the size limit (``SyncEngine::media_use``).
+        /// The media against the size limit.
         sync::MediaUse media;
         /// The library's size here, in bytes, as far as a computer joining
-        /// goes: the newest snapshot's parts
-        /// (``SyncEngine::newest_parts_bytes``) and the media that fit
-        /// (``media.used``). What a computer joining takes from here is
-        /// those; change files and the member list are small beside them, and
-        /// left out. 0 until the library has arrived here: a computer still
-        /// joining offers no size. As of the last open or sync.
+        /// goes: its largest snapshot's parts (``sync::Outcome::snapshot_bytes``)
+        /// and the media that fit (``media.used``). Change files and the member
+        /// list are small beside them, and left out. As of the last sync; 0 until
+        /// the library has arrived here: a computer still joining offers no size.
         std::int64_t size = 0;
-        /// The records here too large to sync, as of the last sync
-        /// (``SyncResult::too_large``).
-        std::vector<sync::TooLarge> too_large;
-        /// The records kept here with those (``SyncResult::kept_with_too_large``).
-        int kept_with_too_large = 0;
-        /// Why no snapshot is written while one is due, in words, as of the
-        /// last sync (``SyncResult::snapshot_problem``); empty for nothing.
-        /// Syncing goes on meanwhile, but old change files are not let go of.
+        /// The record that is too large to sync: nothing syncs until it is
+        /// smaller, or gone.
+        std::optional<sync::NotedRecord> too_large;
+        /// Why no snapshot is written while one is due, in words; empty for
+        /// nothing. Syncing goes on meanwhile, but old change files are not let
+        /// go of.
         std::string snapshot_problem;
-        /// What could not be applied, in words, as of the last sync
-        /// (``SyncResult::not_applied``, the first of them); the rest syncs
-        /// meanwhile.
-        std::vector<std::string> not_applied;
-        /// How many things could not be applied, those said among them.
-        std::size_t not_applied_count = 0;
-        /// What it has applied of each computer's change files.
-        std::map<std::string, std::int64_t> applied;
-        struct Computer {
+        /// A computer one of whose change files cannot be read here: nothing
+        /// newer from it arrives.
+        struct Refused {
             std::string machine;
             /// As it called itself; empty when nothing here says.
             std::string name;
+            /// A newer SeventhSlide made the file: this one is to be updated.
+            bool newer = false;
         };
-        /// The computers change files here wait on that this computer refuses
-        /// (``SyncResult::waiting_on``), as of the last sync with nothing more
-        /// on its way: what they wrote is not here, and the files made on top
-        /// of it wait until a snapshot holding it comes.
-        std::vector<Computer> waiting_on;
+        std::vector<Refused> refused;
+        /// How many change files of each computer the library holds.
+        sync::FileCounts held;
+        /// For each computer some of whose files are needed here and no computer
+        /// connected can give, the last of them (``sync::Outcome::waits``). As of the
+        /// last sync that knew, less what has come since.
+        sync::FileCounts waits;
+        /// Since when the library waits for another computer: for those, for a
+        /// place on its list, or to be joined. Not valid while it does not.
+        QDateTime waiting_since;
+        /// A file here could not be read just now, and was passed over. Nobody is to do
+        /// anything about it: a sync a while later tries again.
+        bool unread = false;
     };
     [[nodiscard]] Report report() const;
 
@@ -340,6 +364,12 @@ signals:
     /// A note of what a sync sent went into the shared log
     /// (``sync/change_notes.hpp``).
     void logged();
+    /// This computer only views the library now, and what its user had not sent
+    /// yet is gone.
+    void unsent_dropped();
+    /// The library was built anew from what the other computers have, and nothing
+    /// made here is gone by it.
+    void rebuilt();
     /// Changes from other computers went into these records: whatever shows
     /// them reads them again.
     void applied(const seventhslide::sync::Changed& changed);
@@ -363,21 +393,31 @@ private:
     {
         return options_.clock ? options_.clock() : std::chrono::steady_clock::now();
     }
+    [[nodiscard]] HeardOf hear() const;
     void start_sync();
     /// The sync ``start_sync`` began, on its turn.
     void run_sync();
+    /// It is over, or not to run now.
+    void end_turn();
+    /// A sync is due once the computers connected have said what they have.
+    void hold_back();
+    /// Runs the sync held back, or owed, when it may.
+    void look_again();
+    /// What a sync that began ``settled`` came to; under ``mutex_``.
+    void take_report(const sync::Outcome& outcome, const std::vector<Report::Refused>& refused, bool settled);
     /// ``missing`` as the library's thread found it; under ``mutex_``.
     void take_missing(std::vector<db::MediaDigest> missing);
     [[nodiscard]] std::filesystem::path progress_file() const;
     void load_progress();
     /// Under ``mutex_``.
     void save_progress() const;
-    void finish_sync(bool wrote, int files_applied, bool snapshot, const std::string& problem,
-                     const sync::Changed& changed);
-    /// A sync found the member list could be read (``unreadable`` false) or
-    /// not, saying so: tried again a while later while it cannot, and told
-    /// once it can again (``listReadable``).
+    void finish_sync(const sync::Outcome& outcome, bool logged, bool settled);
+    /// The member list could be read (``unreadable`` false) or not, saying so:
+    /// tried again a while later while it cannot, and told once it can again
+    /// (``listReadable``).
     void follow_list(bool unreadable, const std::string& problem);
+    /// A sync a while later, less often each time (``retry_``).
+    void try_later();
 
     std::filesystem::path root_;
     /// The newest Send for each machine, as last read (``read_sends``).
@@ -387,7 +427,7 @@ private:
     bool read_sends_again_ = false;
     std::string uid_;
     std::string machine_;
-    std::function<bool()> link_busy_;
+    std::function<HeardOf()> heard_;
     Options options_;
     std::shared_ptr<sync::SyncStore> store_;
     std::unique_ptr<LibraryStore> files_;
@@ -396,14 +436,24 @@ private:
     QObject* context_ = nullptr;
     std::unique_ptr<Work> work_;
     QTimer debounce_;
-    /// Syncs again while the member list cannot be read, less often each
-    /// time (``follow_list``).
-    QTimer list_retry_;
+    /// Syncs again after one that failed or could not read all that is here, less often
+    /// each time (``finish_sync``).
+    QTimer retry_;
+    bool retrying_ = false;
+    /// The member list could not be read when last looked at (``follow_list``).
     bool list_unreadable_ = false;
-    /// Syncs again once the link has nothing more on its way, after a sync that
-    /// left something for then: a snapshot to catch up from, or a computer its
-    /// files wait on for good.
-    QTimer once_quiet_;
+    /// Syncs now and then with nothing new.
+    QTimer now_and_then_;
+    /// Looks whether a sync held back, or owed, may run (``look_again``): while a
+    /// computer is connected.
+    QTimer look_;
+    bool held_back_ = false;
+    /// The last sync ran while more was still to come: one is owed once it is here.
+    bool owed_ = false;
+    /// What others waited for when the last sync began.
+    sync::FileCounts waits_heard_;
+    /// The most that others let go of, by a sync that knew.
+    sync::FileCounts let_go_heard_;
     bool syncing_ = false;
     /// Whether a turn (``Options::turns``) is this library's now.
     bool holding_turn_ = false;
@@ -413,7 +463,7 @@ private:
     int running_ = 0;
     /// When the sync now waiting was first asked for.
     QDateTime holding_since_;
-    /// When joining was first held back for the link, or files last came
+    /// When joining was first held back, or files last came
     /// since (``Options::clock``); none when not held back.
     std::optional<std::chrono::steady_clock::time_point> join_wait_;
 
@@ -425,6 +475,8 @@ private:
     std::set<std::string> arrived_meanwhile_;
     /// What each other member said it has applied, and when.
     std::map<std::string, sync::Progress> progress_;
+    /// It, or ``Report::waiting_since``, is not kept on the disk yet.
+    bool progress_changed_ = false;
 };
 
 }  // namespace seventhslide::link

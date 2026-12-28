@@ -169,8 +169,29 @@ void Peer::keep_alive()
     } else if (outbox_.quiet_ms() >= shared_.ping_ms) {
         send({{"type", "ping"}});
     }
+    for (const auto& uid : allowed_) {
+        // A sync waits to hear what it has: not for ever.
+        auto& st = state_[uid];
+        if (!unnamed(uid)) {
+            st.unnamed_since.reset();
+        } else if (!st.unnamed_since) {
+            st.unnamed_since = shared_.now();
+        }
+        if (st.their_have || st.says_nothing || undecided_.contains(uid)) {
+            st.awaited_since.reset();
+        } else if (const auto now = shared_.now(); !st.awaited_since) {
+            st.awaited_since = now;
+        } else if (now - *st.awaited_since >= std::chrono::milliseconds(shared_.unanswered_ms)) {
+            close(QStringLiteral("The other computer did not say what it has"));
+            return;
+        }
+    }
     pass_on_overdue_entries();
     let_go_of_unanswered();
+    ask_damaged_again();
+    for (const auto& uid : std::set(allowed_)) {
+        waits_changed(uid);
+    }
     let_go_of_quiet_editions();
     settle_held();
     // A list that could not be read is read again, on its library's worker:
@@ -197,7 +218,10 @@ void Peer::list_read_again(const std::string& uid)
     if (const auto* lib = library(uid); lib == nullptr) {
         undecided_.erase(uid);
     } else if (const auto read = members(*lib);
-               read.now() != nullptr || (read.lost() && (allowed_.contains(uid) || may_have_lost(read)))) {
+               read.now() != nullptr
+               || (read.lost()
+                   && (allowed_.contains(uid) || may_have_lost(read)
+                       || let_in_by_join(*lib, read, undecided_.at(uid))))) {
         library_changed(uid);
     } else {
         return;
@@ -231,6 +255,10 @@ void Peer::library_changed(const std::string& uid)
 {
     while_open([&] {
         const auto* lib = library(uid);
+        if (lib != nullptr && newly_listed(*lib)) {
+            library_added(uid);
+            return;
+        }
         const bool shared = ready_ && lib != nullptr && (allowed_.contains(uid) || undecided_.contains(uid));
         const auto read = shared ? members(*lib) : sync::MemberList();
         if (shared && read.now() == nullptr && !read.lost()) {
@@ -241,22 +269,26 @@ void Peer::library_changed(const std::string& uid)
             }
             return;
         }
-        const bool resumed = ready_ && undecided_.contains(uid);
-        if (resumed && resume_undecided(uid)) {
+        if (ready_ && resume_undecided(uid)) {
             return;
         }
-        const auto refused = fetches_.count(uid, this, FetchTable::Said::Refused);
+        bool whole_again = false;
         if (shared && allowed_.contains(uid)) {
             // The member list may have changed: one removed, or whose invite
             // was withdrawn, is served no more. What is here was said first:
             // a computer that left hears its leave came. Taken back by the
             // list alone, though what is here could not be said.
             const bool said = send_have(*lib);
+            const bool for_the_list = for_the_list_.contains(uid);
             if (!keep_sharing(*lib, read) || !said) {
                 return;
             }
+            whole_again = for_the_list && !for_the_list_.contains(uid);
+            if (whole_again && !send_have(*lib)) {
+                return;  // the rest of what is here, now that it may know
+            }
         }
-        // A snapshot stored since may be newer than one waiting here.
+        // A snapshot stored since may hold all that one waiting here does.
         settle_waiting(uid);
         // The member list may name a signage machine, or a Send's sender,
         // heard before it did.
@@ -266,12 +298,14 @@ void Peer::library_changed(const std::string& uid)
         // What waited for more to be known here, through any connection, and
         // what was refused by who might write until now (``keep_sharing``),
         // is asked for again.
-        // So is what waited for the list to be read (``undecided_``).
-        const bool not_yet = fetches_.store_changed(uid, this);
-        if (resumed || not_yet || fetches_.count(uid, this, FetchTable::Said::Refused) < refused) {
-            if (ready_ && allowed_.contains(uid)) {
-                want_more(uid);
-            }
+        fetches_.store_changed(uid, this);
+        if (ready_ && allowed_.contains(uid)) {
+            want_more(uid);
+        }
+        if (whole_again) {
+            // What signage machines say, and the Sends for one, waited too.
+            share_signage_status();
+            emit library_shared(uid);
         }
     });
 }
@@ -298,7 +332,7 @@ bool Peer::moving(const std::string& library) const
     if (outbox_.sending(library)) {
         return true;
     }
-    return fetching(library);
+    return fetching(library, [](const std::string&) { return true; });
 }
 
 void Peer::upload_cap_changed()
@@ -758,28 +792,34 @@ void Peer::new_session(const std::string& uid)
     if (it == state_.end()) {
         return;
     }
-    const bool any = release_asked(uid, false, nullptr);
+    let_go_of_asked(uid);
     auto& st = it->second;
     // Nothing is asked for again until it says what it has.
     st.their_have.reset();
+    st.says_nothing = false;
     st.entries = {};
     fetches_.new_have(uid, this);
     st.coming_there.clear();
     // It may have forgotten: told again at the next look.
     st.told_coming.clear();
     st.told_met.clear();
-    if (any) {
-        // Not while the link goes through its connections: what this one was
-        // fetching, another may fetch.
-        QMetaObject::invokeMethod(
-            this,
-            [this, uid] {
-                if (!closed_) {
-                    emit let_go(uid);
-                }
-            },
-            Qt::QueuedConnection);
+}
+
+void Peer::let_go_of_asked(const std::string& uid)
+{
+    if (!release_asked(uid, false, nullptr)) {
+        return;
     }
+    // Not while the link goes through its connections: what this one was
+    // fetching, another may fetch.
+    QMetaObject::invokeMethod(
+        this,
+        [this, uid] {
+            if (!closed_) {
+                emit let_go(uid);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void Peer::let_go_of_unanswered()
@@ -789,10 +829,15 @@ void Peer::let_go_of_unanswered()
     const auto longest = std::chrono::milliseconds(shared_.unanswered_ms);
     // What this computer could not keep is tried again, by any connection,
     // a while after: the first to look lifts it.
-    const auto lifted = fetches_.lift_ours(now, longest);
+    const auto lifted = fetches_.lift_ours(now, std::chrono::milliseconds(shared_.try_again_ms), longest);
     if (shared_.fetch_again) {
-        for (const auto& uid : lifted) {
+        for (const auto& uid : lifted.asked) {
             shared_.fetch_again(uid);
+        }
+    }
+    if (shared_.keeps_again) {
+        for (const auto& uid : lifted.kept) {
+            shared_.keeps_again(uid);
         }
     }
     if (closed_ || failing_) {

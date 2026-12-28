@@ -41,7 +41,7 @@ void AutoSender::follow(LibrarySync& lib)
         }
         // Caught up: a turn ended with nothing more on its way from the
         // computers that hold it, or none but this one does.
-        if (!it->second.caught_up && ok && (node_.link().caught_up(uid) || alone_in(uid))) {
+        if (!it->second.caught_up && ok && (node_.link().has_all_of(uid) || alone_in(uid))) {
             it->second.caught_up = true;
             changed(uid);
         }

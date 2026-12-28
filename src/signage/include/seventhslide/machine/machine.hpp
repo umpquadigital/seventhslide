@@ -165,9 +165,9 @@ public:
     [[nodiscard]] const link::PairingHost& pairing() const noexcept { return *pairing_; }
     /// What it plays; none for nothing.
     [[nodiscard]] const std::optional<Playing>& playing() const noexcept { return playing_; }
-    /// Why its library is not synced, or the last edition sent did not play;
-    /// empty when neither is so.
-    [[nodiscard]] const std::string& problem() const noexcept { return unheld_.empty() ? problem_ : unheld_; }
+    /// Why its library is not synced, the last edition sent did not play, or
+    /// what comes cannot be kept here; empty when none is so.
+    [[nodiscard]] std::string problem() const;
     [[nodiscard]] const MachineUpdater& updater() const noexcept { return *updater_; }
 
     /// Join the library the invite ``code`` is for, as a signage machine;

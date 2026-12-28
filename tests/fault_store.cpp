@@ -410,6 +410,14 @@ int FaultPlan::on_window_thread(StoreOp op, std::string_view under) const
     return count([&](const Call& c) { return c.op == op && c.window_thread && under_path(c.path, under); });
 }
 
+bool FaultPlan::asks_of(StoreOp op) const
+{
+    const std::lock_guard lock(mutex_);
+    return std::ranges::any_of(rules_, [op](const Rule& r) {
+        return r.rule.ops.empty() || std::ranges::find(r.rule.ops, op) != r.rule.ops.end();
+    });
+}
+
 int FaultPlan::fired(int rule) const
 {
     const std::lock_guard lock(mutex_);
@@ -439,6 +447,12 @@ std::vector<Call> FaultPlan::calls_made() const
 {
     const std::lock_guard lock(mutex_);
     return calls_;
+}
+
+std::vector<std::size_t> FaultPlan::log_writes() const
+{
+    const std::lock_guard lock(mutex_);
+    return log_writes_;
 }
 
 std::string FaultPlan::trace() const
@@ -934,6 +948,32 @@ void FaultStore::write(Numbered kind, std::string_view machine, std::int64_t seq
     auto t = numbered_target(StoreOp::Write, kind, machine, sequence);
     t.change = kind == Numbered::Changes ? sequence : 0;
     run<void>(t, [&] { inner_->write(kind, machine, sequence, contents); });
+}
+
+std::vector<util::NewFile> FaultStore::write_log(std::span<const sync::LogFile> entries)
+{
+    {
+        const std::lock_guard lock(plan_->mutex_);
+        plan_->log_writes_.push_back(entries.size());
+    }
+    if (plan_->asks_of(StoreOp::Write)) {
+        return SyncStore::write_log(entries);
+    }
+    auto out = inner_->write_log(entries);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        try {
+            run<void>(numbered_target(StoreOp::Write, Numbered::Log, entries[i].machine, entries[i].sequence), [&] {
+                if (out[i] == util::NewFile::There) {
+                    throw sync::AlreadyThere("A shared log entry is there already");
+                }
+                if (out[i] == util::NewFile::Failed) {
+                    throw std::runtime_error("A shared log entry could not be written");
+                }
+            });
+        } catch (const std::runtime_error&) {  // NOLINT(bugprone-empty-catch): noted, and in ``out``
+        }
+    }
+    return out;
 }
 
 void FaultStore::set_aside(Numbered kind, std::string_view machine, std::int64_t sequence)

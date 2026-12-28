@@ -122,6 +122,7 @@ TEST_CASE("What a connection said of an item ends by its own rule", "[link][fetc
     table.say(k_lib, k_one, "change/office/1", Said::Refused);
     table.say(k_lib, k_one, "log/office/1", Said::Refused);
     table.say(k_lib, k_one, "change/office/2", Said::NotYet);
+    table.say(k_lib, k_one, "change/office/3", Said::Damaged);
     table.set_quiet(k_lib, k_one);
     // Said by one, not by the other.
     CHECK(table.blocked(k_lib, k_one, "change/church/1"));
@@ -144,17 +145,18 @@ TEST_CASE("What a connection said of an item ends by its own rule", "[link][fetc
         CHECK(table.said(k_lib, k_one, "change/church/2") == 0);
         CHECK(table.said(k_lib, k_one, "change/office/1") == refused);
         CHECK(table.said(k_lib, k_one, "change/office/2") == not_yet);
+        CHECK(table.said(k_lib, k_one, "change/office/3") == FetchTable::flag(Said::Damaged));
         CHECK_FALSE(table.quiet(k_lib, k_one));
     }
     SECTION("one it says has come there now is no longer missing there, and only that one")
     {
-        CHECK(table.has_now(k_lib, k_one, "change/church/1"));
+        CHECK(table.lift(k_lib, k_one, "change/church/1", Said::Missing));
         CHECK(table.said(k_lib, k_one, "change/church/1") == 0);
         CHECK(table.said(k_lib, k_one, "change/church/2") == (missing | unanswered));
         // It was not missing there: nothing changes.
-        CHECK_FALSE(table.has_now(k_lib, k_one, "change/church/1"));
-        CHECK_FALSE(table.has_now(k_lib, k_one, "change/office/1"));
-        CHECK_FALSE(table.has_now(k_lib, k_other, "change/church/2"));
+        CHECK_FALSE(table.lift(k_lib, k_one, "change/church/1", Said::Missing));
+        CHECK_FALSE(table.lift(k_lib, k_one, "change/office/1", Said::Missing));
+        CHECK_FALSE(table.lift(k_lib, k_other, "change/church/2", Said::Missing));
         CHECK(table.said(k_lib, k_one, "change/office/1") == refused);
     }
     SECTION("a change to the store here ends what was not let in yet")
@@ -226,13 +228,46 @@ TEST_CASE("What could not be kept here is asked for again a while after, and the
     table.not_kept("other", "member/office/1", "the disk is full", k_start + 50s);
     CHECK(table.trouble(k_lib) == "the folder is gone");
 
-    CHECK(table.lift_ours(k_start + 59s, 60s).empty());
-    CHECK(table.lift_ours(k_start + 60s, 60s) == std::set<std::string>{k_lib});
+    CHECK(table.lift_ours(k_start + 59s, 60s, 60s).asked.empty());
+    CHECK(table.lift_ours(k_start + 60s, 60s, 60s).asked == std::set<std::string>{k_lib});
     CHECK_FALSE(table.blocked(k_lib, k_one, "change/church/1"));
     CHECK(table.blocked(k_lib, k_one, "change/church/2"));
     CHECK(table.trouble(k_lib) == "the folder is gone");
-    CHECK(table.lift_ours(k_start + 110s, 60s) == std::set<std::string>{k_lib, "other"});
+    CHECK(table.lift_ours(k_start + 110s, 60s, 60s).asked == std::set<std::string>{k_lib, "other"});
     CHECK(table.trouble(k_lib).empty());
+}
+
+TEST_CASE("Nothing being kept here is said once a second try failed, until something is", "[link][fetchtable]")
+{
+    FetchTable table;
+    const std::set<std::string> lib{k_lib};
+    table.not_kept(k_lib, "change/church/1", "the disk is full", k_start);
+    CHECK(table.failing(k_lib).empty());
+    CHECK(table.lift_ours(k_start + 3s, 3s, 60s).asked == lib);
+    SECTION("the second try goes through")
+    {
+        CHECK_FALSE(table.kept(k_lib, "change/church/1"));
+        table.not_kept(k_lib, "change/church/2", "the disk is full", k_start + 5s);
+        CHECK(table.failing(k_lib).empty());
+    }
+    SECTION("it fails, and is tried after the longer wait from then on")
+    {
+        table.not_kept(k_lib, "change/church/1", "the folder is gone", k_start + 4s);
+        CHECK(table.failing(k_lib) == "the folder is gone");
+        CHECK(table.lift_ours(k_start + 10s, 3s, 60s).asked.empty());
+        CHECK(table.lift_ours(k_start + 64s, 3s, 60s).asked == lib);
+        CHECK(table.failing(k_lib) == "the folder is gone");
+        SECTION("until anything is kept") { CHECK(table.kept(k_lib, "log/church/1")); }
+        SECTION("or none of it is wanted any more")
+        {
+            const auto lifted = table.lift_ours(k_start + 124s, 3s, 60s);
+            CHECK(lifted.asked.empty());
+            CHECK(lifted.kept == lib);
+            CHECK(table.lift_ours(k_start + 125s, 3s, 60s).kept.empty());
+        }
+        SECTION("or the library is let go of") { table.forget(k_lib); }
+        CHECK(table.failing(k_lib).empty());
+    }
 }
 
 TEST_CASE("A library forgotten keeps only what is being written of it, until written", "[link][fetchtable]")

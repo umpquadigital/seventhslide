@@ -6,8 +6,10 @@
 
 #include "peer_internal.hpp"
 
+#include "seventhslide/json/read.hpp"
 #include "seventhslide/link/library_store.hpp"
 #include "seventhslide/sync/member_list.hpp"
+#include "seventhslide/sync/sync_pass.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -48,25 +50,94 @@ std::int64_t file_number(const json& n, std::int64_t least)
     return n.get<std::int64_t>();
 }
 
-/// A ``have``'s field ``name``: each computer's number in it, from
+/// What a ``have`` says under ``name``: a number for each computer, from
 /// ``least``.
-std::map<std::string, std::int64_t> numbers_by_machine(const json& message, const char* name, std::int64_t least)
+std::map<std::string, std::int64_t> counts_of(const json& counts, const char* name, std::int64_t least)
 {
     std::map<std::string, std::int64_t> out;
-    const auto it = message.find(name);
-    if (it == message.end()) {
-        return out;
-    }
-    if (!it->is_object()) {
+    if (!counts.is_object()) {
         malformed(std::string("a have whose ") + name + " is not one");
     }
-    for (const auto& [machine, n] : it->items()) {
+    for (const auto& [machine, n] : counts.items()) {
         if (!sync::is_machine_id(machine)) {
             malformed("a have naming a machine id that is not one");
         }
         out.emplace(machine, file_number(n, least));
     }
     return out;
+}
+
+/// The snapshots of a ``have``: the computer that wrote each, and how many
+/// files of each computer it holds.
+std::vector<SnapshotCounts> snapshots_said(const json& message)
+{
+    std::vector<SnapshotCounts> out;
+    for (const auto& s : bounded_list(message, "snapshots", k_have_most)) {
+        if (!s.is_array() || s.size() != 2 || !s[0].is_string() || !sync::is_machine_id(s[0].get<std::string>())) {
+            malformed("a have whose snapshot is not one");
+        }
+        auto files = counts_of(s[1], "snapshot", 1);
+        std::int64_t all = 0;
+        for (const auto& [machine, n] : files) {
+            all = file_number(all + n, 1);
+        }
+        if (files.empty()) {
+            malformed("a have whose snapshot holds nothing");
+        }
+        out.push_back({{s[0].get<std::string>(), all}, std::move(files)});
+    }
+    return out;
+}
+
+/// ``counts`` as a message says them.
+json said(const sync::FileCounts& counts)
+{
+    json out = json::object();
+    for (const auto& [machine, n] : counts) {
+        out[machine] = n;
+    }
+    return out;
+}
+
+/// The last of ``machine``'s change files below the last one here that is not
+/// here, and that a snapshot here holds or that was let go of: no file up to it is
+/// to be asked for here. With no file of that computer here, the last of all.
+std::int64_t no_file_through(const StoreView& view, const std::string& machine)
+{
+    auto n = dropped_through(view, machine);
+    for (const auto& snapshot : view.snapshots) {
+        n = std::max(n, sync::count_of(snapshot.files, machine));
+    }
+    const auto& mine = numbers_here(view, sync::Numbered::Changes, machine);
+    if (!mine.empty()) {
+        n = std::min(n, mine.back() - 1);
+        while (n > 0 && std::ranges::binary_search(mine, n)) {
+            --n;
+        }
+    }
+    return n;
+}
+
+/// A ``have``'s field ``name``, as ``counts_of``; nothing when it is not there.
+std::map<std::string, std::int64_t> numbers_by_machine(const json& message, const char* name, std::int64_t least)
+{
+    const auto it = message.find(name);
+    return it != message.end() ? counts_of(*it, name, least) : std::map<std::string, std::int64_t>();
+}
+
+/// Whether ``name``, being fetched, is of the library's records: not a log entry, an
+/// admin key, media, or an edition.
+bool of_records(const std::string& name)
+{
+    return is_member(name) || name == k_entries_item || is_item(StoreFile::Change, name)
+           || is_item(StoreFile::Snapshot, name) || is_item(StoreFile::Part, name);
+}
+
+/// Whether ``name``, being fetched, is not a shared log entry: the log changes
+/// nothing in the library, and may be a long time coming.
+bool not_of_log(const std::string& name)
+{
+    return !name.starts_with("log/");
 }
 
 }  // namespace
@@ -88,12 +159,8 @@ Peer::Have Peer::read_have(const json& message)
         }
         have.size = size.get<std::int64_t>();
     }
-    for (const auto& s : bounded_list(message, "snapshots", k_have_most)) {
-        if (!s.is_array() || s.size() != 2 || !s[0].is_string() || !sync::is_machine_id(s[0].get<std::string>())) {
-            malformed("a have whose snapshot is not one");
-        }
-        have.snapshots.push_back({s[0].get<std::string>(), file_number(s[1], 1)});
-    }
+    have.waits = numbers_by_machine(message, "waits", 1);
+    have.snapshots = snapshots_said(message);
     for (const auto& fp : bounded_list(message, "admin_keys", k_have_most)) {
         if (!fp.is_string() || !sync::is_fingerprint(fp.get<std::string>())) {
             malformed("a have whose admin key is not one");
@@ -135,13 +202,14 @@ bool Peer::asking(const std::string& uid) const
            || (part != requested.end() && is_edition_part_item(*part));
 }
 
-bool Peer::fetching(const std::string& uid) const
+bool Peer::fetching(const std::string& uid, bool (*counts)(const std::string& name)) const
 {
-    if (fetches_.any(this, uid)) {
+    if (std::ranges::any_of(fetches_.held_by(this, uid), [&](const auto& held) { return counts(held.first); })) {
         return true;
     }
     const auto st = state_.find(uid);
-    return st != state_.end() && (!st->second.requested.empty() || !st->second.storing.empty());
+    return st != state_.end()
+           && (std::ranges::any_of(st->second.requested, counts) || !st->second.storing.empty());
 }
 
 std::int64_t Peer::their_last(const std::string& library, sync::Numbered kind,
@@ -172,6 +240,69 @@ bool Peer::yet_to_say(const std::string& library) const
     return !closed_ && st != state_.end() && allowed_.contains(library) && st->second.yet_to_say;
 }
 
+bool Peer::awaited(const std::string& library)
+{
+    const auto st = state_.find(library);
+    const auto* lib = this->library(library);
+    if (!ready_ || closed_ || failing_ || lib == nullptr || !allowed_.contains(library)) {
+        return false;
+    }
+    if (undecided_.contains(library)) {
+        // Taken in once the files here are read, and not while they cannot be.
+        return labels_to_come(*lib);
+    }
+    if (st == state_.end() || !st->second.their_have) {
+        return st == state_.end() || !st->second.says_nothing;
+    }
+    const auto& since = st->second.unnamed_since;
+    return unnamed(library)
+           && (!since || shared_.now() - *since < std::chrono::milliseconds(shared_.unanswered_ms));
+}
+
+bool Peer::labels_to_come(const SyncedLibrary& lib) const
+{
+    const auto view = lib.files->view();
+    return !view->labeled && view->unlisted.empty() && view->members.now() != nullptr && !list_only(lib);
+}
+
+bool Peer::unnamed(const std::string& library)
+{
+    const auto st = state_.find(library);
+    const auto* lib = this->library(library);
+    return st != state_.end() && st->second.their_have && lib != nullptr && !halted() && key_
+           && members(*lib).known().on_list(*key_).empty()
+           && (coming(library, true) || std::ranges::any_of(st->second.their_have->ends, [&](const auto& digest) {
+                  return !members(*lib).has(digest) && !st->second.entries.at_fault;
+              }));
+}
+
+void Peer::hear(const std::string& library, sync::Heard& heard) const
+{
+    const auto* lib = this->library(library);
+    const auto st = state_.find(library);
+    if (!ready_ || closed_ || !told(library) || lib == nullptr || !key_ || st == state_.end()) {
+        return;
+    }
+    const auto& said = st->second.their_have;
+    if (!said) {
+        return;
+    }
+    const auto& have = *said;
+    sync::raise(heard.let_go, have.dropped);
+    auto has = have.changes;
+    sync::raise(has, have.dropped);
+    if (const auto& applied = have.applied) {
+        sync::raise(has, *applied);
+    }
+    for (const auto& snapshot : have.snapshots) {
+        sync::raise(has, snapshot.files);
+    }
+    const auto read = members(*lib);
+    for (const auto* member : read.known().on_list(*key_)) {
+        sync::raise(heard.has[member->machine], has);
+    }
+}
+
 bool Peer::holds_both(const std::string& library) const
 {
     const auto* lib = this->library(library);
@@ -184,7 +315,7 @@ bool Peer::holds_both(const std::string& library) const
     return there && here && sync::holds_library(*there) && sync::holds_library(*here);
 }
 
-bool Peer::coming(const std::string& uid)
+bool Peer::coming(const std::string& uid, bool records_only)
 try {
     const auto it = state_.find(uid);
     const auto* lib = library(uid);
@@ -193,7 +324,7 @@ try {
         return false;
     }
     const auto& st = it->second;
-    if (fetching(uid)) {
+    if (fetching(uid, records_only ? of_records : not_of_log)) {
         return true;
     }
     // The member list alone moves: asked for as soon as it is said to be had.
@@ -209,10 +340,11 @@ try {
     if (read.now() == nullptr) {
         return false;
     }
-    // Owed by a file stored without it, unless it will not come from them.
-    if (const auto owed = shared_.owed_media.find(uid); owed != shared_.owed_media.end()) {
+    // Owed by a file stored without it, unless it will not come from them, or could
+    // not be kept.
+    if (const auto owed = shared_.owed_media.find(uid); !records_only && owed != shared_.owed_media.end()) {
         for (const auto& [path, digest] : owed->second) {
-            if (!said_missing(uid, path)) {
+            if (!said_missing(uid, path) && !fetches_.blocked(uid, this, item("media", path))) {
                 return true;
             }
         }
@@ -224,7 +356,7 @@ try {
     // Media missing here and not asked for over this connection yet, as only a
     // few files are at a time: it may come from them, until they say they have
     // not got it. A file they do not have holds nothing back.
-    if (!halted() && lib->missing_media) {
+    if (!halted() && !records_only && lib->missing_media) {
         for (const auto& digest : lib->missing_media()) {
             if (!fetches_.blocked(uid, this, item("media", digest.path))) {
                 return true;
@@ -249,10 +381,13 @@ try {
                 return true;
             }
         }
-        return false;
+        return std::ranges::any_of(their_have.snapshots, [&](const SnapshotCounts& there) {
+            return std::ranges::find(view->snapshots, there.name, &SnapshotCounts::name) == view->snapshots.end()
+                   && sync::of_use(there.files, view->in_snapshots);
+        });
     }
-    // A change file they have and this computer has not, as ``want_more``
-    // would ask for it, whoever is fetching it.
+    // A change file or snapshot they have and this computer has not, as
+    // ``want_more`` would ask for it, whoever is fetching it.
     std::optional<sync::Gate> gate;
     const auto may_count = [&](const std::string& machine, std::int64_t n) {
         if (!gate) {
@@ -267,7 +402,7 @@ try {
                   .here = *view,
                   .may_count = may_count,
                   .coming = true})
-                .changes.empty();
+                .empty();
 } catch (const sync::StoreUnreadable&) {
     // Asked from outside the connection's work: a folder that will not list
     // is the library's problem to show, not this connection's to close on.
@@ -338,7 +473,27 @@ void Peer::fetch_more(const std::string& uid)
 
 void Peer::take_have(const SyncedLibrary& lib, const json& message)
 {
+    if (seventhslide::json::bool_or(message, "nothing", false)) {
+        // What was asked there before is answered no more: another may have it.
+        new_session(lib.uid);
+        auto& st = state_[lib.uid];
+        st.says_nothing = true;
+        st.yet_to_say = false;
+        st.awaited_since.reset();
+        emit heard(lib.uid);
+        return;
+    }
     auto have = read_have(message);
+    if (key_ && !list_only(lib)) {
+        // Kept once it is gone: what it waits for may come from here by another.
+        auto& waits = shared_.heard_waits[lib.uid][key_->fingerprint()];
+        if (waits != have.waits) {
+            waits = have.waits;
+            if (shared_.waits_heard) {
+                shared_.waits_heard(lib.uid);
+            }
+        }
+    }
     if (key_ && have.applied) {
         // Of the computers the list knows: what is said of others is kept
         // nowhere.
@@ -359,9 +514,67 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
     }
     auto& st = state_[lib.uid];
     st.their_have = std::move(have);
+    st.says_nothing = false;
     st.yet_to_say = false;
+    st.awaited_since.reset();
     fetches_.new_have(lib.uid, this);
+    const auto now = shared_.now();
+    for (auto& [name, came] : st.damaged) {
+        // It may be whole there by now, but what came so a moment ago is not. An entry
+        // is small, and the list waits for it.
+        if ((is_member(name) || now - came.since >= std::chrono::milliseconds(shared_.unanswered_ms))
+            && fetches_.lift(lib.uid, this, name, FetchTable::Said::Damaged)) {
+            came.since = now;
+        }
+    }
     want_more(lib.uid);
+    emit heard(lib.uid);
+}
+
+sync::FileCounts Peer::waits_to_say(const SyncedLibrary& lib) const
+{
+    auto out = lib.waits ? lib.waits() : sync::FileCounts();
+    if (const auto heard = shared_.heard_waits.find(lib.uid); heard != shared_.heard_waits.end()) {
+        for (const auto& [by, waits] : heard->second) {
+            // Not its own word back to it.
+            if (!key_ || by != key_->fingerprint()) {
+                sync::raise(out, waits);
+            }
+        }
+    }
+    // Whoever waits for what is in a snapshot here finds it there.
+    const auto view = lib.files->view();
+    std::erase_if(out, [&](const auto& wait) {
+        return sync::count_of(view->in_snapshots, wait.first) >= wait.second;
+    });
+    return out;
+}
+
+void Peer::waits_changed(const std::string& uid)
+{
+    while_open([&] {
+        const auto* lib = library(uid);
+        const auto st = state_.find(uid);
+        // Said with what is here, once that is.
+        if (!ready_ || lib == nullptr || st == state_.end() || !allowed_.contains(uid) || undecided_.contains(uid)
+            || list_only(*lib) || waits_to_say(*lib) == st->second.said_waits) {
+            return;
+        }
+        auto& passed_on = st->second.waits_passed_on;
+        const auto now = shared_.now();
+        if (passed_on && now - *passed_on < std::chrono::seconds(1)) {
+            return;  // on the next tick (``keep_alive``)
+        }
+        passed_on = now;
+        (void)send_have(*lib);
+    });
+}
+
+void Peer::say_nothing(const std::string& uid)
+{
+    if (ready_ && !closed_ && !failing_) {
+        send({{"type", "have"}, {"library", uid}, {"nothing", true}});
+    }
 }
 
 json Peer::have(const SyncedLibrary& lib) const
@@ -378,8 +591,8 @@ json Peer::have(const SyncedLibrary& lib) const
         return out;
     };
     json snapshots = json::array();
-    for (const auto& name : view->snapshots) {
-        snapshots.push_back({name.machine, name.files});
+    for (const auto& snapshot : view->snapshots) {
+        snapshots.push_back({snapshot.name.machine, said(snapshot.files)});
     }
     // The member list's entries, and those the other end wrote: what it has heard is here.
     const auto yours = key_ ? last_said(view->members.last_of(*key_)) : std::vector<std::string>();
@@ -395,9 +608,16 @@ json Peer::have(const SyncedLibrary& lib) const
                 {"snapshots", json::array()},
                 {"admin_keys", json::array()}};
     }
+    // Each computer some of whose files are here in any way.
+    sync::FileCounts through = view->dropped;
+    for (const auto& snapshot : view->snapshots) {
+        sync::raise(through, snapshot.files);
+    }
     json dropped = json::object();
-    for (const auto& [machine, through] : view->dropped) {
-        dropped[machine] = through;
+    for (const auto& [machine, count] : through) {
+        if (const auto n = no_file_through(*view, machine); n > 0) {
+            dropped[machine] = n;
+        }
     }
     json out{{"type", "have"},
              {"library", lib.uid},
@@ -408,8 +628,11 @@ json Peer::have(const SyncedLibrary& lib) const
              {"changes", last_of(sync::Numbered::Changes)},
              {"dropped", std::move(dropped)},
              {"snapshots", std::move(snapshots)}};
-    if (const auto applied = lib.applied ? lib.applied() : std::nullopt) {
-        out["applied"] = *applied;
+    if (lib.applied) {
+        out["applied"] = said(lib.applied());
+    }
+    if (const auto waits = waits_to_say(lib); !waits.empty()) {
+        out["waits"] = said(waits);
     }
     if (const auto size = lib.size ? lib.size() : 0; size > 0) {
         out["size"] = size;
@@ -420,9 +643,16 @@ json Peer::have(const SyncedLibrary& lib) const
 bool Peer::send_have(const SyncedLibrary& lib)
 {
     auto& unlisted = state_[lib.uid].unlisted;
+    if (labels_to_come(lib)) {
+        // Nothing is said until its files are read, which is under way
+        // (``library_changed``).
+        undecided_.try_emplace(lib.uid, json::object());
+        return false;
+    }
     try {
         send(have(lib));
         unlisted.clear();
+        state_[lib.uid].said_waits = waits_to_say(lib);
         return true;
     } catch (const sync::StoreUnreadable& ex) {
         // A folder of this library's that will not list: it waits, as for its
@@ -538,10 +768,6 @@ void Peer::ask_more(const std::string& uid)
             return;
         }
     }
-    if (read.lost()) {
-        // The rest is asked for once the list is whole again (``store_changed``).
-        fetches_.say(uid, this, k_entries_item, FetchTable::Said::NotYet);
-    }
     const auto planned = plan({.table = fetches_,
                                .library = uid,
                                .by = this,
@@ -627,14 +853,6 @@ void Peer::ask_parts(const std::string& uid, json& want)
             }
         }
     }
-}
-
-std::optional<sync::SnapshotName> Peer::newest_snapshot(const SyncedLibrary& lib)
-{
-    const auto view = lib.files->view();
-    const auto& all = view->snapshots;
-    const auto newest = std::ranges::max_element(all, sync::older);
-    return newest != all.end() ? std::optional(*newest) : std::nullopt;
 }
 
 void Peer::want_media(const std::string& uid)

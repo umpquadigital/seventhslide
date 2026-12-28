@@ -203,6 +203,11 @@ bool SignageSetup::listen_kept() const
     return store != nullptr && store->load(store_key()).has_value();
 }
 
+bool SignageSetup::mix_waits() const
+{
+    return library_.held();
+}
+
 std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
 {
     std::optional<QString> not_kept;
@@ -214,6 +219,7 @@ std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
         take_changes(mine.outputs, levels_read_.outputs, next.outputs);
         next = levels_of(next);
         if (next != now) {
+            const auto waits = library_.wait_in_full();
             db::SignageRepository(database_of(library_)).set_mix(program_id(), next);
         }
         levels_read_ = mine;

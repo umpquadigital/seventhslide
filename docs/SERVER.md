@@ -191,14 +191,22 @@ server's copy to the `left` folder in the data folder. Also remove the server
 from the library's member list (`admin LIB remove "Main server"` or from an
 editor), or the other computers will keep looking for it.
 
-## Libraries that drift apart
+## When a library waits
 
-If a library's computers are out of contact with each other for more than 90
-days, they can no longer merge their changes. When they reconnect, the side
-with more changes carries on. If the server is on the other side, it stops
-syncing the library, and `status` says so. Run `leave`, then join it again with
-a new invite. The server's copy stays in the `left` folder: open it in
-SeventhSlide to recover anything from it.
+Some things can only come from a computer that can edit the library. `status`
+says what a library waits for:
+
+- **Waiting for another computer that can edit this library.** Something is
+  missing that no connected computer can send. Open SeventhSlide on an editor.
+- **Some changes are only on "NAME", which only views this library.** The
+  editor that made them is gone. Make NAME an editor to get them.
+- **This library was put back from an older copy.** Its folder was restored
+  from a backup. Run `leave`, then join again with a new invite. The server's
+  copy stays in the `left` folder: open it in SeventhSlide to recover anything
+  from it.
+
+Computers that have been out of contact, for however long, merge their changes
+when they reconnect.
 
 ## Reaching the server from outside
 

@@ -43,12 +43,21 @@ void OpenLibrary::load_registry(const std::filesystem::path& data_dir, const std
     registry_->ensure_default();
 }
 
+namespace {
+
+/// How long a write waits while the library is held: over in what the window can
+/// stand still.
+constexpr int k_brief_wait_ms = 250;
+
+}  // namespace
+
 db::Database& OpenLibrary::open(db::Database db)
 {
     // A service still running reads the repositories replaced below.
     stop_profiles();
     db_ = std::move(db);
     read_only_ = false;
+    held_ = false;
     config_ = std::make_unique<db::ConfigRepository>(*db_);
     profiles_ = std::make_unique<db::StyleProfileRepository>(*db_);
     return *db_;
@@ -60,6 +69,36 @@ void OpenLibrary::set_read_only(bool read_only)
         db_->exec(read_only ? "PRAGMA query_only = 1" : "PRAGMA query_only = 0");
     }
     read_only_ = read_only && db_.has_value();
+}
+
+void OpenLibrary::set_wait(bool brief)
+{
+    if (db_) {
+        db_->set_busy_timeout(brief ? k_brief_wait_ms : db::k_busy_timeout_ms);
+    }
+}
+
+void OpenLibrary::set_held(bool held)
+{
+    held_ = held && db_.has_value();
+    set_wait(held_);
+    if (held_) {
+        return;
+    }
+    for (const auto& [owner, work] : std::exchange(waiting_, {})) {
+        if (owner) {
+            work();
+        }
+    }
+}
+
+void OpenLibrary::once_free(QObject* owner, std::function<void()> work)
+{
+    if (held_) {
+        waiting_.emplace_back(owner, std::move(work));
+    } else {
+        work();
+    }
 }
 
 void OpenLibrary::start_profiles(db::SongRepository& songs,
@@ -92,6 +131,7 @@ void OpenLibrary::close() noexcept
     config_.reset();
     db_.reset();
     read_only_ = false;
+    held_ = false;
 }
 
 std::vector<model::ThemeEntry> OpenLibrary::background_themes()

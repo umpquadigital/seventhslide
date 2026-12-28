@@ -10,6 +10,8 @@ import SeventhSlide
 AppDialog {
     id: root
 
+    saves: true
+
     required property SignageMachinesController machines
     property var programId: -1
     property string programName: ""

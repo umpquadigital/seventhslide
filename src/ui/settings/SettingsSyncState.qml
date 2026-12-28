@@ -180,7 +180,9 @@ QtObject {
         const viewer = role === "viewer"
         if (role !== row.role || (viewer && holds !== !!row.holdsAdminKey)) {
             state.withPassword("role", { machine: row.machine, role: role, holds: viewer && holds },
-                               role !== row.role ? (viewer ? qsTr("Make a viewer") : qsTr("Make an editor"))
+                               role !== row.role ? (!viewer ? qsTr("Make an editor")
+                                                    : state.onlyEditor(row) ? qsTr("Make the only editor a viewer")
+                                                    : qsTr("Make a viewer"))
                                : holds ? qsTr("Give the admin key") : qsTr("Stop sending the admin key"))
         }
     }
@@ -262,11 +264,19 @@ QtObject {
                                 + "could not hear does not count either."),
                            "withdraw")
     }
+    /// ``computer`` is the only one on the list that edits: what the others lack
+    /// can then come from no one, as a viewer sends nothing.
+    function onlyEditor(computer) {
+        return computer.role === "editor"
+               && !state.computers.some(c => c.role === "editor" && !c.invite && c.machine !== computer.machine)
+    }
     function askRemove(computer) {
         state.pendingArgs = { machine: computer.machine }
-        state.confirmAsked(qsTr("Remove computer"),
-                           qsTr("Remove “%1” from the library? What it already sent stays. To keep "
-                                + "it out, withdraw too any invite it may hold.").arg(computer.name),
+        const text = qsTr("Remove “%1” from the library? What it already sent stays. To keep "
+                          + "it out, withdraw too any invite it may hold.").arg(computer.name)
+        const last = qsTr("It is the only computer that can edit this library. Wait until the others are up to "
+                          + "date first: what they don’t have yet is lost to them.")
+        state.confirmAsked(qsTr("Remove computer"), state.onlyEditor(computer) ? text + "\n\n" + last : text,
                            "remove")
     }
     /// ``gigabytes`` as it was typed.

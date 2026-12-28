@@ -105,7 +105,7 @@ QString sync_is_off(SessionFacade& facade, const std::exception& why)
     // machine.json's own trouble is told with the other files' (store_problems.hpp).
     const auto* machine = facade.open_library().machine_store();
     if (machine == nullptr || !machine->store_file().refusing()) {
-        facade.tell_at_start(
+        facade.tell_soon(
             QCoreApplication::translate("SyncOff", "Sync is off. %1").arg(reason));
     }
     return reason;

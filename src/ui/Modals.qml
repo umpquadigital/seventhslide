@@ -17,6 +17,10 @@ QtObject {
     /// The keys drive the live output: no control takes one.
     readonly property bool keysLive: overLive && !open
 
+    /// A sync holds the library, so nothing is saved to it for some seconds
+    /// (``SessionFacade.libraryHeld``): a card that saves waits.
+    property bool libraryHeld: false
+
     /// The visible scrims, the first shown first. Only ModalScrim changes it,
     /// through ``add`` and ``remove``.
     property var shown: []

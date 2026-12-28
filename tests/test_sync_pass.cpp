@@ -605,6 +605,24 @@ TEST_CASE("A file that cannot be read just now holds up only its writer, until t
     REQUIRE(ben.sync() == Did::Synced);
     auto faults = std::make_shared<FaultPlan>();
     p.church.start_with(faults);
+    SECTION("what a change file says of itself")
+    {
+        faults->add({.ops = {StoreOp::Read},
+                     .under = "changes/" + p.ada.id() + "/1",
+                     .times = 1,
+                     .fault = Fault::Unreadable});
+        p.church.meet(p.ada);
+        REQUIRE(p.church.sync() == Did::Synced);
+        CHECK(title(p.church, k_joy).empty());
+    }
+    SECTION("a snapshot")
+    {
+        faults->add({.ops = {StoreOp::ReadSnapshot}, .times = 1, .fault = Fault::Unreadable});
+        p.church.take_entries(p.ada);
+        p.church.take_snapshot(p.ada, p.ada.write_snapshot());
+        REQUIRE(p.church.sync() == Did::Synced);
+        CHECK(title(p.church, k_joy).empty());
+    }
     SECTION("a change file")
     {
         write(ben, k_peace, "Peace");
@@ -636,7 +654,9 @@ TEST_CASE("A file that cannot be read just now holds up only its writer, until t
     REQUIRE(faults->fired() == 1);
     // Nobody is to do anything about it.
     CHECK(p.church.outcome.refused.empty());
+    CHECK(p.church.outcome.unread);
     REQUIRE(p.church.sync() == Did::Synced);
+    CHECK_FALSE(p.church.outcome.unread);
     CHECK(title(p.church, k_joy) == "Joy");
 }
 
@@ -1149,6 +1169,33 @@ TEST_CASE("A media file goes with the last record that names it, and no other", 
         REQUIRE(db::read_record(p.church.db, "image_files", "a.png"));
         CHECK(has_file(p.church, "a.png"));
     }
+    SECTION("in a sync that was stopped before the file went, and the computer has another name since")
+    {
+        delete_image(p.ada, "a.png");
+        REQUIRE(p.ada.sync() == Did::Synced);
+        write(p.ada, k_joy, "Joy");
+        REQUIRE(p.ada.sync() == Did::Synced);
+        int steps = 0;
+        p.church.with.batch_bytes = 1;
+        p.church.with.stop = [&steps] { return steps-- <= 0; };
+        p.church.start();
+        p.church.meet(p.ada);
+        // Stopped a step later each time, until the first of the two is folded in.
+        for (int n = 0; db::read_record(p.church.db, "image_files", "a.png"); ++n) {
+            REQUIRE(n < 100);
+            steps = n;
+            static_cast<void>(p.church.sync());
+        }
+        REQUIRE(p.church.outcome.end == End::Interrupted);
+        REQUIRE(has_file(p.church, "a.png"));
+        p.church.rename("Parish office");
+        steps = 1000;
+        write(p.church, k_peace, "Peace");
+        REQUIRE(p.church.sync() == Did::Synced);
+        CHECK_FALSE(has_file(p.church, "a.png"));
+        const auto last = p.church.held().at(p.church.id());
+        CHECK(p.church.read({p.church.id(), last}).label.origin.computer == "Parish office");
+    }
     SECTION("named again by the app before the file goes")
     {
         delete_image(p.ada, "a.png");
@@ -1207,26 +1254,38 @@ TEST_CASE("A sync asked to stop as it reads media files, and within one, has sto
     CHECK(p.church.held() == p.ada.held());
 }
 
-TEST_CASE("A media file that could not be read when its record was sent is declared with the next work", "[sync][pass]")
+TEST_CASE("A media file that could not be read when its record was sent is declared once it can be", "[sync][pass]")
 {
     Parish p;
     add_image(p.ada, "a.png", true);
     REQUIRE(p.ada.sync() == Did::Synced);
     CHECK(p.ada.outcome.files_sent == 1);
     CHECK_FALSE(declared(p.ada, "a.png"));
-    // Not there yet.
+    // Not there yet: no sync is to come back for it.
     write(p.ada, k_joy, "Joy");
     REQUIRE(p.ada.sync() == Did::Synced);
     CHECK_FALSE(declared(p.ada, "a.png"));
+    CHECK_FALSE(p.ada.outcome.unread);
 
-    std::filesystem::create_directories(p.ada.media() / "images");
-    std::ofstream(p.ada.media() / "images" / "a.png") << "a";
+    // There, and no file that can be read.
+    const auto file = p.ada.media() / "images" / "a.png";
+    std::filesystem::create_directories(file);
+    REQUIRE(p.ada.sync() == Did::Synced);
+    CHECK(p.ada.outcome.unread);
+    CHECK(p.ada.outcome.files_sent == 0);
+    std::filesystem::remove(file);
+    std::ofstream(file) << "a";
+    const bool with_work = GENERATE(false, true);
+    if (with_work) {
+        write(p.ada, k_grace, "Grace");
+    }
     p.ada.start();
     REQUIRE(p.ada.sync() == Did::Synced);
-    CHECK(p.ada.outcome.files_sent == 0);
-    write(p.ada, k_grace, "Grace");
-    REQUIRE(p.ada.sync() == Did::Synced);
+    CHECK(p.ada.outcome.files_sent == 1);
+    CHECK_FALSE(p.ada.outcome.unread);
     CHECK(declared(p.ada, "a.png"));
+    REQUIRE(p.ada.sync() == Did::Synced);
+    CHECK(p.ada.outcome.files_sent == 0);
     p.church.meet(p.ada);
     REQUIRE(p.church.sync() == Did::Synced);
     CHECK(declared(p.church, "a.png"));

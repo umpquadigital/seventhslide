@@ -23,6 +23,12 @@ public:
                   "the others, and nothing changed here would reach them.");
     }
 
+    /// A sync holds the library (``OpenLibrary::held``): as the database says it.
+    [[nodiscard]] static QString library_busy()
+    {
+        return tr("The library is busy with another change. Try again in a moment.");
+    }
+
     [[nodiscard]] static QString library_gone() { return tr("That library is no longer on this computer."); }
 
     /// The library an import was asked for has closed, or another opened.

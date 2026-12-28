@@ -137,7 +137,9 @@ qint64 PowerPointController::importSlides(const QString& file, qint64 folderId)
     const qint64 id = import->id;
     Import& added = imports_.add(std::move(import));
     added.job_id = tools_.jobs().start(
-        std::move(*spec), this, [this, id](const ToolJob& job) { on_exported(id, job); });
+        std::move(*spec), this, [this, id](const ToolJob& job) {
+            library_.once_free(this, [this, id, job] { on_exported(id, job); });
+        });
     emit jobsChanged();
     return id;
 }

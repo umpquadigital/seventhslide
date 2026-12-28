@@ -20,6 +20,9 @@ void Peer::offer_send(const std::string& library, std::shared_ptr<const SentSend
         return;
     }
     contained([&] {
+        if (const auto* lib = this->library(library); lib == nullptr || for_what_is_lost(*lib)) {
+            return;  // or once the list is whole (``library_shared``)
+        }
         auto& offered = signage_[library].offered;
         if (offered && offered->send.send.uid == sent->send.send.uid) {
             // Offered again only with a file it had not got: the machine may

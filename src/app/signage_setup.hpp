@@ -42,6 +42,7 @@ public:
     [[nodiscard]] std::vector<std::string> theme_priority() const override;
     [[nodiscard]] std::optional<library::LibraryMix> mix() override;
     [[nodiscard]] bool listen_kept() const override;
+    [[nodiscard]] bool mix_waits() const override;
     /// The levels and mutes changed here since they were last read go to
     /// the program, over what it has now: a strip another computer changed
     /// meanwhile keeps its change.

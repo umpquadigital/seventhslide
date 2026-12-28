@@ -354,6 +354,33 @@ void FolderStore::write(Numbered kind, std::string_view machine, std::int64_t se
     write_new_file(file(kind, machine, sequence), contents, name_of(kind));
 }
 
+std::vector<util::NewFile> SyncStore::write_log(std::span<const LogFile> entries)
+{
+    std::vector<util::NewFile> out;
+    for (const auto& entry : entries) {
+        try {
+            write(Numbered::Log, entry.machine, entry.sequence, entry.contents);
+            out.push_back(util::NewFile::Written);
+        } catch (const AlreadyThere&) {
+            out.push_back(util::NewFile::There);
+        } catch (const std::runtime_error&) {
+            out.push_back(util::NewFile::Failed);
+        }
+    }
+    return out;
+}
+
+std::vector<util::NewFile> FolderStore::write_log(std::span<const LogFile> entries)
+{
+    std::vector<util::NewFileText> files;
+    std::error_code ec;
+    for (const auto& entry : entries) {
+        files.push_back({file(Numbered::Log, entry.machine, entry.sequence), entry.contents});
+        std::filesystem::create_directories(files.back().path.parent_path(), ec);
+    }
+    return util::write_new_files_atomically(files);
+}
+
 std::int64_t FolderStore::dropped_through(std::string_view machine)
 {
     check_machine(machine);

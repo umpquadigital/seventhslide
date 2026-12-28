@@ -65,6 +65,21 @@ bool Peer::has_all(const std::string& library, const std::vector<std::string>& o
            });
 }
 
+bool Peer::has_own(const std::string& uid) const
+{
+    const auto st = state_.find(uid);
+    const auto* lib = library(uid);
+    if (lib == nullptr || st == state_.end()) {
+        return false;
+    }
+    const auto list = members(*lib);
+    const auto& theirs = st->second.their_have;
+    return theirs && std::ranges::any_of(theirs->yours, [&](const auto& digest) {
+        const auto name = list.name_of(digest);
+        return name && name->machine == lib->machine;
+    });
+}
+
 bool Peer::has_more_of_ours(const std::string& uid) const
 {
     const auto st = state_.find(uid);
@@ -91,6 +106,10 @@ void Peer::ask_entries(const SyncedLibrary& lib, const sync::MemberList& list)
         && !(list.but_for_lost() != nullptr && sync::own_invite(*list.but_for_lost(), lib.machine))) {
         fetches_.say(lib.uid, this, k_entries_item, FetchTable::Said::NotYet);
         return;
+    }
+    if (list.lost() && !asked_since_lost(lib.uid)) {
+        // What it named before that is not all that this computer lacks now.
+        in = {.batch = std::move(in.batch)};
     }
     const auto here = [&](const std::string& digest) { return list.has(digest); };
     if (std::erase_if(in.listed, here); !in.listed.empty()) {
@@ -122,8 +141,16 @@ void Peer::ask_entries(const SyncedLibrary& lib, const sync::MemberList& list)
     if (!in.last.empty()) {
         question["after"] = in.last;
     }
+    if (list.lost()) {
+        fetches_.say(lib.uid, this, k_entries_item, FetchTable::Said::NotYet);
+    }
     st.requested.insert(k_entries_item);
     send(question);
+}
+
+bool Peer::asked_since_lost(const std::string& uid) const
+{
+    return (fetches_.said(uid, this, k_entries_item) & FetchTable::flag(FetchTable::Said::NotYet)) != 0;
 }
 
 void Peer::take_entries(const SyncedLibrary& lib, const json& message)
@@ -235,11 +262,19 @@ void Peer::take_member(const SyncedLibrary& lib, const json& m)
                 },
                 [](sync::EntryGate* entry) { entry->keep(); });
         },
-        false, [this, uid = lib.uid, name, batch](const Taken& taken) { member_not_taken(uid, name, *batch, taken); });
+        [this, uid = lib.uid, name, batch](const Taken& taken) { member_not_taken(uid, name, *batch, taken); });
 }
 
 void Peer::member_not_taken(const std::string& uid, const std::string& name, EntryBatch& batch, const Taken& taken)
 {
+    const auto* lib = library(uid);
+    if (taken.put == Put::NotYet && lib != nullptr && members(*lib).lost() && !asked_since_lost(uid)) {
+        // It rests on what was lost here since it was named: no fault of whoever sent it,
+        // who is asked anew once all that was asked for has come.
+        batch.cut_off = true;
+        QMetaObject::invokeMethod(this, [this, uid] { fetch_more(uid); }, Qt::QueuedConnection);
+        return;
+    }
     // One after it may rest on it, and says nothing of whoever sent it. Nor does one that
     // came while the list here could not be read: it is asked for again once it can.
     if (std::exchange(batch.cut_off, true) || batch.unread) {
@@ -248,7 +283,15 @@ void Peer::member_not_taken(const std::string& uid, const std::string& name, Ent
     if (taken.put != Put::NotYet) {
         not_taken(uid, name, taken);
     }
-    if (taken.put != Put::Ours) {
+    if (taken.put == Put::Damaged) {
+        // As one it has not got, which those after it may rest on.
+        auto& have = state_[uid].their_have;
+        auto ends = have ? have->ends : std::vector<std::string>();
+        no_more_entries(uid);
+        if (have) {
+            have->ends_after_damage = std::move(ends);
+        }
+    } else if (taken.put != Put::Ours) {
         entries_at_fault(uid, taken.why);
     }
 }

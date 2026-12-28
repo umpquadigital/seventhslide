@@ -457,7 +457,7 @@ json Server::status() const
             {{"uid", uid},
              {"founded", false},
              {"standing", "not_synced"},
-             {"joined", false},
+             {"arrived", false},
              {"problem", unheld_problem(uid)},
              {"computers", json::array()},
              {"invites", json::array()},
