@@ -4,9 +4,11 @@
 // takes it while the sender's sync is paused, and plays it on its screens.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "file_test_helpers.hpp"
+#include "fixture_files.hpp"
 #include "output_host_test_helpers.hpp"
 #include "pixel_compare.hpp"
 #include "signage_machine_test_helpers.hpp"
@@ -20,6 +22,7 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/editions_in.hpp>
+#include <seventhslide/link/pairing.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -37,6 +40,7 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QImage>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>
@@ -44,6 +48,7 @@
 #include <memory>
 #include <random>
 #include <set>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -680,4 +685,76 @@ TEST_CASE("A machine plays a live source as the source set for it, or one named 
     // Anything else as it is.
     const seventhslide::model::SignageEntry picture{.item_type = "image"};
     CHECK(as_played_here(picture, sources).has_value());
+}
+
+TEST_CASE("A signage machine linked by an earlier version is linked again where it stands, and plays on",
+          "[signage][machine][pairing]")
+{
+    using seventhslide::test::wait_until;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    const seventhslide::test::TempDir dir;
+    const auto data = dir.path / "machine";
+    seventhslide::test::unpack_beta4("signage", data);
+    auto hardware = screens(1);
+    Screens shown;
+    auto options = options_in(data, &hardware, /*discovery=*/false);
+    options.player = &shown.player;
+    auto machine = std::make_unique<seventhslide::machine::Machine>(options);
+    REQUIRE(wait_until([&] { return shown.player.engine() != nullptr; }));
+    const auto old_uid = machine->library()->uid;
+    const auto old_files = seventhslide::test::files_under(data / "libraries" / old_uid);
+    const auto edition = machine->playing()->edition;
+
+    const std::string by = GENERATE("a code", "a command", "a command while a code shows");
+    CAPTURE(by);
+    const auto invite = church.members().invite(Role::Signage, k_expires, founded.admin);
+    if (by == "a command") {
+        // Another while it joins is turned away, and spoils nothing.
+        std::optional<nlohmann::json> joined;
+        machine->join(invite, [&](nlohmann::json reply) { joined = std::move(reply); });
+        CHECK_FALSE(join(*machine, invite).value("ok", true));
+        REQUIRE(wait_until([&] { return joined.has_value(); }));
+        REQUIRE(joined->value("ok", false));
+    } else {
+        // While its code shows the program stops, and goes on when it goes.
+        seventhslide::link::PairingGuest guest(
+            church.link, {machine->identity().key.public_key().fingerprint(), QHostAddress::LocalHost, machine->port()});
+        REQUIRE(wait_until([&] { return !guest.name().empty(); }, 20000));
+        guest.begin();
+        REQUIRE(wait_until([&] { return !machine->pairing().code().isEmpty(); }, 20000));
+        CHECK(shown.player.engine() == nullptr);
+        if (by == "a code") {
+            // Once the computer has heard that the code is shown.
+            REQUIRE(wait_until([&] { return guest.prove(machine->pairing().code().toStdString()); }, 20000));
+            REQUIRE(wait_until([&] { return guest.proven(); }, 20000));
+            QSignalSpy ended(&guest, &seventhslide::link::PairingGuest::ended);
+            guest.send_invite(invite);
+            REQUIRE(wait_until([&] { return !ended.isEmpty(); }, 30000));
+            CHECK(ended.front().front().toString().isEmpty());
+        } else {
+            REQUIRE(join(*machine, invite).value("ok", false));
+            CHECK(machine->pairing().code().isEmpty());
+        }
+    }
+    CHECK(machine->linked());
+    CHECK(machine->library()->uid == church.uid);
+    CHECK(machine->problem().empty());
+    REQUIRE(wait_until([&] { return shown.player.engine() != nullptr; }));
+    CHECK(machine->signage_status(church.uid)->at("playing").at("edition") == edition);
+
+    // What it was linked to is kept, and used no more.
+    CHECK_FALSE(std::filesystem::exists(data / "libraries" / old_uid));
+    const auto left = std::filesystem::directory_iterator(data / "left")->path();
+    CHECK(left.filename().string().starts_with(old_uid));
+    CHECK(seventhslide::test::files_under(left) == old_files);
+
+    // Started again, it plays the same.
+    machine.reset();
+    REQUIRE(shown.player.engine() != nullptr);
+    shown.player.stop();
+    machine = std::make_unique<seventhslide::machine::Machine>(options);
+    REQUIRE(wait_until([&] { return shown.player.engine() != nullptr; }));
+    CHECK(machine->playing()->edition == edition);
+    CHECK(machine->playing()->library == church.uid);
 }

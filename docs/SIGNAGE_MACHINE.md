@@ -65,6 +65,12 @@ To take a machine out of its library, open **Settings › Sync** on an editor, p
 the machine and choose **Remove**. Once the machine hears of it, it stops playing
 and its screen shows how to add it to a library again.
 
+A machine that was linked by an earlier version, which synced in another way,
+goes on playing its program but gets nothing new. `status` says so. Add it again
+from **Settings › Sync** like a new machine: it shows the code in place of its
+program, then plays on. Its screens have to be set up again before a program is
+sent to it.
+
 If one of the machine's own files in
 `~signage/.local/share/SeventhSlide/signage-machine` is damaged, it won't start,
 and the log names the file. Fix or restore it. Deleting `computer_key.pem`,

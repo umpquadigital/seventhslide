@@ -80,6 +80,13 @@ void PairingHost::cancel()
     end();
 }
 
+void PairingHost::follow_waits()
+{
+    if (!joining_ && !waits_()) {
+        cancel();
+    }
+}
+
 void PairingHost::message(Peer* peer, const json& m)
 {
     // A connection let in to pair may outlast the waiting.

@@ -1,9 +1,9 @@
 import QtQuick
 import SeventhSlide
 
-// What a signage machine shows on its own screen while it plays nothing, or
-// while an update is installed. An invite made for it elsewhere is given over
-// SSH (``seventhslide --signage join``).
+// What a signage machine shows on its own screen while it plays nothing, while
+// it shows a code, or while an update is installed. An invite made for it
+// elsewhere is given over SSH (``seventhslide --signage join``).
 Rectangle {
     id: screen
 

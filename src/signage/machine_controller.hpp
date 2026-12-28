@@ -24,7 +24,8 @@ class MachineController final : public QObject {
     /// join it to a library with an invite): its IPv4 addresses, without the
     /// port it syncs on; its IPv6 ones only when it has none.
     Q_PROPERTY(QStringList hosts READ hosts NOTIFY changed)
-    /// It belongs to a library: it plays, rather than wait to be paired.
+    /// It is linked to a library (``Machine::linked``), so waits for no
+    /// pairing.
     Q_PROPERTY(bool joined READ joined NOTIFY changed)
     /// It has a program to play.
     Q_PROPERTY(bool playing READ playing NOTIFY changed)
