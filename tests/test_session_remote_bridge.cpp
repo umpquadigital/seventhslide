@@ -2241,12 +2241,11 @@ TEST_CASE("Bridge: a media file or folder is deleted from the library of its kin
     struct Library {
         MediaKind kind;
         Command delete_file;
-        Command delete_folder;
     };
     const Library libraries[] = {
-        {MediaKind::Image, Command::ImageDelete, Command::ImageFolderDelete},
-        {MediaKind::Video, Command::VideoDelete, Command::VideoFolderDelete},
-        {MediaKind::Audio, Command::AudioDelete, Command::AudioFolderDelete},
+        {MediaKind::Image, Command::ImageDelete},
+        {MediaKind::Video, Command::VideoDelete},
+        {MediaKind::Audio, Command::AudioDelete},
     };
     const auto path = [](MediaKind kind, const char* name) {
         return std::string(seventhslide::db::media_subdir(kind)) + "/" + name;
@@ -2288,7 +2287,8 @@ TEST_CASE("Bridge: a media file or folder is deleted from the library of its kin
         CHECK(left() == expected);
 
         const auto table = seventhslide::db::media_tables(library.kind).folders;
-        REQUIRE(fx.run(library.delete_folder, {{"folder", record_uid(fx.facade, table, outer)}}));
+        REQUIRE(fx.run(Command::FolderDelete, {{"kind", seventhslide::db::media_subdir(library.kind)},
+                                               {"folder", record_uid(fx.facade, table, outer)}}));
         expected.erase(path(library.kind, "filed.ogg"));
         CHECK(left() == expected);
         CHECK_FALSE(folders.get(outer));
@@ -2308,6 +2308,154 @@ TEST_CASE("Bridge: an image that is live is deleted from the library, and is not
     CHECK(fx.bridge.program()["filename"] == "city.png");
 }
 
+TEST_CASE("Bridge: folders of every kind are made, renamed and moved, and items moved into them",
+          "[app][remote][bridge][other-clients][media][freeform][web]")
+{
+    SampleFixture fx;
+    using seventhslide::db::MediaKind;
+    auto& media = *fx.facade.media();
+    struct List {
+        const char* kind;
+        seventhslide::app::FolderLibrary& library;
+        Command move;
+        /// What names its item, and the folder of ``elsewhere``'s kind.
+        nlohmann::json item;
+        const char* elsewhere;
+    };
+    const auto page = record_uid(fx.facade, "web_pages", fx.lib.web_page);
+    const List lists[] = {
+        {"images", media.library_for(MediaKind::Image), Command::ImageMove, {{"filename", "ocean.png"}}, "videos"},
+        {"videos", media.library_for(MediaKind::Video), Command::VideoMove, {{"filename", "countdown.mp4"}}, "audio"},
+        {"audio", media.library_for(MediaKind::Audio), Command::AudioMove, {{"filename", "Postlude.flac"}}, "freeform"},
+        {"freeform", *fx.facade.freeformLibrary(), Command::FreeformMove, {{"freeform", fx.uids.freeform}}, "web-pages"},
+        {"web-pages", *fx.facade.webLibrary(), Command::WebPageMove, {{"page", page}}, "images"},
+    };
+    REQUIRE(fx.run(Command::TabSelect, {{"stack", fx.add_stack("Lower thirds")}}));
+    const QSignalSpy focused(&fx.facade.library_show(), &ShowConsole::focusedStackChanged);
+    for (const auto& list : lists) {
+        INFO(list.kind);
+        const auto rows = [&](const nlohmann::json& folder) {
+            const auto uid = folder.is_string() ? folder.get<std::string>() : std::string();
+            return fx.bridge.library_page({.kind = list.kind, .folder = uid})["rows"];
+        };
+        // The rows' folders, by name; and how many items there are.
+        const auto folders = [&](const nlohmann::json& folder) {
+            std::vector<std::string> names;
+            for (const auto& row : rows(folder)) {
+                if (row["type"] == "folder") {
+                    names.push_back(row["name"]);
+                }
+            }
+            return names;
+        };
+        const auto items = [&](const nlohmann::json& folder) {
+            const auto all = rows(folder);
+            return std::ranges::count_if(all, [](const nlohmann::json& row) { return row["type"] == "item"; });
+        };
+        // The operator is in a folder: the API's are not made there.
+        const auto shown = list.library.createFolder(QStringLiteral("Shown"));
+        list.library.setFolder(shown);
+        const auto make = [&](nlohmann::json args) {
+            args["kind"] = list.kind;
+            return fx.bridge.answer(Command::FolderCreate, args).at("folder");
+        };
+        const auto outer = make({{"name", " Outer "}});
+        const auto inner = make({{"name", "Inner"}, {"folder", outer}});
+        CHECK(std::ranges::count(folders(nullptr), "Outer") == 1);
+        CHECK(folders(outer) == std::vector<std::string>{"Inner"});
+
+        REQUIRE(fx.run(Command::FolderRename, {{"kind", list.kind}, {"folder", inner}, {"name", "Renamed"}}));
+        CHECK(folders(outer) == std::vector<std::string>{"Renamed"});
+        const auto blank = refusal::name_required();
+        CHECK(fx.bridge.refused(Command::FolderCreate, {{"kind", list.kind}, {"name", " "}}) == blank);
+        CHECK(fx.bridge.refused(Command::FolderRename, {{"kind", list.kind}, {"folder", inner}, {"name", " "}})
+              == blank);
+
+        // An item goes in, and out to the top level.
+        auto into = list.item;
+        into["folder"] = inner;
+        REQUIRE(fx.run(list.move, into));
+        CHECK(items(inner) == 1);
+        REQUIRE(fx.run(list.move, list.item));
+        CHECK(items(inner) == 0);
+        const auto out = items(nullptr);
+        REQUIRE(fx.run(list.move, into));
+        CHECK(items(nullptr) == out - 1);
+
+        // So does a folder, with what is in it.
+        CHECK(fx.bridge.invoke(Command::FolderMove, {{"kind", list.kind}, {"folder", outer}, {"into", inner}}).code
+              == ErrorCode::Refused);
+        REQUIRE(fx.run(Command::FolderMove, {{"kind", list.kind}, {"folder", inner}}));
+        CHECK(folders(outer).empty());
+        CHECK(std::ranges::count(folders(nullptr), "Renamed") == 1);
+        CHECK(items(inner) == 1);
+        REQUIRE(fx.run(Command::FolderMove, {{"kind", list.kind}, {"folder", inner}, {"into", outer}}));
+
+        // Another kind's folder is none of this one's, and nothing moves.
+        const auto other =
+            fx.bridge.answer(Command::FolderCreate, {{"kind", list.elsewhere}, {"name", "Other"}}).at("folder");
+        auto astray = list.item;
+        astray["folder"] = other;
+        const auto gone = refusal::folder_gone();
+        CHECK(fx.bridge.refused(list.move, astray) == gone);
+        CHECK(fx.bridge.refused(Command::FolderMove, {{"kind", list.kind}, {"folder", inner}, {"into", other}})
+              == gone);
+        CHECK(fx.bridge.refused(Command::FolderCreate,
+                                {{"kind", list.kind}, {"name", "New"}, {"folder", other}})
+              == gone);
+        CHECK(fx.bridge.refused(Command::FolderDelete, {{"kind", list.kind}, {"folder", other}}) == gone);
+        CHECK(folders(outer) == std::vector<std::string>{"Renamed"});
+        CHECK(items(inner) == 1);
+        CHECK(list.library.folderId() == shown);
+    }
+    // The console was not refreshed.
+    CHECK(focused.isEmpty());
+}
+
+TEST_CASE("Bridge: a media file is renamed in the library of its kind, and keeps its id",
+          "[app][remote][bridge][other-clients][media]")
+{
+    using seventhslide::db::MediaKind;
+    SampleFixture fx;
+    auto* repo = fx.facade.media_repo();
+    const std::pair<MediaKind, Command> renames[] = {{MediaKind::Image, Command::ImageRename},
+                                                     {MediaKind::Video, Command::VideoRename},
+                                                     {MediaKind::Audio, Command::AudioRename}};
+    for (const auto& [kind, rename] : renames) {
+        // The same name in every library: a rename in the wrong one is seen.
+        seventhslide::test::add_file(fx.facade, kind, "file.ogg", "Before.ogg", "x");
+    }
+    for (const auto& [kind, rename] : renames) {
+        INFO(seventhslide::db::media_subdir(kind));
+        REQUIRE(repo->get_file(kind, "file.ogg")->title() == "Before.ogg");
+        REQUIRE(fx.run(rename, {{"filename", "file.ogg"}, {"name", "After"}}));
+        CHECK(repo->get_file(kind, "file.ogg")->title() == "After.ogg");
+        CHECK(std::filesystem::exists(fx.facade.media_root() / seventhslide::db::media_subdir(kind) / "file.ogg"));
+        CHECK(fx.bridge.refused(rename, {{"filename", "file.ogg"}, {"name", " "}}) == refusal::name_required());
+    }
+}
+
+TEST_CASE("Bridge: a file deleted while a service uses it is not brought back",
+          "[app][remote][bridge][other-clients][media]")
+{
+    using seventhslide::db::MediaKind;
+    SampleFixture fx;
+    REQUIRE(fx.run(Command::RundownAddImage, {{"filename", "city.png"}}));
+    REQUIRE(fx.run(Command::ImageDelete, {{"filename", "city.png"}}));
+    const auto gone = refusal::media_file_gone();
+    CHECK(fx.bridge.refused(Command::ImageMove, {{"filename", "city.png"}, {"folder", fx.uids.image_folder}})
+          == gone);
+    CHECK(fx.bridge.refused(Command::ImageRename, {{"filename", "city.png"}, {"name", "Town"}}) == gone);
+    CHECK(fx.bridge.refused(Command::ImageDelete, {{"filename", "city.png"}}) == gone);
+    const auto file = fx.facade.media_repo()->get_file(MediaKind::Image, "city.png");
+    REQUIRE(file);
+    CHECK_FALSE(file->library_visible);
+    // It still plays, and is listed again once a folder holds it.
+    CHECK(fx.run(Command::ImagePlay, {{"filename", "city.png"}}));
+    (void)fx.facade.media_repo()->add_folder_item(MediaKind::Image, fx.lib.image_folder, "city.png");
+    CHECK(fx.run(Command::ImageMove, {{"filename", "city.png"}}));
+}
+
 TEST_CASE("Bridge: a Freeform item, and folders of them and of web pages, are deleted",
           "[app][remote][bridge][other-clients][freeform][web]")
 {
@@ -2316,7 +2464,7 @@ TEST_CASE("Bridge: a Freeform item, and folders of them and of web pages, are de
     const auto file_away = [](auto& library, qint64 item) {
         const auto outer = library.createFolder(QStringLiteral("Outer"));
         const auto inner = library.createFolder(QStringLiteral("Inner"));
-        REQUIRE(library.moveFolder(inner, outer));
+        REQUIRE(library.moveFolder(inner, outer).isEmpty());
         REQUIRE(library.moveItems({item}, inner).isEmpty());
         return std::pair(outer, inner);
     };
@@ -2333,15 +2481,16 @@ TEST_CASE("Bridge: a Freeform item, and folders of them and of web pages, are de
     CHECK_FALSE(freeform.repo()->get_item(fx.lib.freeform));
     CHECK(freeform.repo()->get_item(filed));
 
-    REQUIRE(fx.run(Command::FreeformFolderDelete,
-                   {{"folder", record_uid(fx.facade, "freeform_folders", items)}}));
+    REQUIRE(fx.run(Command::FolderDelete,
+                   {{"kind", "freeform"}, {"folder", record_uid(fx.facade, "freeform_folders", items)}}));
     CHECK_FALSE(freeform.repo()->get_item(filed));
     CHECK_FALSE(freeform.has_folder(items));
     CHECK_FALSE(freeform.has_folder(items_inner));
     CHECK(freeform.has_folder(fx.lib.freeform_folder));
     CHECK(web.has_folder(pages));
 
-    REQUIRE(fx.run(Command::WebPageFolderDelete, {{"folder", record_uid(fx.facade, "web_folders", pages)}}));
+    REQUIRE(fx.run(Command::FolderDelete,
+                   {{"kind", "web-pages"}, {"folder", record_uid(fx.facade, "web_folders", pages)}}));
     CHECK(web.page(page).isEmpty());
     CHECK_FALSE(web.has_folder(pages));
     CHECK_FALSE(web.has_folder(pages_inner));
@@ -2350,20 +2499,23 @@ TEST_CASE("Bridge: a Freeform item, and folders of them and of web pages, are de
     CHECK(focused.isEmpty());
 }
 
-TEST_CASE("Bridge: a Freeform item open in the slide editor is not deleted",
+TEST_CASE("Bridge: a Freeform item open in the slide editor is moved, and not deleted",
           "[app][remote][bridge][other-clients][freeform]")
 {
     SampleFixture fx;
     auto& freeform = *fx.facade.freeformLibrary();
-    REQUIRE(freeform.moveItems({fx.lib.freeform}, fx.lib.freeform_folder).isEmpty());
     REQUIRE(fx.facade.slideEdit()->openFreeform(fx.lib.freeform));
+    REQUIRE(fx.run(Command::FreeformMove,
+                   {{"freeform", fx.uids.freeform}, {"folder", fx.uids.freeform_folder}}));
     CHECK(fx.bridge.invoke(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}).code == ErrorCode::Refused);
-    CHECK(fx.bridge.invoke(Command::FreeformFolderDelete, {{"folder", fx.uids.freeform_folder}}).code
-          == ErrorCode::Refused);
+    const nlohmann::json folder{{"kind", "freeform"}, {"folder", fx.uids.freeform_folder}};
+    CHECK(fx.bridge.invoke(Command::FolderDelete, folder).code == ErrorCode::Refused);
     CHECK(freeform.repo()->get_item(fx.lib.freeform));
 
-    fx.facade.slideEdit()->cancel();
-    CHECK(fx.run(Command::FreeformFolderDelete, {{"folder", fx.uids.freeform_folder}}));
+    // What is saved stays in the folder it was moved to.
+    CHECK(fx.facade.slideEdit()->save().isEmpty());
+    CHECK(freeform.repo()->list_items_in_folder(fx.lib.freeform_folder).size() == 1);
+    CHECK(fx.run(Command::FolderDelete, folder));
 }
 
 TEST_CASE("Bridge: a Freeform item that is live is deleted from the library, and is not cleared",
@@ -2376,19 +2528,35 @@ TEST_CASE("Bridge: a Freeform item that is live is deleted from the library, and
     CHECK(fx.bridge.program()["title"] == "Welcome");
 }
 
-TEST_CASE("Bridge: nothing is deleted from a library that is view only",
+TEST_CASE("Bridge: nothing is filed in or deleted from a library that is view only",
           "[app][remote][bridge][other-clients][media]")
 {
     SampleFixture fx;
-    const auto pages = row_where(fx.bridge.library_page({.kind = "web-pages"})["rows"], "name", "Announcements")["id"];
+    const auto pages = fx.bridge.library_page({.kind = "web-pages"});
+    const auto images = fx.bridge.library_page({.kind = "images"});
+    const auto folder = row_where(pages["rows"], "name", "Announcements")["id"];
+    const auto page = row_where(pages["rows"], "name", "Countdown")["id"];
     fx.facade.set_read_only(true);
-    CHECK(fx.bridge.refused(Command::FreeformDelete, {{"freeform", fx.uids.freeform}}) == refusal::view_only());
-    CHECK(fx.bridge.refused(Command::WebPageFolderDelete, {{"folder", pages}}) == refusal::view_only());
-    CHECK(fx.bridge.refused(Command::ImageDelete, {{"filename", "city.png"}}) == refusal::view_only());
-    CHECK(fx.bridge.refused(Command::ImageFolderDelete, {{"folder", fx.uids.image_folder}})
-          == refusal::view_only());
+    const std::pair<Command, nlohmann::json> changes[] = {
+        {Command::FreeformMove, {{"freeform", fx.uids.freeform}, {"folder", fx.uids.freeform_folder}}},
+        {Command::FreeformDelete, {{"freeform", fx.uids.freeform}}},
+        {Command::WebPageMove, {{"page", page}, {"folder", folder}}},
+        {Command::ImageRename, {{"filename", "city.png"}, {"name", "Town"}}},
+        {Command::ImageMove, {{"filename", "city.png"}, {"folder", fx.uids.image_folder}}},
+        {Command::ImageDelete, {{"filename", "city.png"}}},
+        {Command::FolderCreate, {{"kind", "images"}, {"name", "New"}}},
+        {Command::FolderRename, {{"kind", "images"}, {"folder", fx.uids.image_folder}, {"name", "New"}}},
+        {Command::FolderMove, {{"kind", "web-pages"}, {"folder", folder}}},
+        {Command::FolderDelete, {{"kind", "web-pages"}, {"folder", folder}}},
+        {Command::FolderDelete, {{"kind", "images"}, {"folder", fx.uids.image_folder}}},
+    };
+    for (const auto& [command, args] : changes) {
+        INFO(protocol::command_spec(command).name << " " << args.dump());
+        CHECK(fx.bridge.refused(command, args) == refusal::view_only());
+    }
+    CHECK(fx.bridge.library_page({.kind = "web-pages"}) == pages);
+    CHECK(fx.bridge.library_page({.kind = "images"}) == images);
     CHECK(std::filesystem::exists(fx.facade.media_root() / "images" / "city.png"));
-    CHECK(fx.facade.media_repo()->folders(seventhslide::db::MediaKind::Image).get(fx.lib.image_folder));
 }
 
 TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
@@ -2975,7 +3143,8 @@ TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
     const std::vector<std::pair<const char*, QString>> records{
         {"song", refusal::song_gone()},       {"bible", refusal::bible_gone()},
         {"page", refusal::web_page_gone()},   {"freeform", refusal::freeform_gone()},
-        {"folder", refusal::folder_gone()},   {"filename", refusal::media_file_gone()},
+        {"folder", refusal::folder_gone()},   {"into", refusal::folder_gone()},
+        {"filename", refusal::media_file_gone()},
         {"output", refusal::output_gone()},   {"source", refusal::live_source_gone()},
         {"service", refusal::service_gone()}, {"item", refusal::service_item_gone()}};
     for (const auto& spec : protocol::command_table()) {
@@ -2987,7 +3156,7 @@ TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
             // record that has gone, never as another error.
             for (const char* uid : {k_unknown_uid, "not a uid"}) {
                 INFO(spec.name << " with " << key << " " << uid);
-                // upload.start needs a ``kind`` to know whose folder it is.
+                // Some need a ``kind`` to know whose folder it is.
                 const auto result = fx.bridge.invoke(spec.command, {{key, uid}, {"kind", "images"}});
                 CHECK(result.code == ErrorCode::NotFound);
                 CHECK(result.error == gone.toStdString());

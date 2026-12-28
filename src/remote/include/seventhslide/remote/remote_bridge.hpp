@@ -131,18 +131,26 @@ enum class Command {
     WebPageGet,
     WebPageCreate,
     WebPageUpdate,
+    WebPageMove,
     WebPageDelete,
-    WebPageFolderDelete,
-    // The library's media files, and folders of them: delete
+    // The library's media files: rename, move and delete
+    ImageRename,
+    ImageMove,
     ImageDelete,
-    ImageFolderDelete,
+    VideoRename,
+    VideoMove,
     VideoDelete,
-    VideoFolderDelete,
+    AudioRename,
+    AudioMove,
     AudioDelete,
-    AudioFolderDelete,
-    // The library's Freeform items, and folders of them: delete
+    // The library's Freeform items: move and delete
+    FreeformMove,
     FreeformDelete,
-    FreeformFolderDelete,
+    // The library's folders, of every kind
+    FolderCreate,
+    FolderRename,
+    FolderMove,
+    FolderDelete,
     // Files sent to the library
     UploadStart,
     UploadCancel,

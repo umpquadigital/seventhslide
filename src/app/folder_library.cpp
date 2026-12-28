@@ -134,18 +134,34 @@ try {
 }
 
 qint64 FolderLibrary::createFolder(const QString& name)
-try {
-    const auto trimmed = name.trimmed();
-    if (!tree_ || trimmed.isEmpty()) {
+{
+    const auto made = create_folder(name, folderId());
+    if (const auto error = made.value(QStringLiteral("error")).toString(); !error.isEmpty()) {
+        emit errorOccurred(error);
         return -1;
     }
-    const auto id = tree_->create(trimmed.toStdString(), folder_);
+    return made.value(QStringLiteral("id")).toLongLong();
+}
+
+QVariantMap FolderLibrary::create_folder(const QString& name, qint64 parent_id)
+try {
+    if (!tree_) {
+        return refusal_map(refusal::no_library());
+    }
+    const auto trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return refusal_map(refusal::name_required());
+    }
+    const auto parent = optional_id(parent_id);
+    if (parent && !has_folder(*parent)) {
+        return refusal_map(refusal::folder_gone());
+    }
+    const auto id = tree_->create(trimmed.toStdString(), parent);
     rebuild_browser();
     emit changed();
-    return static_cast<qint64>(id);
+    return {{QStringLiteral("id"), static_cast<qint64>(id)}};
 } catch (const std::exception& ex) {
-    emit errorOccurred(report_entry_error(__func__, ex));
-    return -1;
+    return refusal_map(report_entry_error(__func__, ex));
 }
 
 QString FolderLibrary::renameFolder(qint64 folder_id, const QString& name)
@@ -184,11 +200,23 @@ try {
     return report_entry_error(__func__, ex);
 }
 
-bool FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
-{
-    return changed_by(__func__, [&] {
-        return tree_ && tree_->move(folder_id, optional_id(new_parent_id));
-    });
+QString FolderLibrary::moveFolder(qint64 folder_id, qint64 new_parent_id)
+try {
+    if (!tree_) {
+        return refusal::no_library();
+    }
+    const auto parent = optional_id(new_parent_id);
+    if (!has_folder(folder_id) || (parent && !has_folder(*parent))) {
+        return refusal::folder_gone();
+    }
+    if (!tree_->move(folder_id, parent)) {
+        return tr("A folder can’t go into itself, or into a folder inside it.");
+    }
+    rebuild_browser();
+    emit changed();
+    return {};
+} catch (const std::exception& ex) {
+    return report_entry_error(__func__, ex);
 }
 
 QString FolderLibrary::moveItems(const QVariantList& items, qint64 folder_id)
