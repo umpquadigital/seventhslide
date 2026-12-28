@@ -5007,6 +5007,28 @@ TEST_CASE("The keys stay in the field clicked in Edit cues as a number typed in 
     }
 }
 
+TEST_CASE("A cue's number stepped on the ribbon keeps the keys as it ends the typing on the slide", "[ui][slide-editor]")
+{
+    EditorWindow w;
+    w.open_document(seventhslide::test::linked_doc({"For God so loved"}, {0}));
+    auto* cues = w.edit()->cues();
+    REQUIRE(cues->setScripture(1, 1).isEmpty());
+    REQUIRE(w.state->setProperty("ribbonTab", QStringLiteral("cues")));
+    auto* quick = w.exposed();
+    activate(quick);
+    auto* words = w.begin_typing();
+    REQUIRE(seventhslide::test::wait_until([&] { return quick->activeFocusItem() == words; }));
+
+    QTest::mouseClick(quick, Qt::LeftButton, {}, seventhslide::test::centre_of(w.item("ribbonCueChapter")));
+    const QVariant y = w.sel("y");
+    QTest::keyClick(quick, Qt::Key_Up);
+    CHECK_FALSE(w.state->property("textEditing").toBool());
+    QTest::keyClick(quick, Qt::Key_Up);
+    CHECK(values_of(cues->rows(), "code") == QStringList{QStringLiteral("3:1")});
+    // The arrow keys move the box when the slide has them.
+    CHECK(w.sel("y") == y);
+}
+
 // What the selection takes and the room its chords need are core's rules,
 // read from the session.
 TEST_CASE("The editor's controls and chord room come from core", "[ui][slide-editor]")
