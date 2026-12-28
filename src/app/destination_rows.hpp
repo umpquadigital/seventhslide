@@ -28,32 +28,34 @@ class OutputWindowHost;
 
 namespace seventhslide::app {
 
-/// An SRT destination's settings as the editor shows them: {mode, host,
-/// port, preset, codec, bitrateKbps, encrypted, address, reachAt (waiting:
-/// the srt:// addresses a receiver on the network can open)}. Not the
-/// passphrase, only whether there is one.
+/// A stream's settings as the editor shows them: {codec, bitrateKbps,
+/// address}, with an SRT stream's {mode, host, port, preset, encrypted, reachAt
+/// (waiting: the srt:// addresses a receiver on the network can open)} or an
+/// RTMP stream's {server, hasKey}. Not the passphrase or the stream key, only
+/// whether there is one.
 [[nodiscard]] QVariantMap stream_row(const stream::StreamSettings& settings);
 /// ``base`` with what ``changes`` gives (stream_row's names, plus
-/// "passphrase"); nullopt for a mode, preset or codec of no known name.
+/// "passphrase" and "streamKey"); nullopt for a mode, preset or codec of no known name.
 /// Not checked otherwise: see stream::validate.
 [[nodiscard]] std::optional<stream::StreamSettings>
 stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
-/// The video codecs an SRT destination can be given: {key, available,
+/// The video codecs a stream can be given: {key, available,
 /// encoder, hardware}, the encoder being the one it would use. Empty until
 /// this computer's encoders have been tried (stream::known_encoders): it
 /// never waits for that.
 [[nodiscard]] QVariantList stream_codec_rows();
 
 /// Every kind, in the order the "add destination" menu lists them.
-inline constexpr std::array<render::DestinationKind, 8> k_destination_menu_kinds{
+inline constexpr std::array<render::DestinationKind, 9> k_destination_menu_kinds{
     render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Audio,
     render::DestinationKind::Ndi,     render::DestinationKind::Syphon, render::DestinationKind::Srt,
+    render::DestinationKind::Rtmp,
     render::DestinationKind::Bmd,     render::DestinationKind::Vcam};
 
 /// How the menu and the list show ``kind``: {type, label, icon (Icons'
 /// name)}.
 [[nodiscard]] QVariantMap destination_kind_row(render::DestinationKind kind);
-/// What an SRT stream's encoder is, by FFmpeg's name for it (``libx264``,
+/// What a stream's encoder is, by FFmpeg's name for it (``libx264``,
 /// ``hevc_vaapi``), as its status line says it: "software (x264)",
 /// "hardware (VAAPI)".
 [[nodiscard]] QString stream_encoder_text(const QString& encoder);

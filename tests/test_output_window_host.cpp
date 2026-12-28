@@ -488,8 +488,9 @@ TEST_CASE("OutputWindowHost destination names and type catalog", "[render]")
     // Video. The row follows the driver, not a card: with a driver and no card
     // it can be added, and the destination reports a missing device.
     REQUIRE(available(QStringLiteral("bmd")) == seventhslide::render::bmd_runtime_available());
-    // SRT wherever FFmpeg was built with it.
+    // SRT and RTMP wherever FFmpeg was built with them.
     REQUIRE(available(QStringLiteral("srt")) == seventhslide::stream::srt_supported());
+    REQUIRE(available(QStringLiteral("rtmp")) == seventhslide::stream::rtmp_supported());
 
     REQUIRE(available(QStringLiteral("syphon")) == seventhslide::render::syphon_implemented());
 

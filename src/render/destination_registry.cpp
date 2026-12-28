@@ -49,6 +49,9 @@ template <class Taken>
 
 [[nodiscard]] nlohmann::json stream_record(const stream::StreamSettings& s)
 {
+    if (s.kind == stream::StreamKind::Rtmp) {
+        return {{"server", s.server}, {"stream_key", s.stream_key}, {"bitrate_kbps", s.bitrate_kbps}};
+    }
     return {
         {"mode", std::string(stream::mode_name(s.mode))},
         {"host", s.host},
@@ -61,9 +64,12 @@ template <class Taken>
 }
 
 /// A part missing or not understood is read as a new destination has it.
-[[nodiscard]] stream::StreamSettings stream_from_record(const nlohmann::json& o)
+[[nodiscard]] stream::StreamSettings stream_from_record(stream::StreamKind kind,
+                                                        const nlohmann::json& o)
 {
-    stream::StreamSettings s;
+    auto s = stream::new_stream(kind);
+    s.server = json::str_or(o, "server");
+    s.stream_key = json::str_or(o, "stream_key");
     s.mode = stream::mode_from_name(json::str_or(o, "mode")).value_or(s.mode);
     s.host = json::str_or(o, "host");
     s.port = json::int_or(o, "port", s.port);
@@ -234,6 +240,9 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     d.keep_aspect = kind == DestinationKind::Window;
     // A sound device is its output's sound, with no picture.
     d.video = destination_kind_info(kind).picture;
+    if (const auto stream = destination_kind_info(kind).stream) {
+        d.stream = stream::new_stream(*stream);
+    }
     choose_target(d);
     destinations_.push_back(std::move(d));
     // What the list calls it: last there, it is numbered past every title
@@ -262,6 +271,8 @@ Destination* DestinationRegistry::duplicate(const QString& dest_id)
         return false;
     });
     copy.audio_device.clear();
+    // A key takes one stream.
+    copy.stream.stream_key.clear();
     if (destination_kind_is_source(copy.kind)) {
         copy.target_key = copy.target_key.isEmpty()
                               ? unused_source_name(copy.kind, copy.output_id)
@@ -306,6 +317,9 @@ void DestinationRegistry::choose_target(Destination& dest)
             dest.stream.codec = stream::VideoCodec::H264;
         }
         dest.target_key = QString::fromStdString(stream::address_text(dest.stream));
+        break;
+    case DestinationKind::Rtmp:
+        // The operator's to give.
         break;
     case DestinationKind::Window:
         // No target: any number of windows can be open, and the first opens
@@ -386,7 +400,8 @@ QStringList DestinationRegistry::others_on_target(DestinationKind kind,
                                                   const QString& keep_id) const
 {
     QStringList out;
-    if (target_key.isEmpty()) {
+    // An RTMP server takes any number of streams, each with its key.
+    if (target_key.isEmpty() || kind == DestinationKind::Rtmp) {
         return out;
     }
     for (const auto& d : destinations_) {
@@ -547,7 +562,7 @@ nlohmann::json DestinationRegistry::records() const
             {"video", d.video},
             {"keep_aspect", d.keep_aspect},
         };
-        if (d.kind == DestinationKind::Srt) {
+        if (destination_kind_info(d.kind).stream) {
             o["stream"] = stream_record(d.stream);
         }
         // Only when set, as the part of the output below.
@@ -653,8 +668,8 @@ void DestinationRegistry::replace(const nlohmann::json& records)
         if (destination_kind_has_sound_device(d.kind)) {
             d.sound = sound_from_record(json::object_or_empty(o, "sound"));
         }
-        if (d.kind == DestinationKind::Srt) {
-            d.stream = stream_from_record(json::object_or_empty(o, "stream"));
+        if (const auto stream = destination_kind_info(d.kind).stream) {
+            d.stream = stream_from_record(*stream, json::object_or_empty(o, "stream"));
             d.target_key = QString::fromStdString(stream::address_text(d.stream));
         }
         destinations_.push_back(std::move(d));

@@ -1,6 +1,6 @@
 #pragma once
 
-// What this computer can stream with: whether FFmpeg was built with SRT, and
+// What this computer can stream with: what FFmpeg was built to send over, and
 // which H.264 / H.265 encoders actually open here, hardware first (a GPU's
 // encoder leaves the processor for rendering, and adds less delay). Which
 // encoders a build has says little - NVENC is compiled into most builds and
@@ -27,6 +27,11 @@ struct EncoderInfo {
 
 /// This build of FFmpeg can send SRT (it was built with libsrt).
 [[nodiscard]] bool srt_supported();
+
+/// This build of FFmpeg can send RTMP and RTMPS itself. One built with librtmp
+/// sends them through that, which checks no certificate and cannot be cut
+/// short.
+[[nodiscard]] bool rtmp_supported();
 
 /// The encoders of ``codec`` FFmpeg might have, in the order they are
 /// preferred: hardware, then software.

@@ -1158,6 +1158,33 @@ TEST_CASE_METHOD(HostedDestinations,
 }
 
 TEST_CASE_METHOD(HostedDestinations,
+                 "An RTMP destination's server and stream key go to its host",
+                 "[ui][output-edit][destinations][rtmp]")
+{
+    auto* w = ui.window();
+    activate(w);
+    host.replace_destinations(nlohmann::json::array({tab.record("r1", "rtmp")}));
+    tab.select("r1");
+    const auto stored = [this] { return host.registry().find(QStringLiteral("r1"))->stream; };
+    for (const char* srt : {"Connection", "Port", "Quality", "Video", "Encryption"}) {
+        INFO(srt);
+        CHECK(visible_text_under(tab.panel, QString::fromLatin1(srt)) == nullptr);
+    }
+
+    const auto enter = [&](const char* label, const char* text) {
+        click(w, centre_of(scrolled_to(control_on_row(tab.panel, label, "DialogField"), 12)));
+        type_text(w, QString::fromLatin1(text));
+        QTest::keyClick(w, Qt::Key_Return);
+    };
+    enter("Server", "rtmps://live.example.com/app");
+    CHECK(stored().server == "rtmps://live.example.com/app");
+    enter("Stream key", "abcd-efgh");
+    CHECK(stored().stream_key == "abcd-efgh");
+    tab.pick("Bitrate", "8.0 Mb/s");
+    CHECK(stored().bitrate_kbps == 8000);
+}
+
+TEST_CASE_METHOD(HostedDestinations,
                  "The Output window stays open for a passphrase or a port it refuses",
                  "[ui][output-edit][destinations][srt]")
 {

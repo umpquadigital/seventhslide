@@ -87,6 +87,9 @@ constexpr auto k_probe_check = std::chrono::milliseconds(20);
 constexpr auto k_stop_wait = std::chrono::milliseconds(250);
 /// How long a stream that is stopped may take to say goodbye.
 constexpr auto k_goodbye = std::chrono::milliseconds(500);
+/// An RTMP server that ends the stream this soon after it began did not want
+/// it: services answer a wrong stream key so.
+constexpr auto k_refused_within = std::chrono::seconds(10);
 /// Seven MPEG-TS packets: what fits one SRT packet on an Ethernet link.
 constexpr const char* k_srt_packet_size = "1316";
 /// A sender this far behind (a stall, a suspended laptop) carries on from
@@ -210,6 +213,15 @@ struct Streamer::Run {
     /// When what FFmpeg is doing is given up on.
     Clock::time_point give_up = Clock::time_point::max();
 
+    /// From now, what FFmpeg does next may take as long as an RTMP server is
+    /// given. SRT has limits of its own.
+    void allow_time()
+    {
+        give_up = settings.kind == StreamKind::Rtmp
+                      ? Clock::now() + std::chrono::milliseconds(timing.rtmp_timeout_ms)
+                      : Clock::time_point::max();
+    }
+
     /// FFmpeg asks, while it waits on a connection, whether to stop waiting.
     static int interrupted(void* opaque)
     {
@@ -263,6 +275,13 @@ struct Streamer::Run {
     /// The connection, open (a listener's once a receiver has come), or null
     /// with ``why`` saying why.
     AVIOContext* open_connection(std::string& why);
+    /// ``open_connection``'s for each kind: the address, and what to set.
+    [[nodiscard]] std::string srt_url(AVDictionary** options) const;
+    [[nodiscard]] std::string rtmp_url(AVDictionary** options) const;
+    /// Why a connection could not be opened, FFmpeg having said ``code``, or
+    /// was lost ``after`` it began.
+    [[nodiscard]] std::string unopened_text(int code) const;
+    [[nodiscard]] std::string lost_text(Clock::duration after) const;
     /// The first of ``encoders`` that opens at ``bitrate``, and the sound
     /// encoder. False when either cannot, which no retry mends: ``fail``.
     bool open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder, EncoderInfo& chosen,
@@ -306,7 +325,9 @@ void Streamer::Run::fail(const std::string& why)
 
 StreamState Streamer::Run::reaching() const
 {
-    return settings.mode == SrtMode::Listener ? StreamState::Waiting : StreamState::Connecting;
+    return settings.kind == StreamKind::Srt && settings.mode == SrtMode::Listener
+               ? StreamState::Waiting
+               : StreamState::Connecting;
 }
 
 void Streamer::Run::find_encoders()
@@ -333,10 +354,10 @@ std::string Streamer::Run::session()
 {
     update([&](StreamStatus& s) { s.state = reaching(); });
     closing = false;
-    give_up = Clock::time_point::max();
     if (timing.before_blocking) {
         timing.before_blocking();
     }
+    allow_time();
     std::string why;
     AVIOContext* io = open_connection(why);
     if (io == nullptr) {
@@ -363,7 +384,14 @@ std::string Streamer::Run::carry(Muxer& muxer)
     if (!open_encoders(video, sound_encoder, chosen, bitrate)) {
         return {};
     }
-    if (!muxer.open({"mpegts", {}}, *video.context(), *sound_encoder.context())) {
+    // Nor is the length of a live stream known, which FLV otherwise leaves
+    // room for.
+    const Muxer::Container container =
+        settings.kind == StreamKind::Rtmp
+            ? Muxer::Container{"flv", {{"flvflags", "no_duration_filesize"}}}
+            : Muxer::Container{"mpegts", {}};
+    allow_time();
+    if (!muxer.open(container, *video.context(), *sound_encoder.context())) {
         return "Could not start the stream: " + audio::av_error_text(muxer.error());
     }
 
@@ -376,52 +404,109 @@ std::string Streamer::Run::carry(Muxer& muxer)
     pictures_sent = 0;
     sound.reset();
 
-    if (send(
-            video, sound_encoder, [&](AVPacket* p) { return muxer.write_video(p); },
-            [&](AVPacket* p) { return muxer.write_sound(p); })) {
+    const auto began = Clock::now();
+    const auto video_out = [&](AVPacket* p) {
+        allow_time();
+        return muxer.write_video(p);
+    };
+    const auto sound_out = [&](AVPacket* p) {
+        allow_time();
+        return muxer.write_sound(p);
+    };
+    if (send(video, sound_encoder, video_out, sound_out)) {
         return {};
     }
     // An encoder failed, or a write did.
     if (muxer.error() >= 0) {
         return "Encoding failed.";
     }
-    return settings.mode == SrtMode::Listener
-               ? "The receiver disconnected."
-               : "Lost the connection to " + address_text(settings) + ".";
+    return lost_text(Clock::now() - began);
 }
 
 AVIOContext* Streamer::Run::open_connection(std::string& why)
 {
-    const bool listener_mode = settings.mode == SrtMode::Listener;
-    // Every SRT setting as an option rather than in the URL, so nothing in
-    // it (a passphrase) needs escaping.
     AVDictionary* options = nullptr;
-    av_dict_set(&options, "mode", listener_mode ? "listener" : "caller", 0);
-    av_dict_set(&options, "transtype", "live", 0);
-    // FFmpeg takes SRT's latency in microseconds.
-    av_dict_set_int(&options, "latency", std::int64_t{latency_ms(settings.preset)} * 1000, 0);
-    av_dict_set(&options, "pkt_size", k_srt_packet_size, 0);
-    if (!listener_mode) {
-        av_dict_set_int(&options, "connect_timeout", timing.connect_timeout_ms, 0);
-    }
-    if (!settings.passphrase.empty()) {
-        av_dict_set(&options, "passphrase", settings.passphrase.c_str(), 0);
-    }
-    // A listener waits on every IPv4 address this computer has.
-    const std::string url = listener_mode ? "srt://0.0.0.0:" + std::to_string(settings.port)
-                                          : address_text(settings);
+    const std::string url =
+        settings.kind == StreamKind::Rtmp ? rtmp_url(&options) : srt_url(&options);
     AVIOInterruptCB interrupt{&Run::interrupted, this};
     AVIOContext* io = nullptr;
     const int ret = avio_open2(&io, url.c_str(), AVIO_FLAG_WRITE, &interrupt, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        why = listener_mode ? "Could not wait for a receiver on port "
-                                  + std::to_string(settings.port) + ": " + audio::av_error_text(ret)
-                            : "Could not reach " + address_text(settings) + ": "
-                                  + audio::av_error_text(ret);
+        why = unopened_text(ret);
         return nullptr;
     }
     return io;
+}
+
+std::string Streamer::Run::srt_url(AVDictionary** options) const
+{
+    const bool listener_mode = settings.mode == SrtMode::Listener;
+    // Every SRT setting as an option rather than in the URL, so nothing in
+    // it (a passphrase) needs escaping.
+    av_dict_set(options, "mode", listener_mode ? "listener" : "caller", 0);
+    av_dict_set(options, "transtype", "live", 0);
+    // FFmpeg takes SRT's latency in microseconds.
+    av_dict_set_int(options, "latency", std::int64_t{latency_ms(settings.preset)} * 1000, 0);
+    av_dict_set(options, "pkt_size", k_srt_packet_size, 0);
+    if (!listener_mode) {
+        av_dict_set_int(options, "connect_timeout", timing.connect_timeout_ms, 0);
+    }
+    if (!settings.passphrase.empty()) {
+        av_dict_set(options, "passphrase", settings.passphrase.c_str(), 0);
+    }
+    // A listener waits on every IPv4 address this computer has.
+    return listener_mode ? "srt://0.0.0.0:" + std::to_string(settings.port)
+                         : address_text(settings);
+}
+
+std::string Streamer::Run::rtmp_url(AVDictionary** options) const
+{
+    // The application and the key as options, so FFmpeg does not guess where
+    // in the address one ends and the other begins.
+    const std::string& server = settings.server;
+    if (const auto path = server.find('/', server.find("://") + 3); path != std::string::npos) {
+        const auto last = server.find_last_not_of('/');
+        if (last > path) {
+            av_dict_set(options, "rtmp_app", server.substr(path + 1, last - path).c_str(), 0);
+        }
+    }
+    av_dict_set(options, "rtmp_playpath", settings.stream_key.c_str(), 0);
+    if (server.starts_with("rtmps://")) {
+        // Not every FFmpeg checks unless told to.
+        av_dict_set(options, "tls_verify", "1", 0);
+        const std::string certificates = timing.certificates ? timing.certificates() : "";
+        if (!certificates.empty()) {
+            av_dict_set(options, "ca_file", certificates.c_str(), 0);
+        }
+    }
+    return server;
+}
+
+std::string Streamer::Run::unopened_text(int code) const
+{
+    const std::string address = address_text(settings);
+    if (settings.kind == StreamKind::Rtmp) {
+        // FFmpeg says "Input/output error" of a refusal, a wrong name and a
+        // failed certificate check alike.
+        return address + " cannot be reached or refused the stream. "
+                         "Check the server and the stream key.";
+    }
+    return (settings.mode == SrtMode::Listener
+                ? "Could not wait for a receiver on port " + std::to_string(settings.port)
+                : "Could not reach " + address)
+           + ": " + audio::av_error_text(code);
+}
+
+std::string Streamer::Run::lost_text(Clock::duration after) const
+{
+    if (settings.kind == StreamKind::Srt && settings.mode == SrtMode::Listener) {
+        return "The receiver disconnected.";
+    }
+    const std::string address = address_text(settings);
+    return settings.kind == StreamKind::Rtmp && after < k_refused_within
+               ? address + " ended the stream as it began. Check the stream key."
+               : "Lost the connection to " + address + ".";
 }
 
 bool Streamer::Run::open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder,
@@ -591,8 +676,10 @@ bool Streamer::start(const StreamSettings& settings, int width, int height, std:
     if (!error.empty()) {
         return false;
     }
-    if (!srt_supported()) {
-        error = "This build of FFmpeg cannot send SRT.";
+    const bool rtmp = settings.kind == StreamKind::Rtmp;
+    if (rtmp ? !rtmp_supported() : !srt_supported()) {
+        error = rtmp ? "This build of FFmpeg cannot send RTMP."
+                     : "This build of FFmpeg cannot send SRT.";
         return false;
     }
     if (width < 2 || height < 2) {

@@ -1,8 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// An SRT destination's Stream settings. The streamer turns each choice into its
-// encoder and SRT settings (stream_settings.hpp).
+// An SRT or RTMP destination's Stream settings. The streamer turns each choice
+// into its encoder and connection settings (stream_settings.hpp).
 Column {
     id: stream
 
@@ -12,6 +12,8 @@ Column {
     property real controlW: Style.fieldMediumW
 
     readonly property var settings: (stream.dest && stream.dest.stream) || ({})
+    readonly property bool srt: stream.dest?.type === "srt"
+    readonly property bool rtmp: stream.dest?.type === "rtmp"
     readonly property bool listening: stream.settings.mode !== "caller"
     property bool encryptPending: false
     readonly property bool encryptOn: !!stream.settings.encrypted || stream.encryptPending
@@ -38,6 +40,35 @@ Column {
     }
     GroupList {
         SettingRow {
+            visible: stream.rtmp
+            label: qsTr("Server")
+            DialogField {
+                width: stream.controlW
+                text: stream.settings.server || ""
+                placeholder: qsTr("rtmps://… from the service")
+                onCommitted: function (v) {
+                    if (v !== (stream.settings.server || ""))
+                        stream.change({ server: v })
+                }
+            }
+        }
+        // Never shown back: typing one replaces it.
+        SettingRow {
+            visible: stream.rtmp
+            label: qsTr("Stream key")
+            DialogField {
+                width: stream.controlW
+                password: true
+                placeholder: stream.settings.hasKey ? qsTr("Set; type to change it")
+                                                    : qsTr("From the service")
+                onCommitted: function (v) {
+                    if (v.length > 0)
+                        stream.change({ streamKey: v })
+                }
+            }
+        }
+        SettingRow {
+            visible: stream.srt
             label: qsTr("Connection")
             OptionField {
                 width: stream.controlW
@@ -50,7 +81,7 @@ Column {
             }
         }
         SettingRow {
-            visible: !stream.listening
+            visible: stream.srt && !stream.listening
             label: qsTr("Address")
             DialogField {
                 width: stream.controlW
@@ -63,6 +94,7 @@ Column {
             }
         }
         SettingRow {
+            visible: stream.srt
             label: qsTr("Port")
             DialogField {
                 width: Style.fieldShortW
@@ -75,6 +107,7 @@ Column {
             }
         }
         SettingRow {
+            visible: stream.srt
             label: qsTr("Quality")
             OptionField {
                 width: stream.controlW
@@ -87,6 +120,7 @@ Column {
             }
         }
         SettingRow {
+            visible: stream.srt
             label: qsTr("Video")
             OptionField {
                 // Said in the field while this computer's encoders are
@@ -110,6 +144,7 @@ Column {
             }
         }
         SettingRow {
+            visible: stream.srt
             label: qsTr("Encryption")
             ToggleSwitch {
                 checked: stream.encryptOn
@@ -125,7 +160,7 @@ Column {
         }
         // The passphrase is never shown back: typing one replaces it.
         SettingRow {
-            visible: stream.encryptOn
+            visible: stream.srt && stream.encryptOn
             label: qsTr("Passphrase")
             DialogField {
                 width: stream.controlW

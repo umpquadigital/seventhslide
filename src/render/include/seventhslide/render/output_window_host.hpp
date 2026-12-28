@@ -147,7 +147,7 @@ public:
     /// straight. Live.
     bool set_destination_premultiplied(const QString& dest_id, bool premultiplied);
     /// The kinds ``destination_kind_carries_audio`` names (NDI, Blackmagic,
-    /// SRT, and a virtual camera where it can): send the output's sound from
+    /// streams, and a virtual camera where it can): send the output's sound from
     /// the Audio Mixer with its pictures. A live sink starts or stops its sound
     /// without stopping the pictures. Refused off while the destination
     /// sends sound alone: it would send nothing.
@@ -160,22 +160,22 @@ public:
     /// Draw the destination ``frame_rate`` times a second
     /// (``is_frame_rate``, to three places; ``sizable`` kinds only: a
     /// Blackmagic card's video mode has its own). Takes effect at once,
-    /// without reopening it, but for an SRT stream, which starts again.
+    /// without reopening it, but for a stream, which starts again.
     bool set_destination_frame_rate(const QString& dest_id, double frame_rate);
     /// The part of its output the destination shows (normalized here; not a
     /// sound device's). Takes effect at once, without reopening it, but for
-    /// an SRT stream that comes to another size, which starts again.
+    /// a stream that comes to another size, which starts again.
     bool set_destination_part(const QString& dest_id, const OutputPart& part);
     /// Turn the destination's picture ``degrees`` clockwise
     /// (``is_view_rotation``; any kind with a picture), for a screen mounted on
     /// its side or upside down. Takes effect at once, without reopening it, but
-    /// for an SRT stream turned on its side or back, which starts again.
+    /// for a stream turned on its side or back, which starts again.
     bool set_destination_rotation(const QString& dest_id, int degrees);
     /// A window on the desktop: keep its contents in its output's shape as
     /// the operator resizes it, fitting it to that shape now. Takes effect
     /// at once on an open window.
     bool set_destination_keep_aspect(const QString& dest_id, bool keep);
-    /// SRT: how it streams and to where. Checked (``stream::validate``); a
+    /// A stream: how it is sent and to where. Checked (``stream::validate``); a
     /// running stream starts again with them.
     bool set_destination_stream(const QString& dest_id, const stream::StreamSettings& settings);
     /// The Audio Mixer whose output mixes the destinations send. Null takes
@@ -400,7 +400,7 @@ private:
     /// only when ``retry`` (a restore) or when its choice changes.
     void sync_display_sounds(bool retry = false);
     bool start_bmd_sink(Destination& dest);
-    bool start_srt_sink(Destination& dest);
+    bool start_stream_sink(Destination& dest);
     bool start_sound_sink(Destination& dest);
     /// ``dest_id``'s sound device sink; null when it has none open.
     [[nodiscard]] SoundDeviceSink* sound_sink(const QString& dest_id) const;

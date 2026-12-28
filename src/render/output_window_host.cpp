@@ -349,6 +349,7 @@ bool OutputWindowHost::set_destination_target(const QString& dest_id, const QStr
         break;
     case DestinationKind::Ndi:
     case DestinationKind::Srt:
+    case DestinationKind::Rtmp:
     case DestinationKind::Syphon:
     case DestinationKind::Window:
         return fail(QStringLiteral("Invalid destination"));
@@ -578,7 +579,7 @@ bool OutputWindowHost::set_destination_stream(const QString& dest_id,
                                               const stream::StreamSettings& settings)
 {
     Destination* dest = find_to_edit(dest_id);
-    if (dest == nullptr || dest->kind != DestinationKind::Srt) {
+    if (dest == nullptr || destination_kind_info(dest->kind).stream != settings.kind) {
         return fail(QStringLiteral("Invalid destination"));
     }
     const std::string problem = stream::validate(settings);
@@ -941,7 +942,8 @@ bool OutputWindowHost::start_destination(Destination& dest)
     case DestinationKind::Bmd:
         return start_bmd_sink(dest);
     case DestinationKind::Srt:
-        return start_srt_sink(dest);
+    case DestinationKind::Rtmp:
+        return start_stream_sink(dest);
     case DestinationKind::Syphon:
         return start_syphon_sink(dest);
     case DestinationKind::Audio:
@@ -971,13 +973,14 @@ bool OutputWindowHost::start_sound_sink(Destination& dest)
     return true;
 }
 
-bool OutputWindowHost::start_srt_sink(Destination& dest)
+bool OutputWindowHost::start_stream_sink(Destination& dest)
 {
-    if (!stream::srt_supported()) {
-        return fail(QStringLiteral("This build of FFmpeg cannot send SRT."));
+    if (!destination_kind_available(dest.kind)) {
+        return fail(QStringLiteral("This build of FFmpeg cannot send %1.")
+                        .arg(QLatin1String(destination_kind_info(dest.kind).title)));
     }
-    // A port waits for one receiver, and a receiver takes one stream.
-    disable_others_on_target(DestinationKind::Srt, dest.target_key, dest.id);
+    // An SRT port waits for one receiver, and a receiver takes one stream.
+    disable_others_on_target(dest.kind, dest.target_key, dest.id);
 
     auto* sink = new StreamSink;
     sink->set_settings(dest.stream);

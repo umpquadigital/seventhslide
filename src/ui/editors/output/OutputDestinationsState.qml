@@ -54,9 +54,9 @@ QtObject {
         state.soundDevices = []
         state.loadStreamCodecs()
     }
-    /// The video codecs an SRT stream can use here ({key, available, encoder,
-    /// hardware}). Asked for once an SRT destination shows: the first ask
-    /// tries this computer's encoders.
+    /// The video codecs a stream can use here ({key, available, encoder,
+    /// hardware}). Asked for once one shows: the first ask tries this
+    /// computer's encoders.
     property var streamCodecs: []
 
     /// The devices destinations go to, and the list: as the tab opens. Each
@@ -109,11 +109,11 @@ QtObject {
             state.destinations = state.editor.list(state.outputId)
     }
 
-    /// The codecs an SRT stream can use, once one shows. Empty while this
+    /// The codecs a stream can use, once one shows. Empty while this
     /// computer's encoders are being tried; asked again when they are known.
     function loadStreamCodecs() {
         const shown = state.selectedDestination()
-        if (state.editor && shown && shown.type === "srt" && state.streamCodecs.length === 0)
+        if (state.editor && shown?.stream && state.streamCodecs.length === 0)
             state.streamCodecs = state.editor.streamCodecs()
     }
 
@@ -285,7 +285,7 @@ QtObject {
                 { value: 270, label: qsTr("90° counterclockwise") }]
     }
 
-    // --- An SRT stream ---
+    // --- A stream ---
 
     /// The Video dropdown: each codec the editor's computer can encode,
     /// with the kind of encoder it would use where that is known (not a
@@ -311,12 +311,12 @@ QtObject {
                     rate => ({ value: rate, label: qsTr("%1 Mb/s").arg(mbps(rate)) }))]
     }
 
-    /// The line under an SRT destination saying where its stream is, or ""
+    /// The line under a stream saying where its stream is, or ""
     /// while it is not running.
     function streamStatusText(dest) {
-        if (!dest || dest.type !== "srt" || !dest.enabled)
+        if (!dest?.stream || !dest.enabled)
             return ""
-        const s = dest.stream || {}
+        const s = dest.stream
         const codec = s.codec === "h264" ? qsTr("H.264") : qsTr("H.265")
         switch (dest.streamState) {
         case "waiting": {

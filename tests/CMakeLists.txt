@@ -239,7 +239,7 @@ seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
 # tests' receiver reads through FFmpeg, as OBS would.
 seventhslide_add_tests(media
     LIBS SeventhSlide::render SeventhSlide::audio SeventhSlide::stream seventhslide_flat_style
-         SeventhSlide::ffmpeg Qt6::GuiPrivate
+         SeventhSlide::ffmpeg OpenSSL::Crypto Qt6::GuiPrivate
     SOURCES
         test_audio_engine.cpp
         test_background_image_cache.cpp
@@ -280,7 +280,7 @@ seventhslide_add_tests(media
 
 # The app's controllers, models and SessionFacade, without QML, and its
 # outputs' destinations and inputs. test_qr_code.cpp reads the vendored
-# encoder directly; the SRT tests' receiver reads through FFmpeg.
+# encoder directly; the stream tests' receiver reads through FFmpeg.
 seventhslide_add_tests(app APP
     LIBS seventhslide_flat_style SeventhSlide::ffmpeg seventhslide_qrcodegen
     SOURCES
@@ -356,7 +356,7 @@ seventhslide_add_tests(app APP
         test_bible_reference.cpp
         test_date_text.cpp
         test_songbook_list_model.cpp
-        test_srt_destination.cpp
+        test_stream_destinations.cpp
         test_startup_check.cpp
         test_text_offsets.cpp
         test_theme_assets.cpp

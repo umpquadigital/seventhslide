@@ -1,15 +1,43 @@
 #include <seventhslide/render/stream_output.hpp>
 
+#include <seventhslide/util/atomic_file.hpp>
+
 #include <QCoreApplication>
+#include <QDir>
 #include <QMetaObject>
+#include <QSslCertificate>
+#include <QSslConfiguration>
+#include <QStandardPaths>
 
 #include <chrono>
+#include <filesystem>
 #include <mutex>
+#include <string>
 #include <utility>
 
 namespace seventhslide::render {
 
+std::string system_certificates_file()
+{
+    static const std::string file = [] {
+        QByteArray pem;
+        for (const QSslCertificate& certificate : QSslConfiguration::systemCaCertificates()) {
+            pem += certificate.toPem();
+        }
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        const QString path = dir + QStringLiteral("/certificates.pem");
+        const bool written =
+            !pem.isEmpty() && QDir().mkpath(dir)
+            && util::write_cache_file(std::filesystem::path(path.toStdU16String()),
+                                      std::string_view(pem.constData(),
+                                                       static_cast<std::size_t>(pem.size())));
+        return written ? path.toStdString() : std::string();
+    }();
+    return file;
+}
+
 StreamSink::StreamSink()
+    : streamer_({.certificates = system_certificates_file})
 {
     // The application's end waits for what stopped streams left to finish.
     static std::once_flag waited;

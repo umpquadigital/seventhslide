@@ -189,7 +189,7 @@ QString DestinationsController::setName(const QString& dest_id, const QString& n
 
 QVariantList DestinationsController::types() const
 {
-    // The output editor asks first: an SRT stream added or shown later finds
+    // The output editor asks first: a stream added or shown later finds
     // the encoders tried already.
     probe_encoders_soon();
     return destination_type_rows();

@@ -1,7 +1,7 @@
 #pragma once
 
-// A test's own SRT receiver, through FFmpeg as OBS or a decoder would read a
-// stream.
+// A test's own receiver, through FFmpeg as OBS, a decoder or an RTMP server
+// would read a stream.
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -13,6 +13,7 @@ extern "C" {
 #include <seventhslide/audio/ffmpeg.hpp>
 
 #include <QHostAddress>
+#include <QTcpServer>
 #include <QUdpSocket>
 
 #include <chrono>
@@ -32,7 +33,14 @@ namespace seventhslide::test {
     return socket.bind(QHostAddress::AnyIPv4, 0) ? socket.localPort() : 0;
 }
 
-class SrtTestReceiver {
+/// A TCP port free on this computer now (RTMP is TCP); 0 when none can be had.
+[[nodiscard]] inline int free_tcp_port()
+{
+    QTcpServer server;
+    return server.listen(QHostAddress::LocalHost) ? server.serverPort() : 0;
+}
+
+class StreamTestReceiver {
 public:
     struct Info {
         std::string video_codec;  // "h264", "hevc"
@@ -49,12 +57,12 @@ public:
         int audio = 0;
     };
 
-    SrtTestReceiver() = default;
-    ~SrtTestReceiver() { avformat_close_input(&ctx_); }
-    SrtTestReceiver(const SrtTestReceiver&) = delete;
-    SrtTestReceiver& operator=(const SrtTestReceiver&) = delete;
+    StreamTestReceiver() = default;
+    ~StreamTestReceiver() { avformat_close_input(&ctx_); }
+    StreamTestReceiver(const StreamTestReceiver&) = delete;
+    StreamTestReceiver& operator=(const StreamTestReceiver&) = delete;
 
-    /// Open ``url`` with SRT ``options`` ("mode", "passphrase", ...) and read
+    /// Open ``url`` with FFmpeg ``options`` ("mode", "passphrase", ...) and read
     /// what the stream carries; false when that does not happen within
     /// ``timeout``.
     bool open(const std::string& url, const std::map<std::string, std::string>& options,
@@ -62,7 +70,7 @@ public:
     {
         deadline_ = std::chrono::steady_clock::now() + timeout;
         ctx_ = avformat_alloc_context();
-        ctx_->interrupt_callback = AVIOInterruptCB{&SrtTestReceiver::interrupted, this};
+        ctx_->interrupt_callback = AVIOInterruptCB{&StreamTestReceiver::interrupted, this};
         AVDictionary* dict = nullptr;
         for (const auto& [key, value] : options) {
             av_dict_set(&dict, key.c_str(), value.c_str(), 0);
@@ -167,7 +175,7 @@ public:
 private:
     static int interrupted(void* opaque)
     {
-        return std::chrono::steady_clock::now() > static_cast<SrtTestReceiver*>(opaque)->deadline_
+        return std::chrono::steady_clock::now() > static_cast<StreamTestReceiver*>(opaque)->deadline_
                    ? 1
                    : 0;
     }

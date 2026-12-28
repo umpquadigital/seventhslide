@@ -165,13 +165,15 @@ target_link_libraries(seventhslide_render
         # NDI and the other destinations carry their output's sound from the
         # Audio Mixer (OutputAudioSink).
         SeventhSlide::audio
-        # SRT destinations stream through it.
+        # SRT and RTMP destinations stream through it.
         SeventhSlide::stream
         Qt6::Quick
         SeventhSlide::mpv
     PRIVATE
         seventhslide_decklink
         Qt6::GuiPrivate
+        # The certificates the system trusts, for RTMPS.
+        Qt6::Network
         # dlopen/dlsym for the optional NDI runtime and for the DeckLink
         # dispatch.
         ${CMAKE_DL_LIBS}
