@@ -3,18 +3,14 @@
 // Records that a sync takes out of the library and brings back under other
 // ids: what is held open across a sync has to find them again by uid.
 
-#include "facade_all.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/db/sync_records.hpp>
-#include <seventhslide/sync/changed.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
-#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,16 +55,6 @@ inline void bring_back(db::Database& db, const std::vector<TakenRecord>& taken)
         (void)db::write_record(db, r.table, r.uid, r.document, r.id + k_returned_by);
         REQUIRE(db::record_id(db, r.table, r.uid) == r.id + k_returned_by);
     }
-}
-
-/// What the app does after a sync that changed ``tables``.
-inline void after_sync(app::SessionFacade& facade, std::initializer_list<const char*> tables)
-{
-    sync::Changed changed;
-    for (const auto* table : tables) {
-        changed.add_all(table);
-    }
-    facade.reload_after_sync(changed);
 }
 
 }  // namespace seventhslide::test

@@ -11,7 +11,6 @@
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
 #include <seventhslide/session/session.hpp>
-#include <seventhslide/sync/changed.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -43,6 +42,7 @@ using seventhslide::remote::Section;
 using seventhslide::session::Land;
 using seventhslide::session::StackSide;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::after_sync;
 using seventhslide::test::demo_song;
 using seventhslide::test::make_output;
 using seventhslide::test::new_stack;
@@ -620,9 +620,7 @@ TEST_CASE("Feed: a service opened, closed and edited, from the console, a comman
     CHECK(edited());
     (void)facade.service_repo()->add_item(sunday, seventhslide::model::k_item_type_divider,
                                           {{"title", "Offering"}});
-    seventhslide::sync::Changed changed;
-    changed.add_all("service_items");
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"service_items"});
     CHECK(edited());
 
     // Another opened by a command, none, and the first again on the console.
@@ -658,9 +656,7 @@ TEST_CASE("Feed: the rundown read again unchanged is no rundown.changed", "[app]
     // and what is live stays.
     show.live()->play_song(song("Opening", 2), Land::Live, fx.main);
     CHECK(fx.told() == Said{"item.live main"});
-    seventhslide::sync::Changed changed;
-    changed.add_all("service_items");
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"service_items"});
     CHECK(fx.heard.empty());
 
     // The open service opened again by a command clears the stacks, and that

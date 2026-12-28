@@ -17,7 +17,6 @@
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/model/signage_program.hpp>
 #include <seventhslide/signage/schedule.hpp>
-#include <seventhslide/sync/changed.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 
 #include <QCoreApplication>
@@ -39,7 +38,6 @@ using seventhslide::db::MediaKind;
 using seventhslide::db::SignageRepository;
 using seventhslide::model::SignageEntry;
 using seventhslide::session::Land;
-using seventhslide::test::after_sync;
 using seventhslide::test::bring_back;
 using seventhslide::test::k_returned_by;
 using seventhslide::test::take_records;
@@ -646,9 +644,7 @@ TEST_CASE("Entries changed on another computer reach the open program's schedule
         .data = {{"filename", "forest.png"}, {"title", "forest.png"}, {"stack_id", t.main_stack()}},
         .speed_ms = 5000};
     (void)t.repo().add_entry(t.program_id, arrived);
-    seventhslide::sync::Changed changed;
-    changed.add_all("signage_entries");
-    t.facade.reload_after_sync(changed);
+    after_sync(t.facade, {"signage_entries"});
     ProgramOpen::settle();
     REQUIRE(t.show().session().service_items().size() == 2);
     CHECK(t.said(t.entries().back().id).value(QStringLiteral("speedText")) == QStringLiteral("5 s"));

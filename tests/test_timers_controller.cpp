@@ -15,7 +15,6 @@
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
-#include <seventhslide/sync/changed.hpp>
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -39,6 +38,7 @@ using seventhslide::session::TimerReading;
 using seventhslide::session::TimerState;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
+using seventhslide::test::after_sync;
 using seventhslide::test::role_values;
 using seventhslide::test::values_of;
 
@@ -168,9 +168,7 @@ TEST_CASE("What is said of the timers is said once, and only when it changed", "
 
     facade.timers()->refresh();
     facade.timers()->follow_service(service);
-    seventhslide::sync::Changed services;
-    services.add_all("services");
-    facade.reload_after_sync(services);
+    after_sync(facade, {"services"});
     CHECK(changed.count() == 0);
     CHECK(ran.count() == 0);
 }
@@ -187,10 +185,8 @@ TEST_CASE("Timers another computer edited go on as they are set now", "[app][tim
 
     QSignalSpy changed(facade.timers(), &TimersController::timersChanged);
     auto& db = *facade.open_library().database();
-    seventhslide::sync::Changed edit;
-    edit.add_all("timers");
     db.exec("UPDATE timers SET length_s = 1200 WHERE name = 'Doors'");
-    facade.reload_after_sync(edit);
+    after_sync(facade, {"timers"});
     CHECK(changed.count() == 1);
     REQUIRE(read(facade, kept));
     CHECK(read(facade, kept)->state == TimerState::Running);
@@ -198,8 +194,7 @@ TEST_CASE("Timers another computer edited go on as they are set now", "[app][tim
 
     // The service deleted there takes its timer, and its start.
     db.exec("DELETE FROM services");
-    edit.add_all("services");
-    facade.reload_after_sync(edit);
+    after_sync(facade, {"timers", "services"});
     CHECK_FALSE(read(facade, gone));
     CHECK(read(facade, kept));
     CHECK_FALSE(read(facade, seventhslide::model::k_service_start_timer));

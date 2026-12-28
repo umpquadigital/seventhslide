@@ -256,12 +256,10 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
         mix.stacks[stack].gain_db = stack_db;
         repo.set_mix(id, mix);
     };
-    seventhslide::sync::Changed changed;
-    changed.add_all("signage_programs");
 
     // Set there, and synced: here they are.
     mix_there(-12.0, -3.0);
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"signage_programs"});
     CHECK(mixer->library_mix().output(output).gain_db == -12.0);
     CHECK(mixer->library_mix().stack(stack).gain_db == -3.0);
     CHECK(mixer->mixer().strip(seventhslide::audio::StripKind::Output, output).gain_db == -12.0);
@@ -284,7 +282,7 @@ TEST_CASE("A program's levels changed on another computer reach it, and a change
 
     // Synced, and back at 0 dB here: it is kept so, and the stack as it was
     // set there.
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"signage_programs"});
     REQUIRE(mixer->setGainDb(QStringLiteral("output"), QString::fromStdString(output), 0.0).isEmpty());
     mixer->flush();
     const auto after = repo.program_settings(id)->mix;
@@ -448,10 +446,7 @@ TEST_CASE("A program changed or deleted on another computer is shown as it is no
     outputs.push_back(window);
     repo.save_outputs(id, outputs);
     repo.rename_program(id, "Front lobby");
-    seventhslide::sync::Changed changed;
-    changed.add_all("signage_outputs");
-    changed.add_all("signage_programs");
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"signage_outputs", "signage_programs"});
     REQUIRE(facade.other_show() != nullptr);
     CHECK(output_names(facade.shown_show().session().outputs())
           == std::vector<std::string>{"Main", "Window"});
@@ -471,11 +466,8 @@ TEST_CASE("A program changed or deleted on another computer is shown as it is no
     // Deleted there, with the library's settings changed in the same sync:
     // it closes here, before anything reads it.
     REQUIRE(repo.delete_program(id));
-    changed.add_all("app_settings");
-    changed.add_all("outputs");
-    changed.add_all("font_files");
-    changed.add_all("media_files");
-    facade.reload_after_sync(changed);
+    after_sync(facade, {"signage_outputs", "signage_programs", "app_settings", "outputs", "font_files",
+                        "media_files"});
     CHECK(facade.other_show() == nullptr);
     CHECK(facade.openProgramId() == -1);
     CHECK(facade.programs()->programs().isEmpty());
