@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -159,22 +158,13 @@ try {
     if (!program) {
         return refusal::program_gone();
     }
-    std::vector<model::ThemeEntry> kept;
-    for (const auto& row : repo.list_programs()) {
-        if (row.id == id) {
-            continue;
-        }
-        for (auto& output : repo.load_outputs(row.id)) {
-            std::ranges::move(output.bg_themes, std::back_inserter(kept));
-        }
-    }
     emit deleting(id);
     if (!repo.delete_program(id)) {
         return refusal::program_gone();
     }
-    signage::delete_theme_files(*program, kept, library_.media_root());
     refresh();
     emit deleted(QString::fromStdString(program->uid), program->auto_send);
+    signage::delete_theme_files(*program, library_.background_themes(), library_.media_root());
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);

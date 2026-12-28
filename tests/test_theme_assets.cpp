@@ -51,14 +51,15 @@ QString wait_for_upload(ThemeController& themes, qint64 request_id)
                                                        30000);
 }
 
-/// Rename the outputs table (``aside``), so the outputs cannot be saved, or
-/// put it back. A save refused meanwhile leaves no transaction open.
-void set_outputs_aside(SessionFacade& facade, bool aside)
+/// Have every save of the outputs refused part-way (``refuse``), or taken
+/// again. A save refused meanwhile leaves no transaction open.
+void refuse_saves(SessionFacade& facade, bool refuse)
 {
     auto* db = facade.open_library().database();
     REQUIRE(db->transaction_depth() == 0);
-    db->exec(aside ? "ALTER TABLE outputs RENAME TO outputs_aside"
-                   : "ALTER TABLE outputs_aside RENAME TO outputs");
+    db->exec(refuse ? "CREATE TEMP TRIGGER refuse_saves BEFORE INSERT ON outputs "
+                      "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+                    : "DROP TRIGGER refuse_saves");
 }
 
 /// A library on disk, its themes and the folder of their files. The functions
@@ -292,9 +293,9 @@ TEST_CASE_METHOD(ThemeAssets, "A deleted background theme's files go only once t
     QSignalSpy rebuilt(&themes, &ThemeController::outputsEdited);
 
     // The outputs cannot be saved: the theme and its file stay.
-    set_outputs_aside(facade, true);
+    refuse_saves(facade, true);
     CHECK_FALSE(themes.remove(output, k_bg, theme_id).isEmpty());
-    set_outputs_aside(facade, false);
+    refuse_saves(facade, false);
     CHECK(fs::is_regular_file(file));
     CHECK(bg_image(theme_id) == url);
     CHECK(stored_bg_image(theme_id) == url.toStdString());
@@ -323,11 +324,11 @@ TEST_CASE_METHOD(ThemeAssets, "A theme's replaced picture goes only once the out
 
     // The outputs cannot be saved: the theme keeps its picture and its file,
     // and the new file is not kept.
-    set_outputs_aside(facade, true);
+    refuse_saves(facade, true);
     CHECK_FALSE(
         wait_for_upload(themes, themes.upload_asset(output, theme_id, k_bg, url_of(second)))
             .isEmpty());
-    set_outputs_aside(facade, false);
+    refuse_saves(facade, false);
     CHECK(bg_image(theme_id) == url);
     CHECK(fs::is_regular_file(file));
     CHECK(files_in(assets).size() == files_before);
@@ -369,9 +370,9 @@ TEST_CASE_METHOD(ThemeAssets, "A theme's background changed by an edit goes only
 
     // The outputs cannot be saved: the theme keeps its picture and its file,
     // and the file made for the new one is not kept.
-    set_outputs_aside(facade, true);
+    refuse_saves(facade, true);
     CHECK_FALSE(edit().isEmpty());
-    set_outputs_aside(facade, false);
+    refuse_saves(facade, false);
     CHECK(bg_image(edited) == url);
     CHECK(fs::is_regular_file(file));
     CHECK(files_in(assets).size() == files_before);
@@ -422,9 +423,9 @@ TEST_CASE_METHOD(ThemeAssets, "A theme made while the outputs cannot be saved le
     const auto themes_before = themes.list(output, k_bg).size();
 
     // A copy of it would get a file of its own; not saved, it gets neither.
-    set_outputs_aside(facade, true);
+    refuse_saves(facade, true);
     const auto copy = themes.create(output, k_bg, QStringLiteral("Copy"), {}, {}, original);
-    set_outputs_aside(facade, false);
+    refuse_saves(facade, false);
     CHECK(copy.contains(QStringLiteral("error")));
     CHECK(themes.list(output, k_bg).size() == themes_before);
     CHECK(files_in(assets).size() == files_before);
@@ -444,9 +445,9 @@ TEST_CASE_METHOD(ThemeAssets, "A deleted output's theme files go only once the o
     QSignalSpy rebuilt(&settings, &OutputSettingsController::outputsEdited);
 
     // The outputs cannot be saved: the output, its theme and its file stay.
-    set_outputs_aside(facade, true);
+    refuse_saves(facade, true);
     CHECK_FALSE(settings.deleteOutput(output).isEmpty());
-    set_outputs_aside(facade, false);
+    refuse_saves(facade, false);
     CHECK(fs::is_regular_file(file));
     CHECK(bg_image(theme_id) == url);
     CHECK(stored_bg_image(theme_id) == url.toStdString());

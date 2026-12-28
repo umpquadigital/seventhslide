@@ -227,10 +227,6 @@ try {
     // Not saved, the output stays, with its windows, destinations and files.
     setup_.save_outputs(outputs);
     session_.outputs() = std::move(outputs);
-    const auto media_dir = library_.media_root();
-    for (const auto& theme_id : bg_theme_ids) {
-        theme::delete_theme_owned_files(theme_id, media_dir);
-    }
     if (windows_ != nullptr) {
         windows_->remove_output(output_id);
     }
@@ -251,6 +247,10 @@ try {
             (void)destinations->set_output_on(library_id, on.front().id, true);
         }
         emit outputsSwitched();
+    }
+    const auto kept = library_.background_themes();
+    for (const auto& theme_id : bg_theme_ids) {
+        theme::prune_unused_theme_assets(kept, theme_id, library_.media_root());
     }
     return {};
 } catch (const std::exception& ex) {

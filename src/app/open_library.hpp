@@ -112,6 +112,10 @@ public:
     /// values until the next library loads its own.
     void close() noexcept;
 
+    /// The background themes of every output, the library's and its programs',
+    /// as stored; none while no library is open.
+    [[nodiscard]] std::vector<model::ThemeEntry> background_themes();
+
     // --- the media folder --------------------------------------------------
     /// Root the media files sit under (``images/``, ``videos/`` beneath it).
     [[nodiscard]] const std::filesystem::path& media_root() const noexcept { return media_root_; }

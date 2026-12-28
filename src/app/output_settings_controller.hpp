@@ -6,8 +6,8 @@
 // show's through its setup (IShowSetup), gives it to the session and emits
 // outputsEdited, on which the application rebuilds. An edit that cannot be
 // kept leaves the session's as they are. A deleted output's windows, stored
-// destinations and theme files go with it, once the outputs without it are
-// saved. Whether an output is on is this computer's alone
+// destinations and the theme files no other output shows go with it, once the
+// outputs without it are saved. Whether an output is on is this computer's alone
 // (library::DestinationStore, under the setup's key). A show's ShowConsole
 // owns one and exposes it as `show.outputSettings`.
 
