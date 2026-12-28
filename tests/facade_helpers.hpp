@@ -3,7 +3,8 @@
 // SessionFacade as the tests open it: each type is the facade and an open
 // library in one line. Opening it is a check, so a library that does not open
 // fails the test. The functions put things in the library and on a slide, or
-// read its rundown and its outputs; one gives a file's address.
+// read its rundown and its outputs; one does what follows a sync, and one gives
+// a file's address.
 
 #include "facade_all.hpp"
 #include "file_test_helpers.hpp"
@@ -14,6 +15,7 @@
 
 #include <seventhslide/db/media_kind.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/sync/changed.hpp>
 
 #include <QString>
 #include <QUrl>
@@ -23,6 +25,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -132,6 +135,16 @@ inline void add_file(app::SessionFacade& facade, db::MediaKind kind, std::string
 {
     write_file(facade.media_root() / db::media_subdir(kind) / name, bytes);
     facade.media_repo()->upsert_file(kind, name, title);
+}
+
+/// What the app does after a sync that changed ``tables``.
+inline void after_sync(app::SessionFacade& facade, std::initializer_list<const char*> tables)
+{
+    sync::Changed changed;
+    for (const auto* table : tables) {
+        changed.add_all(table);
+    }
+    facade.reload_after_sync(changed);
 }
 
 /// The id of ``facade``'s first output (a new library's Main has a fresh one).

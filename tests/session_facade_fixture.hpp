@@ -64,6 +64,7 @@ using seventhslide::test::MemoryFacade;
 namespace seventhslide::test::facade {
 
 using seventhslide::test::add_text;
+using seventhslide::test::after_sync;
 using seventhslide::test::chip_pack;
 using seventhslide::test::element_text;
 using seventhslide::test::first_output_id;

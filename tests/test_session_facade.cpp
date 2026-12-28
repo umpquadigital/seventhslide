@@ -26,7 +26,6 @@
 #include <seventhslide/render/mpv_media_player.hpp>
 #include <seventhslide/session/auto_advance.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
-#include <seventhslide/sync/changed.hpp>
 
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -1029,9 +1028,7 @@ TEST_CASE("A viewed library's outputs keep the ids they are given from one open 
     CHECK(lib.stored().back().id.empty());
 
     // Read again after a sync, and opened again.
-    seventhslide::sync::Changed outputs;
-    outputs.add_all("outputs");
-    lib.facade.reload_after_sync(outputs);
+    after_sync(lib.facade, {"outputs"});
     CHECK(lib.ids() == ids);
     REQUIRE(lib.facade.libraries()->switchLibrary(QStringLiteral("kids")).isEmpty());
     REQUIRE(lib.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());

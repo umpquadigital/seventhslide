@@ -557,11 +557,7 @@ TEST_CASE("Sync reads again only the lists that show what it changed", "[app][li
     db.exec("INSERT INTO image_folders (name) VALUES ('Backgrounds')");
     db.exec("INSERT INTO audio_folders (name) VALUES ('Hymns')");
     db.exec("INSERT INTO web_folders (name) VALUES ('Sites')");
-    seventhslide::sync::Changed filled;
-    for (const auto* table : {"image_folders", "audio_folders", "web_folders"}) {
-        filled.add_all(table);
-    }
-    facade.reload_after_sync(filled);
+    after_sync(facade, {"image_folders", "audio_folders", "web_folders"});
     REQUIRE(media->browser(MediaKind::Image)->rowCount() == 1);
     REQUIRE(media->browser(MediaKind::Audio)->rowCount() == 1);
     REQUIRE(facade.webLibrary()->browser()->rowCount() == 1);
