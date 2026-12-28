@@ -5,6 +5,7 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace seventhslide::app {
@@ -19,23 +20,14 @@ constexpr double k_start_lead_sec = 0.05;
 
 }  // namespace
 
-void BackgroundVideo::stop()
-{
-    player_->unload();
-    next_.reset();
-    fading_ = false;
-    frame_ = {};
-}
-
-bool BackgroundVideo::load(const std::string& path, double start_sec)
+bool BackgroundVideo::load(double start_sec)
 {
     const bool fades = loop_fade_sec_ > 0.0;
     fading_ = false;
-    if (!player_->load(path, !fades, start_sec)) {
+    if (!player_->load(path_, !fades, start_sec)) {
         next_.reset();
         return false;
     }
-    loaded_path_ = path;
     if (!fades) {
         next_.reset();
         return true;
@@ -44,32 +36,18 @@ bool BackgroundVideo::load(const std::string& path, double start_sec)
         next_ = std::make_unique<render::MpvMediaPlayer>(on_frame_);
     }
     // Without it the video still comes round, with a cut (``come_round``).
-    (void)next_->load(path, false);
+    (void)next_->load(path_, false);
     return true;
 }
 
-bool BackgroundVideo::sync(const std::vector<scene::SharedSceneFrame>& frames)
+bool BackgroundVideo::play(double loop_fade_sec)
 {
-    const auto shown = std::ranges::find_if(frames, [](const auto& frame) {
-        return frame && !frame->background.video.empty();
-    });
-    if (shown == frames.end()) {
-        stop();
-        return false;
-    }
-    const auto& background = (*shown)->background;
-    const auto path = render::resolve_static_asset(background.video, resources_.media_root());
-    if (!path) {
-        stop();
-        return false;
-    }
-    loop_fade_sec_ = background.video_loop_fade_ms / 1000.0;
-    const std::string load_path = path->string();
-    const bool loaded = player_->has_media() && loaded_path_ == load_path;
-    // Whether its loop fades is the players' to be loaded with: the same file
-    // then goes on from where it stands.
+    loop_fade_sec_ = loop_fade_sec;
+    const bool loaded = player_->has_media();
+    // Whether its loop fades is the players' to be loaded with: it then goes
+    // on from where it stands.
     if ((!loaded || player_->loop() != (loop_fade_sec_ <= 0.0))
-        && !load(load_path, loaded ? player_->position_sec() : 0.0)) {
+        && !load(loaded ? player_->position_sec() : 0.0)) {
         return false;
     }
     player_->play();
@@ -135,14 +113,6 @@ QImage BackgroundVideo::latest_picture()
     return both;
 }
 
-PlayerTick BackgroundVideo::tick()
-{
-    PlayerTick done;
-    done.active = player_->has_media();
-    done.moved = take_picture();
-    return done;
-}
-
 bool BackgroundVideo::take_picture()
 {
     if (!player_->has_media()) {
@@ -155,6 +125,60 @@ bool BackgroundVideo::take_picture()
         frame_ = std::move(picture);
     }
     return frame_.cacheKey() != before;
+}
+
+bool BackgroundVideos::sync(const std::vector<scene::SharedSceneFrame>& frames)
+{
+    std::map<std::string, const scene::SceneBackground*, std::less<>> wanted;
+    for (const auto& frame : frames) {
+        if (const auto& background = frame->background; !background.video.empty()) {
+            wanted.try_emplace(scene::background_video_key(background.video), &background);
+        }
+    }
+    // The new ones before the others go: one thread makes and drops mpv's
+    // cores, in order.
+    for (auto it = wanted.begin(); it != wanted.end();) {
+        const auto& [key, background] = *it;
+        const auto path = render::resolve_static_asset(background->video, resources_.media_root());
+        const bool plays = path
+                           && videos_.try_emplace(key, path->string(), on_frame_)
+                                  .first->second.play(background->video_loop_fade_ms / 1000.0);
+        it = plays ? std::next(it) : wanted.erase(it);
+    }
+    const auto unwanted = [&wanted](const auto& entry) { return !wanted.contains(entry.first); };
+    std::erase_if(videos_, unwanted);
+    std::erase_if(frames_, unwanted);
+    for (const auto& [key, video] : videos_) {
+        frames_.try_emplace(key);
+    }
+    return !videos_.empty();
+}
+
+PlayerTick BackgroundVideos::tick()
+{
+    PlayerTick done;
+    done.active = std::ranges::any_of(
+        videos_, [](const auto& entry) { return entry.second.player().has_media(); });
+    done.moved = take_pictures();
+    return done;
+}
+
+bool BackgroundVideos::take_pictures()
+{
+    bool moved = false;
+    for (auto& [key, video] : videos_) {
+        if (video.take_picture()) {
+            frames_[key].image = video.frame();
+            moved = true;
+        }
+    }
+    return moved;
+}
+
+const render::MpvMediaPlayer* BackgroundVideos::player(std::string_view key) const
+{
+    const auto it = videos_.find(key);
+    return it != videos_.end() ? &it->second.player() : nullptr;
 }
 
 }  // namespace seventhslide::app

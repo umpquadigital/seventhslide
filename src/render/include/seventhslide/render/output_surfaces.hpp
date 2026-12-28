@@ -16,7 +16,6 @@
 #include "seventhslide/scene/scene_frame.hpp"
 
 #include <QHash>
-#include <QImage>
 #include <QObject>
 #include <QPointer>
 #include <QRect>
@@ -140,10 +139,9 @@ public:
     void set_static_root(std::filesystem::path root);
     /// Pictures arrived: every output drawn without one of them draws again.
     void forget_missing_pictures(const std::vector<std::string>& urls);
-    void set_background_video_frame(QImage frame);
     /// ``provider``'s sources' latest pictures (``"content"``, ``"web"``,
-    /// ``"live"``, ``"video"``): each provider hands in its own, and every
-    /// output is given them all.
+    /// ``"live"``, ``"video"``, ``"background"``): each provider hands in its
+    /// own, and every output is given them all.
     void set_source_frames(std::string_view provider, const SourceFrames& frames);
     void set_font_faces(const layout::QtFontFaces* faces);
 
@@ -192,7 +190,6 @@ private:
     QHash<QString, ScenePresenter*> presenters_;
     QHash<QString, int> holds_;  // output id -> previews holding its presenter
     QHash<QString, scene::SharedSceneFrame> last_frames_;  // output id -> last present
-    QImage last_bg_video_frame_;
     /// Each provider's pictures, and all of them together.
     std::map<std::string, SourceFrames> provided_frames_;
     SourceFrames last_source_frames_;

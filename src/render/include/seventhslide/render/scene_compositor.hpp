@@ -139,13 +139,10 @@ struct SceneFadeLayers {
 };
 
 /// Everything a composite needs besides the frames: what every element painter
-/// takes (pictures, fonts, clock time, the video player, retained rasters),
-/// plus this composite's background video. Every field is optional; a
-/// default-constructed set paints a frame that needs no images or video,
-/// drawing every element live.
-struct SceneResources : PaintContext {
-    const QImage* background_video_frame = nullptr;
-};
+/// takes (pictures, fonts, clock time, the video player, retained rasters).
+/// Every field is optional; a default-constructed set paints a frame that
+/// needs no images or video, drawing every element live.
+struct SceneResources : PaintContext {};
 
 /**
  * The picture a window can draw itself under ``presentation`` painted at
@@ -237,11 +234,9 @@ struct StillPaint {
     BackgroundImageCache* cache = nullptr;
     /// See ``PaintContext::now``.
     QDateTime now;
-    /// The background video's picture as it plays; without one, ``cache``'s
-    /// still of the file.
-    QImage background_video_frame;
     /// The sources it shows: every video's picture and clock, pages, live
-    /// sources, video objects.
+    /// sources, video objects, background videos. A background video without
+    /// a picture here shows ``cache``'s still of the file.
     SourceFrames source_frames;
     const layout::QtFontFaces* faces = nullptr;
 };

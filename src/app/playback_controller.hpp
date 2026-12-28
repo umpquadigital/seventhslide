@@ -1,7 +1,7 @@
 #pragma once
 
-// The players behind live media: each video and audio item, the theme
-// background video and the video objects on Freeform slides.
+// The players behind live media: each video and audio item, the themes'
+// background videos and the video objects on Freeform slides.
 //
 // A video or audio item plays on a MediaDeck of its own; each sync works out
 // from the session what every deck does (MediaDeck::State). Sound plays
@@ -61,7 +61,7 @@ public:
 
     /// The windows the frames go to; null detaches (tests, headless). They
     /// are handed at once the latest pictures of the videos, the video objects
-    /// and the background.
+    /// and the backgrounds.
     void set_output_host(render::OutputWindowHost* host);
 
     /// Every video item's latest picture and clock, by its source
@@ -82,13 +82,17 @@ public:
     /// (``scene::content_video_key``), live or cued: the published one, or one
     /// pulled from its player while none has been. Null with no such video.
     [[nodiscard]] QImage video_picture(std::string_view source) const;
-    [[nodiscard]] render::MpvMediaPlayer* background_player() const noexcept
+    /// The background videos' latest pictures, by
+    /// ``scene::background_video_key``.
+    [[nodiscard]] const render::SourceFrames& background_frames() const noexcept
     {
-        return background_.player();
+        return backgrounds_.frames();
     }
-    [[nodiscard]] const QImage& background_frame() const noexcept
+    /// The player of the background video with source ``key``; null when it
+    /// is not playing (tests).
+    [[nodiscard]] const render::MpvMediaPlayer* background_player(std::string_view key) const
     {
-        return background_.frame();
+        return backgrounds_.player(key);
     }
 
     /// A well's video or audio was sought (``SideView::sought``), either side:
@@ -105,15 +109,16 @@ public:
     /// again, and bring every deck to what the session now says: load and
     /// start or pause what is live or cued, let what has gone play out over
     /// its change or stop, take what a take moved to its new side. A
-    /// theme's background video is ``sync_background_video``'s, from the
+    /// theme's background video is ``sync_background_videos``'s, from the
     /// frames the outputs are given.
     void sync_backends();
     /// Stop now what is still playing out over its change.
     void stop_leaving();
-    /// Play a theme's background video, or stop it (``BackgroundVideo::sync``).
-    /// Takes the frames composed for the outputs, so none is composed only to
-    /// find the video.
-    void sync_background_video(const std::vector<scene::SharedSceneFrame>& frames);
+    /// Play the themes' background videos ``frames`` have, and stop the others
+    /// (``BackgroundVideos::sync``). Takes the frames composed for the
+    /// outputs, before they are given them, so none is composed only to find
+    /// the videos.
+    void sync_background_videos(const std::vector<scene::SharedSceneFrame>& frames);
     [[nodiscard]] const render::SourceFrames& object_frames() const noexcept
     {
         return objects_.frames();
@@ -310,7 +315,7 @@ private:
     /// (or ``cued_frames_`` while it is Cued).
     PicturesMoved take_content_pictures();
     /// Hand the outputs the latest pictures of the videos, the video objects
-    /// and the background.
+    /// and the backgrounds.
     void give_windows() const;
     /// The session's clocks read back, ``take_content_pictures``, and gone
     /// videos' pictures whose moment has passed let go: the outputs handed
@@ -356,7 +361,7 @@ private:
     QElapsedTimer leaving_clock_;
     /// The video objects on the slides, on ``leaving_clock_``.
     ObjectVideos objects_;
-    BackgroundVideo background_;
+    BackgroundVideos backgrounds_;
 };
 
 } // namespace seventhslide::app

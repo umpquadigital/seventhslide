@@ -364,7 +364,6 @@ ScenePresenter* OutputSurfaces::presenter_for(const QString& output_id)
     auto* presenter = new ScenePresenter();
     presenter->share_image_cache(pictures_);
     presenter->set_font_faces(font_faces_);
-    presenter->set_background_video_frame(last_bg_video_frame_);
     presenter->set_source_frames(last_source_frames_);
     // A destination opening mid-show starts on the output's current picture.
     if (const auto last = last_frames_.constFind(output_id); last != last_frames_.cend()) {
@@ -461,14 +460,6 @@ void OutputSurfaces::forget_missing_pictures(const std::vector<std::string>& url
     }
     for (ScenePresenter* presenter : presenters_) {
         presenter->picture_arrived();
-    }
-}
-
-void OutputSurfaces::set_background_video_frame(QImage frame)
-{
-    last_bg_video_frame_ = frame;
-    for (ScenePresenter* presenter : presenters_) {
-        presenter->set_background_video_frame(frame);
     }
 }
 

@@ -109,6 +109,12 @@ namespace sc = seventhslide::scene;
 
 namespace {
 
+/// ``image`` as the latest picture of the background video the benches show.
+[[nodiscard]] seventhslide::render::SourceFrames background_picture(const QImage& image)
+{
+    return {{sc::background_video_key("/static/videos/motion.mp4"), {image, {}}}};
+}
+
 template <typename Fn>
 double ms_per_call(int iterations, Fn&& fn)
 {
@@ -261,14 +267,14 @@ TEST_CASE("bench: live session hot paths", "[.bench]")
     REQUIRE(lyrics.has_value());
     lyrics->background.type = seventhslide::layout::BackgroundType::Video;
     lyrics->background.video = "/static/videos/motion.mp4";
-    QImage motion = solid_image({1920, 1080}, QColor(20, 40, 90));
+    const auto motion = background_picture(solid_image({1920, 1080}, QColor(20, 40, 90)));
     seventhslide::render::BackgroundImageCache images;
     seventhslide::render::SceneResources over_video;
     over_video.cache = &images;
     over_video.faces = &measurer.faces();
-    over_video.background_video_frame = &motion;
+    over_video.source_frames = &motion;
     auto plain = over_video;
-    plain.background_video_frame = nullptr;
+    plain.source_frames = nullptr;
     const auto paint = [](const char* what, const ScenePresentation& shown,
                           const seventhslide::render::SceneResources& with) {
         report(what, ms_per_call(20, [&] {
@@ -428,7 +434,7 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     auto video = frame;
     video.background.type = seventhslide::layout::BackgroundType::Video;
     video.background.video = "/static/videos/motion.mp4";
-    const QImage motion = test_pattern(1920, 1080);
+    const auto motion = background_picture(test_pattern(1920, 1080));
 
     seventhslide::render::SceneResources res;
     res.cache = &images;
@@ -441,8 +447,8 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
     const QSize whole(1920, 1080);
     const QSize window(1366, 768);
     const auto composites = [&](const char* what, const ScenePresentation& shown,
-                                QSize size, const QImage* playing = nullptr) {
-        res.background_video_frame = playing;
+                                QSize size, const seventhslide::render::SourceFrames* playing = nullptr) {
+        res.source_frames = playing;
         report(what, ms_per_call(40, [&] { composite_into(target, shown, size, res); }));
     };
 
@@ -483,13 +489,15 @@ TEST_CASE("bench: output preview paint", "[.bench]")
     video.background.type = seventhslide::layout::BackgroundType::Video;
     video.background.video = "/static/videos/motion.mp4";
     // Two video frames taken in turn, so every frame is a new picture.
-    const QImage motion[2] = {test_pattern(1920, 1080), test_pattern(1920, 1080).rgbSwapped()};
+    const seventhslide::render::SourceFrames motion[2] = {
+        background_picture(test_pattern(1920, 1080)),
+        background_picture(test_pattern(1920, 1080).rgbSwapped())};
     int tick = 0;
 
     seventhslide::render::ScenePresenter presenter;
     presenter.share_image_cache(pictures_in(root.path));
     presenter.set_font_faces(&measurer.faces());
-    presenter.set_background_video_frame(motion[0]);
+    presenter.set_source_frames(motion[0]);
     presenter.present(seventhslide::scene::share_frame(video));
     const QColor black(Qt::black);
     const QColor clear(Qt::transparent);
@@ -497,14 +505,14 @@ TEST_CASE("bench: output preview paint", "[.bench]")
 
     std::printf("\noutput preview paint, video background and a clock (per frame)\n");
     report("the audience's 1080p composite", ms_per_call(40, [&] {
-               presenter.set_background_video_frame(motion[++tick % 2]);
+               presenter.set_source_frames(motion[++tick % 2]);
                (void)presenter.surface(QSize(1920, 1080), black);
            }));
     for (const QSize card : {QSize(320, 180), QSize(640, 360)}) {
         const std::string size = std::to_string(card.width()) + "x" + std::to_string(card.height());
         (void)presenter.surface(card, clear);
         report(("the preview at " + size + ", from the presenter").c_str(), ms_per_call(200, [&] {
-                   presenter.set_background_video_frame(motion[++tick % 2]);
+                   presenter.set_source_frames(motion[++tick % 2]);
                    (void)presenter.surface(card, clear);
                }));
     }
@@ -1536,7 +1544,7 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
         auto presenter = std::make_unique<seventhslide::render::ScenePresenter>();
         presenter->share_image_cache(pictures_in(root.path));
         presenter->set_font_faces(&measurer.faces());
-        presenter->set_background_video_frame(frames[0]);
+        presenter->set_source_frames(background_picture(frames[0]));
         presenter->present(seventhslide::scene::share_frame(std::move(*frame)));
         outputs.push_back(std::move(presenter));
     }
@@ -1561,7 +1569,7 @@ TEST_CASE("bench: compositing per video frame", "[.bench]")
             std::size_t seat = 0;
             const auto start = std::chrono::steady_clock::now();
             for (const auto& presenter : outputs) {
-                presenter->set_background_video_frame(frame);
+                presenter->set_source_frames(background_picture(frame));
                 for (const QSize size : sizes) {
                     ++waiting;
                     presenter->request(*seats[seat++], size, matte(size),

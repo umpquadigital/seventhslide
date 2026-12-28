@@ -23,6 +23,8 @@
 using seventhslide::render::BackgroundImageCache;
 using seventhslide::render::PaintContext;
 using seventhslide::render::background_hides_stacks;
+using seventhslide::render::SourceFrames;
+using seventhslide::scene::background_video_key;
 using seventhslide::render::fit_canvas;
 using seventhslide::render::object_fit;
 using seventhslide::render::paint_background;
@@ -259,9 +261,11 @@ TEST_CASE("An exactly fitting background paints the pixels it paints alone", "[r
     SECTION("video frame")
     {
         frame.background.type = seventhslide::layout::BackgroundType::Video;
+        frame.background.video = "loop.mp4";
         REQUIRE(background_hides_stacks(frame.background, exact, &video));
+        const SourceFrames sources{{background_video_key("loop.mp4"), {video, {}}}};
         seventhslide::render::SceneResources res;
-        res.background_video_frame = &video;
+        res.source_frames = &sources;
         const QImage once = render_scene_frame_image(frame, 320, 180, QColor(Qt::black), res);
         REQUIRE(once == alone(frame, &video));
     }
@@ -304,11 +308,11 @@ TEST_CASE("A still of a video background shows the file's picture until one play
         return paint_still(still).pixel(80, 45);
     };
     CHECK(nearly_rgb(middle(), 0, 180, 0, 2));
-    still.background_video_frame = solid_image({80, 45}, QColor(200, 0, 0));
+    still.source_frames = {
+        {background_video_key(frame.background.video), {solid_image({80, 45}, QColor(200, 0, 0)), {}}}};
     CHECK(nearly_rgb(middle(), 200, 0, 0, 2));
 
     // A file that is not here leaves its colour.
-    still.background_video_frame = {};
     frame.background.video = "/static/theme_backgrounds/gone.mp4";
     CHECK(nearly_rgb(middle(), 0, 64, 128, 2));
 }
@@ -348,8 +352,10 @@ TEST_CASE("Letterbox bars show a colour background and nothing else of it", "[re
     SECTION("a video's frame stays on the canvas")
     {
         QImage video = solid_image({160, 90}, QColor(0, 0, 200), QImage::Format_RGB32);
-        res.background_video_frame = &video;
+        const SourceFrames sources{{background_video_key("loop.mp4"), {video, {}}}};
+        res.source_frames = &sources;
         frame.background.type = seventhslide::layout::BackgroundType::Video;
+        frame.background.video = "loop.mp4";
         frame.background.color = "#000000";
         const QImage img = render_scene_frame_image(frame, 320, 240, letterbox, res);
         CHECK(bars_are(img, letterbox.rgb()));

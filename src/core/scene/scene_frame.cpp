@@ -29,6 +29,11 @@ std::string content_video_key(std::uint64_t media_instance)
     return "content " + std::to_string(media_instance);
 }
 
+std::string background_video_key(std::string_view url)
+{
+    return "background " + std::string(url);
+}
+
 const SceneMediaArea* media_area(const SceneFrame& frame) noexcept
 {
     const auto area_of = [](const auto& media) { return media ? &media->area : nullptr; };

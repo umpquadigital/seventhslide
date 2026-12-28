@@ -208,6 +208,9 @@ struct SceneMediaStandIn {
 /// (``StackRuntime::media_instance``), so two stacks showing videos each show
 /// their own, and an item going plays out beside the one coming.
 [[nodiscard]] std::string content_video_key(std::uint64_t media_instance);
+/// The source the pictures of the background video at ``url`` come by: one
+/// player for the file, whichever outputs show it.
+[[nodiscard]] std::string background_video_key(std::string_view url);
 
 using canvas::ClockMode;
 

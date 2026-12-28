@@ -265,7 +265,8 @@ TEST_CASE("An output view shows each change as its presenter composites it", "[r
         out.presenter.present(seventhslide::scene::share_frame(moving));
         for (const QColor color : {QColor(Qt::yellow), QColor(Qt::cyan)}) {
             QImage picture = solid_image({k_view_w, k_view_h}, color, QImage::Format_RGB32);
-            out.presenter.set_background_video_frame(picture);
+            out.presenter.set_source_frames(
+                {{seventhslide::scene::background_video_key(moving.background.video), {picture, {}}}});
             REQUIRE(out.shows_it());
             const QRgb corner = Shown::shown(out.window).pixel(10, 10);
             CHECK(seventhslide::test::nearly_rgb(corner, color.red(), color.green(), color.blue()));
