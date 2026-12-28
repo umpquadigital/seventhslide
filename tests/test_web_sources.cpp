@@ -70,7 +70,7 @@ TEST_CASE("A web page plays live, drawn by one renderer at its own size", "[app]
     CHECK(frames[0].background.color == "#000000");
 
     // The output's preview and the controller show the page's picture.
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto out_id = first_output_id(facade);
     CHECK(centre(finish_preview(
               facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90))))
           == QColor(Qt::red));
@@ -452,8 +452,7 @@ TEST_CASE("Web pages are drawn as often as the fastest destination wants", "[app
     FakeWebRenderers renderers{facade};
     const auto id = save_page(facade, QStringLiteral("example.com/clock"),
                               {{QStringLiteral("width"), 640}, {QStringLiteral("height"), 360}});
-    const auto out_id =
-        QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto out_id = first_output_id(facade);
     const QString dest = seventhslide::test::open_on_first_display(host, out_id);
     REQUIRE(host.set_destination_frame_rate(dest, 60));
 

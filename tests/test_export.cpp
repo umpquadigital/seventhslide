@@ -36,6 +36,7 @@ using seventhslide::test::add_file;
 using seventhslide::test::export_ok;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
+using seventhslide::test::files_in;
 using seventhslide::test::read_file;
 using seventhslide::test::url_of;
 using seventhslide::test::wait_for_export;
@@ -222,7 +223,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
             == std::vector<std::string>{"01-01 Test Song.png", "01-02 Test Song.png"});
     CHECK(entries[0].second.starts_with("\x89PNG\r\n\x1a\n"));
     // Nothing is left beside it.
-    CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 1);
+    CHECK(files_in(tmp.path).size() == 1);
     CHECK_FALSE(exporter.exporting());
 
     // What follows a name's last dot is an extension only when it is ours.
@@ -231,7 +232,7 @@ TEST_CASE("Export songs as images writes a PNG per slide in a ZIP", "[export][ap
     CHECK(fs::exists(tmp.path / "John 3.16.zip"));
     export_ok(exporter, exporter.exportSongImages(ids, {}, url_of(tmp.path / "Loud.ZIP")));
     CHECK(fs::exists(tmp.path / "Loud.ZIP"));
-    CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 3);
+    CHECK(files_in(tmp.path).size() == 3);
 }
 
 TEST_CASE("Export a service as images: a folder per output, media left out", "[export][app]")
@@ -353,7 +354,7 @@ TEST_CASE("Export refuses what it cannot do, and says why", "[export][app]")
     facade.song_repo()->remove(id);
     CHECK(why(exporter.exportSongXml(songs, url_of(tmp.path)))
           == QStringList{QStringLiteral("Choose the songs to export.")});
-    CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 0);
+    CHECK(files_in(tmp.path).empty());
 }
 
 TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[export][app]")
@@ -372,7 +373,7 @@ TEST_CASE("Export songs as OpenLyrics files that import as the same songs", "[ex
     export_ok(exporter, exporter.exportSongXml(ids, url_of(tmp.path)));
     REQUIRE(fs::exists(tmp.path / "Is It. Well.xml"));
     REQUIRE(fs::exists(tmp.path / "Is It. Well 2.xml"));
-    CHECK(std::distance(fs::directory_iterator(tmp.path), fs::directory_iterator{}) == 2);
+    CHECK(files_in(tmp.path).size() == 2);
 
     const auto file = seventhslide::parse::read_song_file(tmp.path / "Is It. Well.xml");
     REQUIRE(file.error.empty());
@@ -505,7 +506,7 @@ TEST_CASE("Export songs as sheets to print: one PDF, or a PDF per song", "[expor
     export_ok(exporter, exporter.exportSongSheets(ids, separate, url_of(tmp.path / "each")));
     CHECK(read_file(tmp.path / "each" / "Test Song.pdf").starts_with("%PDF-"));
     CHECK(read_file(tmp.path / "each" / "Chords. Here.pdf").starts_with("%PDF-"));
-    CHECK(std::distance(fs::directory_iterator(tmp.path / "each"), fs::directory_iterator{}) == 2);
+    CHECK(files_in(tmp.path / "each").size() == 2);
 
     // A folder that is not there is refused, and nothing is written.
     const auto missing = wait_for_export(exporter,

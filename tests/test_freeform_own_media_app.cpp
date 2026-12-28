@@ -456,7 +456,7 @@ TEST_CASE("Images and image folders saved as Freeform show as they play", "[app]
     REQUIRE(doc->decks[0].slides.size() == 3);
 
     auto* live = facade.library_show().live();
-    const auto out = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto out = first_output_id(facade);
     const auto shown = [&](int slide) {
         QImage last;
         // Its picture is decoded off this thread: until it is in, black.

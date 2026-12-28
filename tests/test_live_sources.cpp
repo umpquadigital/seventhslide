@@ -379,7 +379,7 @@ TEST_CASE("A live source shown clear stays clear on its output through a cut awa
     facade.set_output_host(&host);
     FakeLiveReceivers receivers{facade};
     const auto main = QString::fromStdString(facade.library_show().session().primary_output()->name);
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto out_id = first_output_id(facade);
     set_signal_loss(facade, main, QStringLiteral("clear"));
     auto* presenter = host.hold_presenter(out_id);
     // As a destination over nothing has it (a keyed output).
@@ -430,7 +430,7 @@ namespace {
 QColor shown_on_main(SessionFacade& facade)
 {
     auto& show = facade.library_show();
-    const auto id = QString::fromStdString(show.session().primary_output()->id);
+    const auto id = first_output_id(facade);
     return centre(finish_preview(show.outputPreviews()->prepare_output_preview(id, QSize(160, 90))));
 }
 

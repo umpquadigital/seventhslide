@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <thread>
@@ -34,6 +33,7 @@ using seventhslide::util::NewFile;
 using seventhslide::util::write_file_atomically;
 
 using seventhslide::test::TempDir;
+using seventhslide::test::files_in;
 using seventhslide::test::read_file;
 using seventhslide::test::write_file;
 
@@ -73,7 +73,7 @@ void check_several_writers(const std::function<bool(const fs::path&, const std::
     REQUIRE(failed == 0);
     const auto got = read_file(file);
     REQUIRE((got == a || got == b));
-    REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+    REQUIRE(files_in(dir.path).size() == 1);
 }
 
 }  // namespace
@@ -88,7 +88,7 @@ TEST_CASE("A new file is written once, and one already there is left alone", "[u
     CHECK(seventhslide::util::detail::write_fresh_file(file, "third") == NewFile::There);
     CHECK(read_file(file) == "first");
     // The temp file either wrote is gone.
-    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+    CHECK(files_in(dir.path).size() == 1);
     CHECK(write_new_file_atomically(dir.path / "missing" / "x.json", "x") == NewFile::Failed);
 }
 
@@ -105,7 +105,7 @@ TEST_CASE("Many new files are each written once, and one already there is left a
     CHECK(read_file(dir.path / "one.xml") == "one");
     CHECK(read_file(dir.path / "two.xml") == "two");
     // No temp file is left.
-    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator{}) == 2);
+    CHECK(files_in(dir.path).size() == 2);
 }
 
 TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[util][atomic_file]")
@@ -117,7 +117,7 @@ TEST_CASE("write_file_atomically keeps the old file when it cannot write", "[uti
     REQUIRE_FALSE(write_file_atomically(file, "bad"));
     CHECK(read_file(file / "kept") == "good");
     // The temp file it wrote is gone.
-    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+    CHECK(files_in(dir.path).size() == 1);
 }
 
 TEST_CASE("read_file reads a file, and nothing of a folder or of what is not there", "[util][atomic_file]")
@@ -271,7 +271,7 @@ TEST_CASE("write_new_file_atomically puts one of several writers' files in place
         const auto got = read_file(file);
         REQUIRE(got.size() == 64 * 1024);
         REQUIRE(got.find_first_not_of(got.front()) == std::string::npos);
-        REQUIRE(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
+        REQUIRE(files_in(dir.path).size() == 1);
     }
 }
 

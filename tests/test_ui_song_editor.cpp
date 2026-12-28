@@ -1846,7 +1846,7 @@ TEST_CASE("The song editor saves theme chips", "[ui][song-edit]")
 {
     InOwnFolder<DiskFacade> facade;
     const auto id = insert_song(facade, "Amazing Grace", "[V1]\nAmazing grace\nHow sweet the sound");
-    const QString output = QString::fromStdString(facade.library_show().session().outputs().front().id);
+    const QString output = seventhslide::test::first_output_id(facade);
     const auto themes = facade.library_show().themes()->list(QStringLiteral("Main"), QStringLiteral("song"));
     REQUIRE_FALSE(themes.isEmpty());
     const QString theme = themes.front().toMap().value(QStringLiteral("id")).toString();

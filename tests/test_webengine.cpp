@@ -128,7 +128,7 @@ TEST_CASE("Qt WebEngine draws a page off screen for the outputs", "[webengine][.
         facade, QString::fromStdString(file.string()),
         {{QStringLiteral("width"), 640}, {QStringLiteral("height"), 360}});
     REQUIRE(facade.library_show().live()->playWebPage(page));
-    const auto out_id = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const auto out_id = seventhslide::test::first_output_id(facade);
     REQUIRE(wait_until([&] {
         const QImage preview = finish_preview(
             facade.library_show().outputPreviews()->prepare_output_preview(out_id, QSize(160, 90)));

@@ -1218,7 +1218,7 @@ TEST_CASE("The bar's Live sends the enabled destinations and asks before stoppin
     OperatorUi ui(facade);
     QTest::qWait(50);
 
-    const QString out = QString::fromStdString(facade.library_show().session().primary_output()->id);
+    const QString out = seventhslide::test::first_output_id(facade);
     const QString dest = host.add_destination(out, QStringLiteral("display"));
     REQUIRE(host.set_destination_screen(dest, seventhslide::test::first_display_key(host)));
     REQUIRE(host.set_destination_enabled(dest, true));

@@ -41,6 +41,7 @@ using seventhslide::test::LibrariesFacade;
 using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::drag;
+using seventhslide::test::files_in;
 using seventhslide::test::is_qml_type;
 using seventhslide::test::make_theme;
 using seventhslide::test::need;
@@ -815,10 +816,7 @@ TEST_CASE("The theme designer takes a background upload into the draft", "[ui][i
     CHECK(std::filesystem::exists(kept_file));
 
     // A copy still coming when the editor closes is not left behind.
-    const auto files_here = [&] {
-        return std::distance(std::filesystem::directory_iterator(kept_file.parent_path()),
-                             std::filesystem::directory_iterator());
-    };
+    const auto files_here = [&] { return files_in(kept_file.parent_path()).size(); };
     const auto files_before = files_here();
     REQUIRE(facade.slideEdit()->openTheme(nullptr, QStringLiteral("Main"), QStringLiteral("bg"), theme_id));
     QSignalSpy finished(facade.library_show().themes(), &seventhslide::app::ThemeController::assetUploadFinished);
