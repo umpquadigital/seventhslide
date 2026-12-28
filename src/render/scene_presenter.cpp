@@ -144,12 +144,6 @@ struct CutSurface {
     BlendWeights blend;
 };
 
-/// While nothing is seated, at most this many destination shapes (and as
-/// many parts) are kept; the least recently composited is evicted. Real
-/// outputs have one to three, and the operator's preview one more. A shape a
-/// seated destination asks for is never evicted.
-constexpr std::size_t k_max_surfaces = 4;
-
 /// Make ``image`` free to paint into without copying it first: while a
 /// destination still holds it, its ``spare`` takes its place and the two
 /// alternate; with both held, a new one (null, made at the size wanted).
@@ -396,9 +390,6 @@ public:
         forget_unused_cuts(snap, &part);
         auto it = std::ranges::find(cuts_, part, &CutSurface::cut);
         if (it == cuts_.end()) {
-            if (!snap.seated && cuts_.size() >= k_max_surfaces) {
-                cuts_.erase(std::ranges::min_element(cuts_, {}, &CutSurface::revision));
-            }
             cuts_.push_back(CutSurface{});
             it = std::prev(cuts_.end());
             it->cut = part;
@@ -486,13 +477,6 @@ private:
             return s.size == size && s.letterbox == letterbox;
         });
         if (it == surfaces_.end()) {
-            // Seated, ``forget_unused`` has already given back every shape but
-            // those in use: one asked for every tick is never evicted.
-            if (!snap.seated && surfaces_.size() >= k_max_surfaces) {
-                // Evict the shape composited longest ago - a destination that
-                // was resized leaves its old shape behind otherwise.
-                surfaces_.erase(std::ranges::min_element(surfaces_, {}, &Surface::revision));
-            }
             surfaces_.push_back(Surface{});
             it = std::prev(surfaces_.end());
             it->size = size;

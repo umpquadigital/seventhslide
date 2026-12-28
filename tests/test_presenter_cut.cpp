@@ -205,8 +205,7 @@ TEST_CASE("every shape a seated destination asks for is kept", "[render][destina
 {
     Showing presenter;
 
-    // Five shapes, one more than are kept while nothing is seated; the last a
-    // quarter cut from a 960x540 composite.
+    // The last is a quarter, cut from a 960x540 composite.
     struct Asking {
         QSize size;
         OutputView view;
