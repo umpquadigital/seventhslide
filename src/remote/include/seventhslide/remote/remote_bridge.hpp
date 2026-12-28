@@ -143,7 +143,8 @@ enum class Command {
     AudioRename,
     AudioMove,
     AudioDelete,
-    // The library's Freeform items: move and delete
+    // The library's Freeform items: rename, move and delete
+    FreeformRename,
     FreeformMove,
     FreeformDelete,
     // The library's folders, of every kind

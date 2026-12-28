@@ -45,7 +45,8 @@ bool FolderTree::rename(std::int64_t id, std::string_view name)
     return q.numRowsAffected() > 0;
 }
 
-bool FolderTree::move(std::int64_t id, std::optional<std::int64_t> parent)
+bool FolderTree::move(std::int64_t id, std::optional<std::int64_t> parent,
+                      std::optional<int> at_index)
 {
     if (parent) {
         // A missing parent is refused here rather than by the foreign key,
@@ -59,10 +60,7 @@ bool FolderTree::move(std::int64_t id, std::optional<std::int64_t> parent)
             return false;
         }
     }
-    const auto sort_order = next_order(db_, {table_, "sort_order", "parent_id", parent});
-    auto q = exec(db_, in_table(table_, "UPDATE %1 SET parent_id = ?, sort_order = ? WHERE id = ?"),
-                  {sql_id(parent), static_cast<qint64>(sort_order), sql_id(id)}, "move folder");
-    return q.numRowsAffected() > 0;
+    return place_row(db_, {table_, "sort_order", "parent_id", parent}, id, at_index);
 }
 
 void FolderTree::reorder_children(std::optional<std::int64_t> parent,

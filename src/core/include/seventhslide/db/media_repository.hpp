@@ -124,6 +124,11 @@ public:
     void move_filename_to_folder(MediaKind kind,
                                  std::string_view filename,
                                  std::optional<std::int64_t> folder_id);
+    /// ``filename`` to ``at_index`` among the other files ``folder_id`` lists
+    /// (past the end: last). One the folder does not hold yet is moved into it
+    /// first; one it holds stays in the other folders it is in.
+    void place_in_folder(MediaKind kind, std::string_view filename, std::int64_t folder_id,
+                         int at_index);
     /// ``move_filename_to_folder`` for each of ``filenames``, all or none.
     void move_filenames_to_folder(MediaKind kind,
                                   const std::vector<std::string>& filenames,

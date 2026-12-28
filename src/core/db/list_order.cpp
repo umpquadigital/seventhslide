@@ -66,6 +66,52 @@ QString in_list(const OrderedList& list)
                                       : sql_text(list.parent_column) + QStringLiteral(" IS ?");
 }
 
+OrderedRows rows_in(Database& db, const OrderedList& list)
+{
+    OrderedRows rows;
+    auto q = exec(db,
+                  QStringLiteral("SELECT id, %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
+                      .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
+                  {sql_id(list.parent)}, "list orders");
+    while (q.next()) {
+        rows.ids.push_back(row_id(q));
+        rows.orders.push_back(q.value(1).toLongLong());
+    }
+    return rows;
+}
+
+/// The place ``at_index`` names in a list of ``count`` rows.
+std::size_t place_of(std::optional<int> at_index, std::size_t count)
+{
+    const auto end = static_cast<int>(count);
+    return static_cast<std::size_t>(std::clamp(at_index.value_or(end), 0, end));
+}
+
+/// The number for a row at ``at`` among ``rows`` of ``list``, which are spaced
+/// out first when there is no room.
+std::int64_t order_at(Database& db, const OrderedList& list, const OrderedRows& rows, std::size_t at)
+{
+    const auto& orders = rows.orders;
+    const auto low = at > 0 ? std::optional(orders[at - 1]) : std::nullopt;
+    const auto high = at < orders.size() ? std::optional(orders[at]) : std::nullopt;
+    if (const auto between = orders_between(low, high, 1)) {
+        return between->front();
+    }
+    auto set = prepare(db,
+                       QStringLiteral("UPDATE %1 SET %2 = ? WHERE id = ?")
+                           .arg(sql_text(list.table), sql_text(list.order_column)),
+                       "space out a list");
+    std::int64_t order = 0;
+    for (std::size_t i = 0; i < rows.ids.size(); ++i) {
+        if (orders[i] != order) {
+            exec(set, {static_cast<qint64>(order), sql_id(rows.ids[i])}, "space out a list");
+        }
+        order += k_order_gap;
+    }
+    // Only between two rows can there be no room: halfway between them.
+    return static_cast<std::int64_t>(at) * k_order_gap - k_order_gap / 2;
+}
+
 }  // namespace
 
 std::vector<std::int64_t> reordered(const std::vector<std::optional<std::int64_t>>& now)
@@ -153,36 +199,44 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
 
 std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index)
 {
-    std::vector<std::int64_t> ids;
-    std::vector<std::int64_t> orders;
-    {
-        auto q = exec(db,
-                      QStringLiteral("SELECT id, %1 FROM %2 WHERE %3 ORDER BY %1 ASC, uid ASC")
-                          .arg(sql_text(list.order_column), sql_text(list.table), in_list(list)),
-                      {sql_id(list.parent)}, "list orders");
-        while (q.next()) {
-            ids.push_back(row_id(q));
-            orders.push_back(q.value(1).toLongLong());
-        }
+    const auto rows = rows_in(db, list);
+    return order_at(db, list, rows, place_of(at_index, rows.ids.size()));
+}
+
+bool place_row(Database& db, const OrderedList& list, std::int64_t id, std::optional<int> at_index)
+{
+    Transaction tx(db);
+    const bool placed = place_row(db, list, rows_in(db, list), id, at_index);
+    tx.commit();
+    return placed;
+}
+
+bool place_row(Database& db, const OrderedList& list, OrderedRows rows, std::int64_t id,
+               std::optional<int> at_index)
+{
+    Transaction tx(db);
+    const auto own = std::ranges::find(rows.ids, id);
+    const auto was = own - rows.ids.begin();
+    const bool listed = own != rows.ids.end();
+    if (listed) {
+        rows.ids.erase(own);
+        rows.orders.erase(rows.orders.begin() + was);
     }
-    const auto end = static_cast<int>(orders.size());
-    const auto at = static_cast<std::size_t>(std::clamp(at_index.value_or(end), 0, end));
-    const auto low = at > 0 ? std::optional(orders[at - 1]) : std::nullopt;
-    const auto high = at < orders.size() ? std::optional(orders[at]) : std::nullopt;
-    if (const auto between = orders_between(low, high, 1)) {
-        return between->front();
+    const auto at = place_of(at_index, rows.ids.size());
+    if (listed && static_cast<std::size_t>(was) == at) {
+        return true;
     }
-    auto set = prepare(db,
-                       QStringLiteral("UPDATE %1 SET %2 = ? WHERE id = ?")
-                           .arg(sql_text(list.table), sql_text(list.order_column)),
-                       "space out a list");
-    std::int64_t order = 0;
-    for (const auto id : ids) {
-        exec(set, {static_cast<qint64>(order), sql_id(id)}, "space out a list");
-        order += k_order_gap;
+    const auto order = order_at(db, list, rows, at);
+    const auto q = exec(db,
+                        QStringLiteral("UPDATE %1 SET %2 = ?, %3 = ? WHERE id = ?")
+                            .arg(sql_text(list.table), sql_text(list.parent_column),
+                                 sql_text(list.order_column)),
+                        {sql_id(list.parent), static_cast<qint64>(order), sql_id(id)}, "move a row");
+    if (q.numRowsAffected() == 0) {
+        return false;
     }
-    // Only between two rows can there be no room: halfway between them.
-    return static_cast<std::int64_t>(at) * k_order_gap - k_order_gap / 2;
+    tx.commit();
+    return true;
 }
 
 }  // namespace seventhslide::db

@@ -80,7 +80,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service |
 | `rundown` | Edit services | Changing services and their items |
-| `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, moving and deleting Freeform items |
+| `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, renaming, moving and deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
 The server accepts only connections from the local network, and speaks plain
@@ -513,7 +513,7 @@ theme) you find in it.
 | `webPage.get` | `page` | Return a web page's details. | `read` |
 | `webPage.create` | `url`, `name?`, `width?`, `height?`, `zoom?`, `folder?` | Add a web page to the library. | `library` |
 | `webPage.update` | `page`, `url?`, `name?`, `width?`, `height?`, `zoom?` | Change a web page of the library. What is left out stays as it is. | `library` |
-| `webPage.move` | `page`, `folder?` | Move a web page into a folder. | `library` |
+| `webPage.move` | `page`, `folder?`, `index?` | Move a web page into a folder. | `library` |
 | `webPage.delete` | `page` | Delete a web page from the library. | `library` |
 
 | Argument | Type | Meaning |
@@ -525,6 +525,7 @@ theme) you find in it.
 | `height` | int | How high it is drawn, in pixels, 160 to 7680. |
 | `zoom` | number | How large what is on it is drawn, 0.25 to 5; 1 is as it is. |
 | `folder` | string | The folder's id. Without it, the top level. |
+| `index` | int | Its place, counted from 0. Without it, the end. |
 
 <!-- end -->
 
@@ -541,13 +542,13 @@ Scope: `library`
 | Command | Arguments | What it does |
 | --- | --- | --- |
 | `image.rename` | `filename`, `name` | Rename an image. |
-| `image.move` | `filename`, `folder?` | Move an image into a folder. |
+| `image.move` | `filename`, `folder?`, `index?` | Move an image into a folder. |
 | `image.delete` | `filename` | Delete an image from the library. |
 | `video.rename` | `filename`, `name` | Rename a video. |
-| `video.move` | `filename`, `folder?` | Move a video into a folder. |
+| `video.move` | `filename`, `folder?`, `index?` | Move a video into a folder. |
 | `video.delete` | `filename` | Delete a video from the library. |
 | `audio.rename` | `filename`, `name` | Rename a sound. |
-| `audio.move` | `filename`, `folder?` | Move a sound into a folder. |
+| `audio.move` | `filename`, `folder?`, `index?` | Move a sound into a folder. |
 | `audio.delete` | `filename` | Delete a sound from the library. |
 
 | Argument | Type | Meaning |
@@ -555,11 +556,17 @@ Scope: `library`
 | `filename` | string | The file's name in the library. |
 | `name` | string | Its new title. The file's extension stays. |
 | `folder` | string | The folder's id. Without it, the top level. |
+| `index` | int | Its place, counted from 0. Without it, the end. |
 
 <!-- end -->
 
 A file's `filename` stays when it is renamed, and items already in a service
-keep the old title. A file moved leaves every folder it was in.
+keep the old title.
+
+A file moved leaves every folder it was in. The exception is a move with an
+`index` to a folder that already holds it: that only reorders it there, and it
+stays in its other folders. Files in no folder are listed by title, so there
+`index` is refused.
 
 Deleting can't be undone, and reaches every computer the library is synced to.
 A file that a service, a signage program or a Freeform item uses leaves the
@@ -568,25 +575,28 @@ is not cleared, but it may not show or play again.
 
 ### Freeform items
 
-<!-- commands freeform.move freeform.delete: made by tools/api_docs.py -->
+<!-- commands freeform.rename freeform.move freeform.delete: made by tools/api_docs.py -->
 
 Scope: `library`
 
 | Command | Arguments | What it does |
 | --- | --- | --- |
-| `freeform.move` | `freeform`, `folder?` | Move a Freeform item into a folder. |
+| `freeform.rename` | `freeform`, `name` | Rename a Freeform item. |
+| `freeform.move` | `freeform`, `folder?`, `index?` | Move a Freeform item into a folder. |
 | `freeform.delete` | `freeform` | Delete a Freeform item from the library. |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
 | `freeform` | string | The Freeform item's id. |
+| `name` | string | Its new name. |
 | `folder` | string | The folder's id. Without it, the top level. |
+| `index` | int | Its place, counted from 0. Without it, the end. |
 
 <!-- end -->
 
 Services, signage programs and stacks hold their own copy of an item, which
-stays. Deleting can't be undone. It is refused while the item is open in the
-slide editor on the computer.
+renaming or deleting it doesn't change. Neither is allowed while the item is
+open in the slide editor on the computer. Deleting can't be undone.
 
 ### Folders
 
@@ -598,7 +608,7 @@ Scope: `library`
 | --- | --- | --- |
 | `folder.create` | `kind`, `name`, `folder?` | Add a folder to the library. |
 | `folder.rename` | `kind`, `folder`, `name` | Rename a folder. |
-| `folder.move` | `kind`, `folder`, `into?` | Move a folder, with all that is in it. |
+| `folder.move` | `kind`, `folder`, `into?`, `index?` | Move a folder, with all that is in it. |
 | `folder.delete` | `kind`, `folder` | Delete a folder from the library, with all that is in it. |
 
 | Argument | Type | Meaning |
@@ -608,14 +618,18 @@ Scope: `library`
 | `folder` of `folder.rename`, `folder.move`, `folder.delete` | string | The folder's id. |
 | `folder` of `folder.create` | string | The folder to make it in. Without it, the top level. |
 | `into` | string | The folder to move it into. Without it, the top level. |
+| `index` | int | Its place, counted from 0. Without it, the end. |
 
 <!-- end -->
 
 `folder.create` returns `{"folder": "<id>"}`. Deleting a folder deletes what is
 in it as that kind's own command does, and is refused if one of its Freeform
-items is open in the slide editor. What is moved, here or by an item's own
-`.move`, goes last in its new folder. At the top level, media files are listed
-by title.
+items is open in the slide editor.
+
+**`index`**, here and in an item's own `.move`, is its place after the move.
+Folders are counted among folders and items among items, though a library list
+has both, folders first. To reorder a folder, move what is in it to the same
+folder. An `index` past the end means last.
 
 ### Services
 

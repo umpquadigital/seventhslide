@@ -311,6 +311,7 @@ TEST_CASE("A picture brought into a schedule entry's Freeform copy is the entry'
     const auto dropped_path = ff::own_media_path(facade.media_root(), *dropped);
     REQUIRE(fs::exists(dropped_path));
     // The item it was copied from is not the one open.
+    CHECK(facade.freeformLibrary()->rename_item(item, QStringLiteral("Renamed")).isEmpty());
     CHECK(facade.freeformLibrary()->deleteItems({item}, {}).isEmpty());
     edit->cancel();
     const auto open_and_close = [&] {

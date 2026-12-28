@@ -79,13 +79,15 @@ public:
     /// passed over (an item library refuses only when none was left). Empty on
     /// success, else why not.
     Q_INVOKABLE QString deleteItems(const QVariantList& items, const QVariantList& folders);
-    /// ``folder_id`` into ``new_parent_id`` (-1: the root), at its end. Empty
-    /// on success, else why not.
-    Q_INVOKABLE QString moveFolder(qint64 folder_id, qint64 new_parent_id);
+    /// ``folder_id`` into ``new_parent_id`` (-1: the root), at ``at`` among its
+    /// other folders (-1: last). Empty on success, else why not.
+    Q_INVOKABLE QString moveFolder(qint64 folder_id, qint64 new_parent_id, int at = -1);
     /// ``items`` (as this library keys them: see ``move_items``) into
     /// ``folder_id`` (-1: the root), all or none. Empty on success, else why
     /// not.
     Q_INVOKABLE QString moveItems(const QVariantList& items, qint64 folder_id);
+    /// ``moveItems`` for one item, to ``at`` among the folder's others (-1: last).
+    [[nodiscard]] QString move_item(const QVariant& item, qint64 folder_id, int at);
     /// The rows of ``folder_id`` in this order (their browser entry ids).
     Q_INVOKABLE bool reorderItems(qint64 folder_id, const QVariantList& ordered_ids);
     Q_INVOKABLE bool reorderFolders(qint64 parent_id, const QVariantList& ordered_folder_ids);
@@ -116,6 +118,10 @@ protected:
     /// Move ``items`` into ``folder`` (which exists; nullopt: the root), all
     /// or none. Empty on success, else why not.
     virtual QString move_items(const QVariantList& items, std::optional<std::int64_t> folder);
+    /// Move ``item`` to ``at`` among the others in ``folder`` (nullopt: last).
+    /// Empty on success, else why not.
+    virtual QString place_item(const QVariant& item, std::optional<std::int64_t> folder,
+                               std::optional<int> at);
     /// Put the rows ``ids`` of ``folder`` in that order. False when this
     /// library cannot.
     virtual bool reorder_items(std::optional<std::int64_t> folder,
@@ -125,6 +131,11 @@ private:
     void show_folder(std::optional<std::int64_t> folder);
     /// The shown folder's parent; nullopt for the root, or at the root.
     [[nodiscard]] std::optional<std::int64_t> parent_folder() const;
+    /// Entry point ``entry`` that files items in ``folder_id`` by ``change``,
+    /// with the browser rebuilt and announced after it. Empty on success, else
+    /// why not.
+    QString filed_by(const char* entry, qint64 folder_id,
+                     const std::function<QString(std::optional<std::int64_t>)>& change);
     /// Entry point ``entry`` that makes ``change``: whether it made one, with
     /// the browser rebuilt and announced after it. A throw is reported.
     bool changed_by(const char* entry, const std::function<bool()>& change);

@@ -57,4 +57,21 @@ void reorder_rows(Database& db, const OrderedList& list, const std::vector<std::
 /// uids, which list rows with the same number alike everywhere.
 [[nodiscard]] std::int64_t insert_order(Database& db, const OrderedList& list, std::optional<int> at_index);
 
+/// Row ``id``, of this list or another, to ``at_index`` among ``list``'s other
+/// rows (nullopt, or past the end: last). Writes that row alone, unless the
+/// list must be spaced out, and nothing when it is there already. False when
+/// there is no such row. ``list`` must have a parent column, and its rows uids.
+bool place_row(Database& db, const OrderedList& list, std::int64_t id, std::optional<int> at_index);
+
+/// Rows of a list and their numbers, in its order.
+struct OrderedRows {
+    std::vector<std::int64_t> ids;
+    std::vector<std::int64_t> orders;
+};
+
+/// The same, among ``rows`` the caller has read: for a table without uids, or
+/// a list that shows only some of its rows, which ``at_index`` then counts.
+bool place_row(Database& db, const OrderedList& list, OrderedRows rows, std::int64_t id,
+               std::optional<int> at_index);
+
 }  // namespace seventhslide::db

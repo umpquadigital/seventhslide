@@ -700,6 +700,7 @@ Where where_it_runs(remote::Command command)
     case Command::AudioRename:
     case Command::AudioMove:
     case Command::AudioDelete:
+    case Command::FreeformRename:
     case Command::FreeformMove:
     case Command::FreeformDelete:
     case Command::FolderCreate:
@@ -1154,16 +1155,19 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::VideoMove:
     case Command::AudioMove:
         return from_error(facade_.media()->library_for(kind_of_file(command))
-                              .moveItems({qs(a, "filename")}, folder_id("folder")));
+                              .move_item(qs(a, "filename"), folder_id("folder"), arg_int(a, "index")));
     case Command::ImageDelete:
     case Command::VideoDelete:
     case Command::AudioDelete:
         return from_error(
             facade_.media()->library_for(kind_of_file(command)).deleteItems({qs(a, "filename")}, {}));
+    case Command::FreeformRename:
+        return from_error(facade_.freeformLibrary()->rename_item(
+            id_arg(ids, a, "freeform", "freeform_items"), qs(a, "name")));
     case Command::FreeformMove: {
         const auto id = id_arg(ids, a, "freeform", "freeform_items");
-        return from_error(
-            facade_.freeformLibrary()->moveItems({static_cast<qint64>(id)}, folder_id("folder")));
+        return from_error(facade_.freeformLibrary()->move_item(
+            static_cast<qint64>(id), folder_id("folder"), arg_int(a, "index")));
     }
     case Command::FreeformDelete: {
         const auto id = id_arg(ids, a, "freeform", "freeform_items");
@@ -1180,7 +1184,8 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::FolderRename:
         return from_error(listed_library(facade_, a).renameFolder(folder_id("folder"), qs(a, "name")));
     case Command::FolderMove:
-        return from_error(listed_library(facade_, a).moveFolder(folder_id("folder"), folder_id("into")));
+        return from_error(listed_library(facade_, a).moveFolder(folder_id("folder"), folder_id("into"),
+                                                                arg_int(a, "index")));
     case Command::FolderDelete:
         return from_error(listed_library(facade_, a).deleteItems({}, {folder_id("folder")}));
 

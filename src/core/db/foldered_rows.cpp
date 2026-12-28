@@ -14,14 +14,10 @@ FolderedRepository::FolderedRepository(Database& db, std::string_view table,
 {
 }
 
-bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id)
+bool FolderedRepository::move_item(std::int64_t id, std::optional<std::int64_t> folder_id,
+                                   std::optional<int> at_index)
 {
-    const auto sort_order = next_order(db_, {table_, "sort_order", "folder_id", folder_id});
-    auto q = exec(db_,
-                  in_table(table_, "UPDATE %1 SET folder_id = ?, sort_order = ? WHERE id = ?"),
-                  {sql_id(folder_id), static_cast<qint64>(sort_order), sql_id(id)},
-                  "move " + noun_);
-    return q.numRowsAffected() > 0;
+    return place_row(db_, {table_, "sort_order", "folder_id", folder_id}, id, at_index);
 }
 
 void FolderedRepository::move_items(const std::vector<std::int64_t>& ids,

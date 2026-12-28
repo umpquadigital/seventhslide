@@ -2,6 +2,7 @@
 
 #include "media_controller.hpp"
 #include "qml_ids.hpp"
+#include "refusals.hpp"
 
 #include <seventhslide/util/leaf_filename.hpp>
 
@@ -36,6 +37,23 @@ QString MediaLibrary::move_items(const QVariantList& items, std::optional<std::i
         }
     }
     media_.media_repo_->move_filenames_to_folder(kind_, filenames, folder);
+    return {};
+}
+
+QString MediaLibrary::place_item(const QVariant& item, std::optional<std::int64_t> folder,
+                                 std::optional<int> at)
+{
+    if (!at) {
+        return move_items({item}, folder);
+    }
+    if (!folder) {
+        return tr("Files that are in no folder are listed by title.");
+    }
+    const auto filename = util::leaf_filename(item.toString().toStdString());
+    if (filename.empty()) {
+        return refusal::media_file_gone();
+    }
+    media_.media_repo_->place_in_folder(kind_, filename, *folder, *at);
     return {};
 }
 

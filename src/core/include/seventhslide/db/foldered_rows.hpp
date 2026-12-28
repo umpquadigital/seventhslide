@@ -27,9 +27,11 @@ public:
     /// Folder ``id``, the folders under it and every row in them, all or
     /// none. Returns the rows' ids.
     std::vector<std::int64_t> delete_folder_tree(std::int64_t id);
-    /// Row ``id`` into ``folder_id`` (nullopt = the root), at its end. False
-    /// when there is no such row.
-    bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id);
+    /// Row ``id`` into ``folder_id`` (nullopt = the root), at ``at_index``
+    /// among its other rows (nullopt, or past the end: last). False when there
+    /// is no such row.
+    bool move_item(std::int64_t id, std::optional<std::int64_t> folder_id,
+                   std::optional<int> at_index = std::nullopt);
     /// Every row of ``ids`` into ``folder_id``, at its end in that order, all
     /// or none.
     void move_items(const std::vector<std::int64_t>& ids, std::optional<std::int64_t> folder_id);
