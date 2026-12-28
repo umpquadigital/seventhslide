@@ -3,9 +3,7 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // Configure Signage, the Signage page's Edit window for a signage machine
-// (``SettingsSignageState.editAsked``): General (MachineGeneralPage) and
-// Destinations (DestinationsTable, over ``signageMachines.destinationEditor``).
-// Each change is kept as it is made.
+// (``SettingsSignageState.editAsked``). Each change is kept as it is made.
 ModalWindow {
     id: card
 
@@ -23,7 +21,6 @@ ModalWindow {
     // Removed from the library meanwhile: nothing left to set up.
     onMachineChanged: if (card.open && card.machine === null) card.close()
 
-    /// Open on machine ``machineId``.
     function edit(machineId) {
         card.machineId = machineId
         card.machines.destinationEditor.machine = machineId
