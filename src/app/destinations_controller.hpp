@@ -1,12 +1,7 @@
 #pragma once
 
-// The destinations each output paints to (display, NDI, virtual camera,
-// Blackmagic, SRT, sound device) and the runtimes behind them, for the output
-// dialog.
-//
-// render::OutputWindowHost owns the sinks; this is its QML adapter. The host
-// says when a destination changed, and ShowConsole passes it on as
-// ``changed``, so an open dialog reloads.
+// render::OutputWindowHost for QML and the API; the host owns the sinks.
+// ShowConsole emits ``changed`` and ``statusChanged`` as the host changes.
 
 #include "destination_editor.hpp"
 

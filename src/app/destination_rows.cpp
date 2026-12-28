@@ -50,7 +50,6 @@ QVariantMap stream_row(const stream::StreamSettings& s)
             {QStringLiteral("bitrateKbps"), s.bitrate_kbps},
             {QStringLiteral("encrypted"), !s.passphrase.empty()},
             {QStringLiteral("address"), QString::fromStdString(stream::address_text(s))},
-            // Waiting: where a receiver on the network finds it.
             {QStringLiteral("reachAt"), s.mode == stream::SrtMode::Listener
                                             ? reach_addresses(s.port)
                                             : QStringList{}}};

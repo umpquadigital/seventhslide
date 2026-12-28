@@ -1,10 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// An SRT destination's Stream settings: who connects to whom, where, and how
-// the stream trades delay for reliability. A handful of choices; the
-// streamer turns each into its encoder and SRT settings (stream_settings.hpp).
-// Each change goes to the host at once, as the other destination settings do.
+// An SRT destination's Stream settings. The streamer turns each choice into its
+// encoder and SRT settings (stream_settings.hpp).
 Column {
     id: stream
 

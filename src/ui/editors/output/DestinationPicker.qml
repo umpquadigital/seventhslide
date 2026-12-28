@@ -3,13 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import SeventhSlide
 
-// The field on a destination that picks its target from a menu: a monitor, a
-// virtual camera, a Blackmagic device, that device's video mode, or the sound
-// device a sound device destination, display or window plays on. Its label is
-// the form row's. The menu keeps whether it is open, as an OptionField's does:
-// a target taken closes it, as do Escape, a press anywhere, hiding the field
-// (another tab, the window closing) and showing another destination. A target
-// refused leaves it open, the reason shown, to pick another.
+// The field on a destination that picks its target from a menu.
 DropdownField {
     id: pick
 

@@ -201,7 +201,6 @@ void SlideEditSession::close_document()
 
 bool SlideEditSession::openFreeform(qint64 freeform_id)
 {
-    // A library item's decks are the library's outputs'.
     return open_freeform(library_documents_, library_themes_, freeform_id);
 }
 
@@ -210,7 +209,6 @@ bool SlideEditSession::openEntry(ScheduleController* schedule, qint64 entry_id)
     if (schedule == nullptr) {
         return false;
     }
-    // An entry's decks are its program's outputs'.
     return open_freeform(*schedule, *schedule->themes(), entry_id);
 }
 
@@ -339,9 +337,6 @@ try {
     QString error;
     if (freeform_mode()) {
         freeform_.prune_on_save();
-        // The document store owns what saving entails beyond the document
-        // itself: the library row and its thumbnails, the listing, and
-        // re-sending the item to the outputs when it is the one live.
         error = documents_->commit_freeform_document(item_id_, freeform_.document());
     } else if (theme_mode()) {
         error = themes_->update_theme(

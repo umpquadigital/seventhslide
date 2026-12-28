@@ -1,7 +1,6 @@
 #pragma once
 
-// Work that would hold up the window's thread, which also draws the outputs,
-// done on a pool and its result told back on the window's thread.
+// Work that would hold up the window's thread, which also draws the outputs.
 //
 // ``run_off_gui`` runs ``work()`` on a pool, then ``done`` with what it came
 // to, on ``context``'s thread; not at all once ``context`` is gone, so
@@ -11,8 +10,6 @@
 // ``SEVENTHSLIDE_EXPECT_OFF_GUI`` marks work that never runs on the window's
 // thread. Run there, it calls the handler ``set_off_gui_violation_handler``
 // set (the tests fail), or warns once.
-//
-// Built on the link's ``run_off_thread``, adding what the work throws.
 
 #include "entry_error.hpp"
 
@@ -95,8 +92,6 @@ inline void set_off_gui_violation_handler(OffGuiViolation handler)
     detail::g_off_gui_violation.store(handler);
 }
 
-/// ``what`` is running: if on the window's thread, the handler, or a
-/// warning unless ``warned`` already was.
 inline void expect_off_gui(const char* what, std::atomic<bool>& warned)
 {
     const auto* app = QCoreApplication::instance();
@@ -112,7 +107,6 @@ inline void expect_off_gui(const char* what, std::atomic<bool>& warned)
 
 }  // namespace seventhslide::app
 
-/// This must never run on the window's thread (see off_gui.hpp).
 #define SEVENTHSLIDE_EXPECT_OFF_GUI(what)                                  \
     do {                                                                   \
         static std::atomic<bool> seventhslide_off_gui_warned_{false};      \

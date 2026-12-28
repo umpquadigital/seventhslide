@@ -2,12 +2,9 @@ import QtQuick
 import SeventhSlide
 import "../../js/Fades.js" as Fades
 
-// The Output editor's view-model: the output's settings and destinations and
-// its theme gallery. A theme is designed in the slide editor
-// (session.slideEdit); the gallery reloads when that closes.
-//
-// What only the view can do is asked for, through ``confirmWanted`` and the
-// ``...Requested`` signals (the gallery's own paging and menus).
+// The Output editor's view-model. What only the view can do is asked for,
+// through ``confirmWanted`` and the ``...Requested`` signals (the gallery's own
+// paging and menus).
 QtObject {
     id: state
 
@@ -21,9 +18,7 @@ QtObject {
 
     property bool open: false
     property string outputId: ""
-    /// Why the last edit or Save was refused, shown in the footer until an
-    /// edit goes through: General's fields changed, or a command that
-    /// answers "".
+    /// Why the last edit or Save was refused.
     readonly property EditorError error: EditorError {
         id: editorError
         form: state.generalKey()
@@ -91,7 +86,6 @@ QtObject {
     property string kind: "song" // one of themeKinds (follows the tab)
     /// The output's theme libraries, a tab each, in order: [{kind, label}].
     readonly property var themeKinds: state.show ? state.show.themes.kinds : []
-    /// Whether the open tab is a theme library's gallery.
     readonly property bool onThemeTab: state.themeKinds.some(k => k.kind === state.tab)
     property string selectedId: ""
     property var themes: []

@@ -1,13 +1,10 @@
 #pragma once
 
-// Export: what leaves the library as files to keep or take elsewhere
-// (``session.exporter``).
+// Export: what leaves the library as files to keep or take elsewhere.
 //
 // What an export reads from the library's database is read on the GUI thread
-// when it is asked for (gui_thread.hpp). The work runs on one worker thread, an
-// export at a time in the order asked for, so a long one holds up neither the
-// operator nor the outputs. Each reports once, from the event loop, on
-// ``exportFinished``.
+// when it is asked for. The rest runs on one worker thread, an export at a time
+// in the order asked for.
 //
 // Every file is written under a temporary name and moved to its place whole. One
 // already in an export folder is never replaced: the new one is numbered
@@ -102,10 +99,11 @@ public:
     ~ExportController() override;
 
     // Every export returns a request id at once; ``exportFinished`` reports
-    // it once: ``{ok, skipped, errors, notes}`` (ExportOutcome), ``ok`` when
-    // nothing failed. ``outputId`` names the output whose slides are
-    // exported; empty for every output, each in a folder of the ZIP when there
-    // are several. ``file`` and ``folder`` are paths or file:// URLs.
+    // it once, from the event loop: ``{ok, skipped, errors, notes}``
+    // (ExportOutcome), ``ok`` when nothing failed. ``outputId`` names the output
+    // whose slides are exported; empty for every output, each in a folder of the
+    // ZIP when there are several. ``file`` and ``folder`` are paths or file://
+    // URLs.
 
     /// The rows of service ``serviceId`` as images, under ``themeMap`` (as
     /// LibraryController::updateService takes it): Service Settings passes the

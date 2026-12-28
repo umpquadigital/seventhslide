@@ -3,30 +3,18 @@
 // SeventhSlide's own updates: the check for a newer release on GitHub, and
 // the download and install of this build's package from it.
 //
-// The check reads the repository's list of releases from GitHub's API
-// (``update::parse_releases``). One that fails (offline, or GitHub limiting
-// how often a network may ask) only changes ``status``: nothing ever opens on
-// its own, so nothing interrupts a service.
+// A check that fails (offline, or GitHub limiting how often a network may ask)
+// only changes ``status``: nothing ever opens on its own, so nothing interrupts
+// a service.
 //
 // A release is offered only once its checksums (SHA2-256SUMS) are signed with
 // the release key built into the app, for its own version
-// (``update::signed_checksums``).
+// (``update::signed_checksums``), and its package is kept only when its SHA-256
+// is the one they give it.
 //
-// A packaged build knows its own file in each release (``package_file()``,
-// from SEVENTHSLIDE_PACKAGE_FILE). It is downloaded into the cache's
-// ``updates/`` folder, and kept only when its SHA-256 is the one the signed
-// checksums give it. A deb or an rpm is installed through pkexec, which asks
-// for an administrator's password. A build that was not packaged offers the
-// release page instead.
-//
-// A build configured with SEVENTHSLIDE_UPDATE_CHECK off never checks
-// (``checks`` is false): its updates come from whoever packaged it. Nor does
-// one built without the release key.
-//
-// SessionFacade owns one: `session.updates`. Creating it starts nothing;
-// main calls ``start`` for the app.
-//
-// Call on the GUI thread.
+// A build configured with SEVENTHSLIDE_UPDATE_CHECK off never checks: its
+// updates come from whoever packaged it. Nor does one built without the release
+// key.
 
 #include "signed_release_fetch.hpp"
 #include "verified_download.hpp"
@@ -257,7 +245,6 @@ private:
 
     update::Version running_;
     std::string package_file_;
-    /// What releases must be signed with.
     std::optional<crypto::MinisignKey> key_;
     bool checks_ = false;
     std::chrono::milliseconds list_timeout_{30'000};
@@ -274,7 +261,6 @@ private:
     /// The check's request under way, and the release it is verifying.
     QPointer<QNetworkReply> reply_;
     QPointer<SignedReleaseFetch> verifying_;
-    /// The download under way.
     QPointer<VerifiedDownload> download_;
     /// The install under way: its file is being read again, then its program
     /// runs.

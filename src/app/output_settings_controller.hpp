@@ -1,15 +1,9 @@
 #pragma once
 
-// Create, rename, resize, reorder, switch on and off, and delete outputs.
-//
-// The outputs are the session's; each command edits a copy, keeps it as the
-// show's through its setup (IShowSetup), gives it to the session and emits
-// outputsEdited, on which the application rebuilds. An edit that cannot be
-// kept leaves the session's as they are. A deleted output's windows, stored
-// destinations and the theme files no other output shows go with it, once the
-// outputs without it are saved. Whether an output is on is this computer's alone
-// (library::DestinationStore, under the setup's key). A show's ShowConsole
-// owns one and exposes it as `show.outputSettings`.
+// The outputs are edited in a copy, kept through the show's setup (IShowSetup)
+// and only then given to the session: an edit that cannot be kept leaves the
+// session's as they are. Whether an output is on is this computer's alone
+// (library::DestinationStore, under the setup's key).
 
 #include "open_library.hpp"
 #include "show_setup.hpp"

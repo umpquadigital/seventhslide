@@ -1,28 +1,11 @@
 #pragma once
 
 // The slide editor's session, as QML sees it: one object for a Freeform item,
-// a text theme or a background theme, split into the things the window reads.
+// a text theme or a background theme. The editing itself is core's
+// (freeform::Editor, theme::Editor).
 //
-//   session.slideEdit          the document: what is open, its name, its
-//                              canvas, save and cancel, undo and redo
-//   session.slideEdit.objects  the canvas: the selection, its values, every
-//                              object on the stage, and the commands on them
-//   session.slideEdit.slides   a Freeform item's slides: the sorter's rows,
-//                              the current slide, its background
-//   session.slideEdit.cues     line control, the cues and cue-linked text
-//   session.slideEdit.fields   a Freeform item's fields
-//   session.slideEdit.animations
-//                              the current slide's animations, and a
-//                              preview that plays them
-//   session.slideEdit.theme    a theme's tags, settings, draft and assets
-//
-// Both canvas editors are core's (freeform::Editor, theme::Editor); the
-// session holds one of each and drives whichever the open document uses.
-// Every command is one call into core, then the change signals. Values go to
-// QML by the names the property tables use (snake_case), as they paint, so a
-// control reads by the name it writes.
-//
-// SessionFacade owns one and exposes it as `session.slideEdit`.
+// Values go to QML by the names the property tables use (snake_case), as they
+// paint, so a control reads by the name it writes.
 
 #include "canvas_ops_qml.hpp"
 #include "freeform_document_store.hpp"

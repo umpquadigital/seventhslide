@@ -1,9 +1,6 @@
-// The output editor's Destinations tab: the pickers that open a target menu,
-// and what a refused change of a destination does. Destinations of every kind
-// are put straight into OutputDestinationsState, since only a display can be
-// added on a machine without NDI, Desktop Video, or a virtual camera; the state
-// is told it is not shown so the session does not reload them underneath the
-// test.
+// The output editor's Destinations tab. Kinds this machine may not have (NDI,
+// Blackmagic, a virtual camera) are given to the state as made-up rows, or to
+// the host as records.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -714,9 +711,6 @@ TEST_CASE_METHOD(HostedDestinations,
     }
 }
 
-// The tab is a split: the destinations on the left, the settings of the one
-// selected on the right. One is always selected while there are any; a row's
-// switch turns its destination on or off without moving the selection.
 TEST_CASE_METHOD(HostedDestinations,
                  "The destinations list selects one to show and switches each on or off",
                  "[ui][output-edit][destinations]")
@@ -858,7 +852,6 @@ TEST_CASE_METHOD(HostedDestinations,
     CHECK(reloads.count() == 1);
 }
 
-// Remove asks first, as deleting a theme does: Cancel keeps the destination.
 TEST_CASE_METHOD(HostedDestinations,
                  "Removing a destination asks first",
                  "[ui][output-edit][destinations]")
@@ -1582,9 +1575,6 @@ TEST_CASE_METHOD(HostedDestinations, "A part of another shape than its monitor s
     CHECK(size() == QStringLiteral("%1 × %2").arg(screen.height()).arg(screen.width() * 2));
 }
 
-// The New menu greys Blackmagic out without a usable driver. With none
-// installed it says to install Desktop Video; with one that is installed but
-// cannot be used (too old, not answering) it gives the driver's own reason.
 TEST_CASE_METHOD(HostedDestinations,
                  "The New menu says why an installed Desktop Video cannot be used",
                  "[ui][output-edit][destinations]")

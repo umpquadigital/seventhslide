@@ -1,12 +1,8 @@
 import QtQuick
 import SeventhSlide
 
-// The destinations table (DestinationsTable): where an output is sent
-// (screens, windows, sound devices, NDI, SRT, Blackmagic, virtual cameras),
-// adding and removing them, and the targets a destination's menu picks from,
-// for the Output window's Destinations page (a show's, ``show.destinations``)
-// and a signage machine's (MachineDestinations). Every change persists at
-// once; errors go out through ``reported``.
+// DestinationsTable's view-model. Every change persists at once; errors go out
+// through ``reported``.
 QtObject {
     id: state
 
@@ -192,7 +188,6 @@ QtObject {
         })
     }
 
-    /// The position of destination ``id`` in the list, or -1.
     function destinationIndex(id) {
         return state.destinations.findIndex(function (d) { return d.id === id })
     }
@@ -205,12 +200,8 @@ QtObject {
     }
 
     // --- A destination's format ---
-    // A destination is drawn as the output is, or (not matching it) no
-    // taller than a height picked, in the same shape: never larger, as there
-    // is nothing more to send. An NDI source can instead carry the sound
-    // alone. Not Blackmagic: its video mode decides its size. The host
-    // keeps each destination's (maxHeight, video) and applies it live. Any
-    // but a sound device can show just a part of the output (``part``).
+    // Never larger than the output, as there is nothing more to send. A
+    // Blackmagic card's video mode decides its size.
 
     /// The sizes ``dest`` can be drawn at, largest first ({w, h, label}):
     /// in full, then the usual heights under it in its shape.

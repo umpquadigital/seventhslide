@@ -2,13 +2,8 @@ import QtQuick
 import SeventhSlide
 
 // A destination's sound on a sound device of its own, as rows of its Audio
-// group: a sound device destination's Device, or a display's or window's
-// Sound (None among its choices); and, once it has a device, the channels it
-// lands on (a pair, or one alone, of as many as the device has once it has
-// opened), a pair as mono, and a delay to meet a picture that reaches its
-// screen late. Each change goes to the host at once, as the other destination
-// settings do, and starts its sound again. Under the device, why it is silent,
-// or that Listen plays there too.
+// group: a sound device destination's, or a display's or window's. The delay is
+// to meet a picture that reaches its screen late.
 Column {
     id: rows
 
@@ -25,8 +20,6 @@ Column {
     readonly property string deviceKey: !rows.dest ? ""
                                         : rows.soundDevice ? (rows.dest.targetKey || "")
                                                            : (rows.dest.audioDevice || "")
-    /// Its device's name, as the field shows it: a sound device's as the
-    /// host names it, a display's or window's from the devices listed.
     readonly property string deviceLabel: {
         if (rows.soundDevice)
             return rows.dest.screenLabel || qsTr("Choose a device")

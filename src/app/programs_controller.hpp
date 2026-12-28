@@ -1,16 +1,8 @@
 #pragma once
 
 // The open library's signage programs, as Configure Programs lists and edits
-// them: New, Duplicate, Delete, and Program Settings (the name, the time
-// zone, and whether its changes are sent by themselves). Programs are made and edited on any computer of the library, and
-// sync as services do; a viewer's library lists them and changes none.
-//
-// Opening a program is not this controller's: it says what it does to a
-// program, and SessionFacade, which opens one as a show, follows
-// (``deleting``). SessionFacade owns one and exposes it as
-// `session.programs`.
-//
-// Call on the GUI thread.
+// them. SessionFacade opens one as a show, and follows what is done to it here
+// (``deleting``, ``programEdited``).
 
 #include "file_importer.hpp"
 #include "open_library.hpp"

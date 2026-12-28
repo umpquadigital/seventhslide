@@ -5,17 +5,10 @@ import QtQuick.Layouts
 import SeventhSlide
 
 // The destinations table, for the Output window's Destinations page and a signage
-// machine's destinations (Settings › Signage): the destinations on the left, the
-// settings of the one selected on the right. Removing one asks first. What only
-// this computer's own destinations have (Live, the NDI transport, a window
-// closed) shows for them alone (``dialog.local``).
-//
-// The destinations are OutputDestinationsState (`dialog`). Each target picker
-// (DestinationPicker) owns its menu.
+// machine's destinations (Settings › Signage).
 Item {
     id: panel
 
-    /// The destinations' state.
     required property OutputDestinationsState dialog
     readonly property DestinationEditor editor: panel.dialog.editor
     /// What the settings side says while there are none.
@@ -216,7 +209,6 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // Nothing to show: no destinations yet.
                     EmptyListNote {
                         visible: panel.dest === null
                         anchors.left: parent.left
@@ -271,10 +263,9 @@ Item {
                                         currentKey: (panel.dest && panel.dest.targetKey) || ""
                                     }
                                 }
-                                // Blackmagic needs two bindings, not one: a
-                                // DeckLink output is locked to a broadcast video
-                                // mode, so the device alone does not say what to
-                                // send.
+                                // A DeckLink output is locked to a broadcast
+                                // video mode, so the device alone does not say
+                                // what to send.
                                 SettingRow {
                                     visible: panel.destType === "bmd"
                                     label: qsTr("Device")
@@ -312,10 +303,6 @@ Item {
                                         }
                                     }
                                 }
-                                // Only the ways the card keys: offering a choice
-                                // that cannot work is worse than not offering it.
-                                // The destination's own stays, so it can be
-                                // turned off.
                                 SettingRow {
                                     visible: panel.dialog.destBmdKeyingOptions(panel.dest).length > 1
                                     label: qsTr("Keying")
@@ -398,10 +385,6 @@ Item {
                                 controlW: panel.controlW
                             }
 
-                            // Its sound: on a sound device of its own (a
-                            // sound device's, a display's or a window's), or
-                            // the output's mix sent with the picture (NDI,
-                            // Blackmagic, a virtual camera's microphone).
                             GroupHeading {
                                 visible: !!panel.dest?.sound || !!panel.dest?.audioCapable
                                 text: qsTr("Audio")
@@ -435,10 +418,6 @@ Item {
                                 }
                             }
 
-                            // How it is drawn: as the output is, turned, smaller
-                            // in its shape, or (NDI) as sound alone, and how much
-                            // of the output it shows. A display's smaller picture
-                            // fills its screen.
                             GroupHeading {
                                 visible: formatGroup.visible
                                 text: qsTr("Format")
