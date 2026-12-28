@@ -558,6 +558,81 @@ TEST_CASE("point_in_rect is inclusive on the far edge", "[canvas][interact]")
     REQUIRE_FALSE(point_in_rect(30.1, 20, r));
 }
 
+TEST_CASE("The turn handle stands over the box, where there is room on the stage",
+          "[canvas][interact][rotation]")
+{
+    using seventhslide::canvas::k_handle_hit;
+    using seventhslide::canvas::k_turn_reach;
+    using seventhslide::canvas::turn_handle;
+    const auto over = turn_handle({"b", 800, 400, 200, 100}, 0.5, k_canvas);
+    CHECK(over.x == Approx(450));
+    CHECK(over.y == Approx(200 - k_turn_reach));
+    CHECK(over.from_x == Approx(450));
+    CHECK(over.from_y == Approx(200));
+
+    // It goes round with the box: on one turned a quarter it is to the right.
+    const auto beside = turn_handle({"b", 800, 400, 200, 100, 90}, 0.5, k_canvas);
+    CHECK(beside.x == Approx(450 + 25 + k_turn_reach));
+    CHECK(beside.y == Approx(225));
+
+    // No room over a box at the top: under it.
+    const auto under = turn_handle({"t", 800, 0, 200, 100}, 0.5, k_canvas);
+    CHECK(under.y == Approx(50 + k_turn_reach));
+    CHECK(under.from_y == Approx(50));
+
+    // At neither, as in a slide's margins: inside.
+    const auto inside = turn_handle({"m", 96, 54, 1728, 972}, 0.5, k_canvas);
+    CHECK(inside.x == Approx(480));
+    CHECK(inside.y == Approx(27 + k_turn_reach));
+
+    // Wherever the box is, it is whole on the stage, no resize handle has it,
+    // and it is away from the middle it turns the box about.
+    const auto usable = [](const Rect& box, double scale, CanvasSize canvas) {
+        INFO(box.id << " at " << scale);
+        const auto at = turn_handle(box, scale, canvas);
+        CHECK(at.x >= k_handle_hit);
+        CHECK(at.y >= k_handle_hit);
+        CHECK(at.x <= canvas.width * scale - k_handle_hit);
+        CHECK(at.y <= canvas.height * scale - k_handle_hit);
+        CHECK(hit_handle(at.x, at.y, box, scale) == Handle::None);
+        CHECK(std::hypot(at.x - (box.x + box.w / 2) * scale, at.y - (box.y + box.h / 2) * scale)
+              >= k_turn_reach);
+    };
+    for (const Rect& box :
+         {Rect{"full", 0, 0, 1920, 1080}, Rect{"margins", 96, 54, 1728, 972},
+          Rect{"narrow margins", 40, 40, 1840, 1000}, Rect{"left", -180, 400, 200, 100},
+          Rect{"right", 1900, 400, 200, 100}, Rect{"corner", -180, -80, 200, 100},
+          Rect{"tall", 900, -500, 100, 2000, 5}, Rect{"far corner", 1703, 1034, 1920, 972, 5},
+          Rect{"small", -90, 34, 200, 52, 5}}) {
+        for (const double scale : {0.2, 0.35, 0.45, 0.5, 0.6, 0.75, 1.0, 1.4}) {
+            usable(box, scale, k_canvas);
+        }
+    }
+    // A wide wall's canvas is a strip on the stage.
+    for (const Rect& box : {Rect{"strip", 0, 0, 3840, 320}, Rect{"in it", 1905, 31, 990, 269},
+                            Rect{"over it", 100, -20, 400, 360, 10}}) {
+        usable(box, 900.0 / 3840, CanvasSize{3840, 320});
+    }
+}
+
+TEST_CASE("A turn lands on whole degrees, a near slant, or steps", "[canvas][interact][rotation]")
+{
+    using seventhslide::canvas::TurnTo;
+    using seventhslide::canvas::landed_turn;
+    using seventhslide::canvas::turn_between;
+    // Clockwise is positive, as the y axis goes down.
+    CHECK(turn_between(100, 100, 100, 0, 200, 100) == Approx(90));
+    CHECK(turn_between(100, 100, 100, 0, 0, 100) == Approx(-90));
+    CHECK(turn_between(100, 100, 100, 100, 0, 100) == 0.0);
+
+    CHECK(landed_turn(12.4, TurnTo::Catch) == 12);
+    CHECK(landed_turn(43, TurnTo::Catch) == 45);
+    CHECK(landed_turn(-2.6, TurnTo::Catch) == 0);
+    CHECK(landed_turn(41, TurnTo::Catch) == 41);
+    CHECK(landed_turn(43, TurnTo::Degree) == 43);
+    CHECK(landed_turn(-20, TurnTo::Step) == 345);
+}
+
 TEST_CASE("A handle of a turned box points the way it is on screen", "[canvas][interact][rotation]")
 {
     using seventhslide::canvas::turned_handle;

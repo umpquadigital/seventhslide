@@ -284,7 +284,7 @@ TEMPLATE_TEST_CASE("one locked object holds the whole selection as it is", "[can
     }
     for (const auto& refused :
          {t.ed.delete_selected(), t.ed.flip_selected(FlipAxis::Horizontal),
-          t.ed.align_selected(Align::Right), t.ed.nudge_selected(5, 5),
+          t.ed.align_selected(Align::Right), t.ed.nudge_selected(5, 5), t.ed.turn_selected(90),
           t.ed.distribute_selected(seventhslide::canvas::Distribute::Horizontal)}) {
         CHECK_FALSE(refused);
         CHECK(refused.error == "selection is locked");
@@ -384,6 +384,27 @@ TEMPLATE_TEST_CASE("a rotation is kept within one turn, flipped or set", "[canva
     CHECK(t.object(id).rotation == Approx(270));
     REQUIRE(t.ed.set_geometry(id, 10, 20, 100, 50, 720));
     CHECK(t.object(id).rotation == 0.0);
+}
+
+TEMPLATE_TEST_CASE("a turn of several is one undo step", "[canvas_editor][rotation]", ThemeEditor,
+                   FreeformEditor)
+{
+    TestType t;
+    const auto ids = add_boxes(t, 2);
+    REQUIRE(t.ed.set_geometry(ids[0], 400, 300, 100, 100, 0));
+    REQUIRE(t.ed.set_geometry(ids[1], 700, 300, 100, 100, 30));
+    t.ed.select_ids(ids);
+    REQUIRE(t.ed.turn_selected(90));
+    CHECK(t.object(ids[0]).rotation == Approx(90));
+    CHECK(t.object(ids[1]).rotation == Approx(120));
+    CHECK(t.object(ids[1]).y == Approx(450));
+
+    REQUIRE(t.ed.undo());
+    CHECK(t.object(ids[0]).rotation == 0.0);
+    CHECK(t.object(ids[1]).rotation == Approx(30));
+    CHECK(t.object(ids[1]).y == Approx(300));
+
+    CHECK_FALSE(t.ed.turn_selected(std::numeric_limits<double>::quiet_NaN()));
 }
 
 TEMPLATE_TEST_CASE("a geometry that is not all numbers is refused and changes nothing",

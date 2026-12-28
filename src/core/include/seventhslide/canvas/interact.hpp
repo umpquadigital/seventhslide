@@ -1,6 +1,6 @@
 #pragma once
 
-// Canvas pointer interaction: hit-test, drag/resize, clamp, snap.
+// Canvas pointer interaction: hit-test, drag/resize, turn, clamp, snap.
 //
 // One implementation for the Freeform editor and the text-theme designer.
 // Coordinates: geometry is in canvas (design) pixels. ``scale`` maps those onto
@@ -25,6 +25,13 @@ inline constexpr double k_overhang = 20.0;
 inline constexpr double k_snap_distance = 10.0;
 /// How near a handle a press takes it, in stage pixels.
 inline constexpr double k_handle_hit = 10.0;
+/// How far the turn handle stands from the box's edge, in stage pixels.
+inline constexpr double k_turn_reach = 26.0;
+/// How near a multiple of ``k_turn_catch`` degrees a turned box is taken to it.
+inline constexpr double k_turn_snap = 3.0;
+inline constexpr double k_turn_catch = 45.0;
+/// The steps a turn held to steps goes in, in degrees.
+inline constexpr double k_turn_step = 15.0;
 
 enum class Handle {
     None,
@@ -38,6 +45,7 @@ enum class Handle {
     SW,
     W,
     NW,
+    Turn,
 };
 
 /// Each handle's name; None, the first, is no name and what an unknown one reads as.
@@ -45,8 +53,9 @@ inline constexpr util::Named<Handle> k_handle_names[] = {
     {Handle::None, ""},  {Handle::Pending, "pending"}, {Handle::Move, "move"}, {Handle::N, "n"},
     {Handle::NE, "ne"},  {Handle::E, "e"},             {Handle::SE, "se"},     {Handle::S, "s"},
     {Handle::SW, "sw"},  {Handle::W, "w"},             {Handle::NW, "nw"},
+    {Handle::Turn, "turn"},
 };
-static_assert(std::size(k_handle_names) == static_cast<std::size_t>(Handle::NW) + 1);
+static_assert(std::size(k_handle_names) == static_cast<std::size_t>(Handle::Turn) + 1);
 [[nodiscard]] constexpr const auto& enum_names(Handle) noexcept { return k_handle_names; }
 
 /// Whether a drag of ``handle`` moves the box: it holds no side to resize by.
@@ -90,17 +99,47 @@ struct SnapResult {
 [[nodiscard]] Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect,
                                 double scale) noexcept;
 
+/// Where a box's turn handle is on the stage, in stage pixels, and where its
+/// stem leaves the box: the middle of its top or bottom side.
+struct TurnHandle {
+    double x = 0;
+    double y = 0;
+    double from_x = 0;
+    double from_y = 0;
+};
+
+/// The turn handle of ``rect`` drawn at ``scale``: ``k_turn_reach`` over its
+/// top side or, with no room there, under its bottom one, else as far inside
+/// either. Where none of those will do, the place on the stage nearest to over
+/// it that does: whole on the stage, its middle on no resize handle and clear of
+/// the box's.
+[[nodiscard]] TurnHandle turn_handle(const Rect& rect, double scale,
+                                     geom::CanvasSize canvas) noexcept;
+
+/// The clockwise degrees, in [-180, 180], a pointer going from ``(x0, y0)`` to
+/// ``(x1, y1)`` turns about ``(cx, cy)``; 0 for one that is on it.
+[[nodiscard]] double turn_between(double cx, double cy, double x0, double y0, double x1,
+                                  double y1) noexcept;
+
 /// The handle of a level box that points the way ``handle`` does on one turned
 /// ``degrees``, the nearest of the eight: the top one of a box turned a quarter
 /// points right. Any other handle is itself.
 [[nodiscard]] Handle turned_handle(Handle handle, double degrees) noexcept;
 
+/// How a turn by the handle lands.
+enum class TurnTo {
+    Degree,  ///< on whole degrees
+    Catch,   ///< on whole degrees, and on a multiple of ``k_turn_catch`` near one
+    Step,    ///< on multiples of ``k_turn_step``
+};
+[[nodiscard]] double landed_turn(double degrees, TurnTo to) noexcept;
+
 /// Front-most object whose box contains ``(cx, cy)``. ``objects`` is back-to-front
 /// (paint order); search walks it in reverse. Rotation is honoured.
 [[nodiscard]] const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects);
 
-/// ``rect`` shifted so at least ``k_overhang`` of it, as it is turned, stays on
-/// ``canvas``; its size is kept.
+/// ``rect`` shifted so at least ``k_overhang`` of its bounds, as it is turned,
+/// stays on ``canvas``; its size is kept.
 [[nodiscard]] Rect clamp_rect(Rect rect, geom::CanvasSize canvas);
 
 /// ``start`` moved (``moves(mode)``), or resized by the sides ``mode`` holds, by

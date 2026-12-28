@@ -76,6 +76,13 @@ QtObject {
         if (!keys.hasSelection)
             return false
 
+        if ((event.modifiers & Qt.AltModifier) && !ctrl
+                && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+            const turn = shift ? 1 : 15
+            if (!keys.editor.selectionLocked)
+                keys.answered(keys.editor.rotate(event.key === Qt.Key_Left ? -turn : turn))
+            return true
+        }
         const step = shift ? 10 : 1
         let dx = 0
         let dy = 0

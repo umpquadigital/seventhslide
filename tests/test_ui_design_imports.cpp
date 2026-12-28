@@ -113,7 +113,7 @@ void press_menu_row(QObject* window, const char* name, const char* label)
     INFO(name << ": " << label);
     REQUIRE(button != nullptr);
     for (QObject* row : button->findChildren<QObject*>()) {
-        if (is_qml_type(row, "MenuItemRow") && row->property("label").toString() == QString::fromLatin1(label)) {
+        if (is_qml_type(row, "MenuItemRow") && row->property("label").toString() == QString::fromUtf8(label)) {
             REQUIRE(row->property("enabled").toBool());
             REQUIRE(QMetaObject::invokeMethod(row, "triggered"));
             return;
@@ -661,6 +661,14 @@ TEST_CASE("The slide editor takes the canvas keyboard shortcuts", "[ui][design][
         QTest::keyClick(ui.window(), Qt::Key_Right, Qt::ShiftModifier);
         CHECK(objects->canvasObjects().front().toMap().value(QStringLiteral("x")).toDouble() == x + 10);
 
+        const auto rotation = [&] {
+            return objects->canvasObjects().front().toMap().value(QStringLiteral("rotation")).toDouble();
+        };
+        QTest::keyClick(ui.window(), Qt::Key_Right, Qt::AltModifier);
+        CHECK(rotation() == 15);
+        QTest::keyClick(ui.window(), Qt::Key_Left, Qt::AltModifier | Qt::ShiftModifier);
+        CHECK(rotation() == 14);
+
         QTest::keyClick(ui.window(), Qt::Key_Backspace);
         CHECK(objects->canvasObjects().size() == before + 1);
         CHECK(objects->selectedIds().isEmpty());
@@ -762,19 +770,26 @@ TEST_CASE("Each row of the Arrange menus does what it says", "[ui][design][arran
         press("ribbonOrder", "Send to back");
         CHECK(order() == ids);
     }
-    SECTION("Flip")
+    SECTION("Rotate")
     {
         objects->selectObject(second);
-        press("ribbonFlip", "Flip horizontally");
+        press("ribbonRotate", "Rotate right 90°");
+        CHECK(at(second, "rotation") == 90);
+        CHECK(at(second, "x") == 200);
+        press("ribbonRotate", "Rotate left 90°");
+        press("ribbonRotate", "Rotate left 90°");
+        CHECK(at(second, "rotation") == 270);
+        // The button itself turns right.
+        auto* rotate = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonRotate")));
+        REQUIRE(QMetaObject::invokeMethod(rotate, "clicked"));
+        CHECK(at(second, "rotation") == 0);
+
+        press("ribbonRotate", "Flip horizontally");
         CHECK(box(second).value(QStringLiteral("flip_h")).toBool());
         CHECK_FALSE(box(second).value(QStringLiteral("flip_v")).toBool());
-        press("ribbonFlip", "Flip vertically");
+        press("ribbonRotate", "Flip vertically");
         CHECK(box(second).value(QStringLiteral("flip_h")).toBool());
         CHECK(box(second).value(QStringLiteral("flip_v")).toBool());
-        // The button itself flips horizontally.
-        auto* flip = need(editor.window->findChild<QObject*>(QStringLiteral("ribbonFlip")));
-        REQUIRE(QMetaObject::invokeMethod(flip, "clicked"));
-        CHECK_FALSE(box(second).value(QStringLiteral("flip_h")).toBool());
     }
     SECTION("Group and ungroup")
     {

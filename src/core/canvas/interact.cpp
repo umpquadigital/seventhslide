@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <iterator>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -44,6 +45,7 @@ struct HandleSides {
     case Handle::None:
     case Handle::Pending:
     case Handle::Move:
+    case Handle::Turn:
         break;
     }
     return {};
@@ -109,6 +111,65 @@ Handle hit_handle(double stage_x, double stage_y, const Rect& canvas_rect, doubl
     return Handle::None;
 }
 
+TurnHandle turn_handle(const Rect& rect, double scale, geom::CanvasSize canvas) noexcept
+{
+    const double s = scale > 0.0 && std::isfinite(scale) ? scale : 1.0;
+    const auto [cw, ch] = geom::canvas_or_reference(canvas);
+    const double cx = (rect.x + rect.w / 2.0) * s;
+    const double cy = (rect.y + rect.h / 2.0) * s;
+    const double half = rect.h / 2.0 * s;
+    // ``reach`` out from the box's side ``up`` (1) or down (-1) from its middle.
+    const auto standing = [&](double up, double reach) {
+        TurnHandle at{.x = cx, .y = cy - up * (half + reach), .from_x = cx, .from_y = cy - up * half};
+        rotate_about(cx, cy, rect.rotation, at.x, at.y);
+        rotate_about(cx, cy, rect.rotation, at.from_x, at.from_y);
+        return at;
+    };
+    // Whole on the stage, clear of the resize handles and of the middle the
+    // box is turned about.
+    const auto clear = [&](const TurnHandle& at) {
+        return at.x >= k_handle_hit && at.y >= k_handle_hit && at.x <= cw * s - k_handle_hit
+            && at.y <= ch * s - k_handle_hit && std::hypot(at.x - cx, at.y - cy) >= k_turn_reach
+            && hit_handle(at.x, at.y, rect, s) == Handle::None;
+    };
+    for (const double reach : {k_turn_reach, -k_turn_reach}) {
+        for (const double up : {1.0, -1.0}) {
+            const TurnHandle at = standing(up, reach);
+            if (clear(at)) {
+                return at;
+            }
+        }
+    }
+    const TurnHandle over = standing(1.0, k_turn_reach);
+    TurnHandle best = over;
+    double nearest = std::numeric_limits<double>::infinity();
+    for (int row = 1; row * k_handle_hit < ch * s; ++row) {
+        for (int column = 1; column * k_handle_hit < cw * s; ++column) {
+            TurnHandle at = over;
+            at.x = column * k_handle_hit;
+            at.y = row * k_handle_hit;
+            const double away = std::hypot(at.x - over.x, at.y - over.y);
+            if (away < nearest && clear(at)) {
+                nearest = away;
+                best = at;
+            }
+        }
+    }
+    return best;
+}
+
+double turn_between(double cx, double cy, double x0, double y0, double x1, double y1) noexcept
+{
+    const double ax = x0 - cx;
+    const double ay = y0 - cy;
+    const double bx = x1 - cx;
+    const double by = y1 - cy;
+    if ((ax == 0.0 && ay == 0.0) || (bx == 0.0 && by == 0.0)) {
+        return 0.0;
+    }
+    return std::atan2(ax * by - ay * bx, ax * bx + ay * by) * (180.0 / std::numbers::pi);
+}
+
 Handle turned_handle(Handle handle, double degrees) noexcept
 {
     constexpr Handle around[] = {Handle::N, Handle::NE, Handle::E, Handle::SE,
@@ -119,6 +180,18 @@ Handle turned_handle(Handle handle, double degrees) noexcept
     }
     const auto eighths = static_cast<std::size_t>(std::lround(normalized_rotation(degrees) / 45.0));
     return around[(static_cast<std::size_t>(at - std::begin(around)) + eighths) % std::size(around)];
+}
+
+double landed_turn(double degrees, TurnTo to) noexcept
+{
+    const auto nearest = [degrees](double step) { return std::round(degrees / step) * step; };
+    double landed = nearest(1.0);
+    if (to == TurnTo::Step) {
+        landed = nearest(k_turn_step);
+    } else if (to == TurnTo::Catch && std::abs(degrees - nearest(k_turn_catch)) <= k_turn_snap) {
+        landed = nearest(k_turn_catch);
+    }
+    return normalized_rotation(landed);
 }
 
 const Rect* hit_object(double cx, double cy, const std::vector<Rect>& objects)
