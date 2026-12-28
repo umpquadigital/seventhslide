@@ -65,6 +65,11 @@ struct DeviceWatch::Impl {
     /// default, changed.
     bool take(std::vector<DeviceInfo> list)
     {
+        for (auto& device : list) {
+            if (device.name.empty()) {
+                device.name = device.id;
+            }
+        }
         const auto key = [](const DeviceInfo& device) {
             return std::pair(std::string_view(device.id), device.is_default);
         };

@@ -250,8 +250,7 @@ QVariantList SessionFacade::listenDevices() const
     bool found = chosen.empty();
     if (device_watch_) {
         for (const auto& device : device_watch_->devices()) {
-            const auto& name = device.name.empty() ? device.id : device.name;
-            rows.append(row(QString::fromStdString(device.id), QString::fromStdString(name)));
+            rows.append(row(QString::fromStdString(device.id), QString::fromStdString(device.name)));
             found = found || device.id == chosen;
         }
     }
