@@ -12,9 +12,8 @@
 namespace seventhslide::app {
 
 [[nodiscard]] QVariantMap timer_to_fields(const model::Timer& timer);
-/// In range (``model::normalized``); what is left out is as a new timer has
-/// it.
-[[nodiscard]] model::Timer timer_from_fields(const QVariantMap& fields);
+/// In range (``model::normalized``); what is left out is as ``timer`` has it.
+[[nodiscard]] model::Timer timer_from_fields(const QVariantMap& fields, model::Timer timer = {});
 
 /// Why two timers of one level may not both be called ``name``.
 [[nodiscard]] QString timer_name_taken(const QString& name);

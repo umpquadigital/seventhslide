@@ -272,6 +272,25 @@
     {
       "args": [
         {
+          "description": "The message, at most 500 characters. Line breaks become spaces.",
+          "name": "text",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Put a stage message up, in place of the one that is.",
+      "name": "message.send",
+      "scope": "control"
+    },
+    {
+      "args": [],
+      "description": "Take the stage message down.",
+      "name": "message.clear",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
           "description": "The output's id.",
           "name": "output",
           "required": true,
@@ -2580,6 +2599,173 @@
       "description": "Set what else happens when an item is played.",
       "name": "rundown.setActions",
       "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "Its name, which no other in its list may have.",
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed).",
+          "name": "kind",
+          "required": true,
+          "type": "string",
+          "values": [
+            "countdown",
+            "countdown_to",
+            "elapsed"
+          ]
+        },
+        {
+          "description": "The id of the service it is for. Without it, it is the library's, for any service.",
+          "name": "service",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What a countdown counts down from, in seconds: 1 to 359999, 300 in a new one.",
+          "name": "lengthSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "What an elapsed timer counts up to, in seconds, at most 359999; 0 for no limit, as in a new one.",
+          "name": "limitSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The time a countdown_to counts to, on this computer's clock, in seconds from midnight: 36000 (10:00) in a new one.",
+          "name": "timeOfDaySec",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Add a timer, last in its list.",
+      "name": "timer.create",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its name, which no other in its list may have.",
+          "name": "name",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed).",
+          "name": "kind",
+          "required": false,
+          "type": "string",
+          "values": [
+            "countdown",
+            "countdown_to",
+            "elapsed"
+          ]
+        },
+        {
+          "description": "What a countdown counts down from, in seconds: 1 to 359999, 300 in a new one.",
+          "name": "lengthSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "What an elapsed timer counts up to, in seconds, at most 359999; 0 for no limit, as in a new one.",
+          "name": "limitSec",
+          "required": false,
+          "type": "int"
+        },
+        {
+          "description": "The time a countdown_to counts to, on this computer's clock, in seconds from midnight: 36000 (10:00) in a new one.",
+          "name": "timeOfDaySec",
+          "required": false,
+          "type": "int"
+        }
+      ],
+      "description": "Change a timer. What is left out stays as it is. It runs on, unless its kind changes.",
+      "name": "timer.update",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "Its new place in its list, counted from 0.",
+          "name": "index",
+          "required": true,
+          "type": "int"
+        }
+      ],
+      "description": "Move a timer to a place.",
+      "name": "timer.move",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Delete a timer.",
+      "name": "timer.delete",
+      "scope": "rundown"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Start a timer, or go on from where it was paused.",
+      "name": "timer.start",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Pause a timer.",
+      "name": "timer.pause",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The timer's id.",
+          "name": "timer",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "description": "Put a timer back to not started.",
+      "name": "timer.reset",
+      "scope": "control"
     }
   ],
   "events": [
@@ -2845,6 +3031,12 @@
           "name": "takeFadeMs",
           "nullable": false,
           "type": "int"
+        },
+        {
+          "description": "The stage message that is up.",
+          "name": "message",
+          "nullable": true,
+          "type": "string"
         },
         {
           "description": "Moves when another library opens.",
@@ -3328,6 +3520,136 @@
         }
       ],
       "name": "mixer"
+    },
+    {
+      "description": "The timers, and what each reads now.",
+      "fields": [
+        {
+          "description": "The library's own, in order.",
+          "fields": [
+            {
+              "description": "The timer's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed).",
+              "name": "kind",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What a countdown counts down from, in seconds.",
+              "name": "lengthSec",
+              "nullable": false,
+              "type": "int"
+            },
+            {
+              "description": "What an elapsed timer counts up to, in seconds; null for no limit.",
+              "name": "limitSec",
+              "nullable": true,
+              "type": "int"
+            },
+            {
+              "description": "The time a countdown_to counts to, in seconds from midnight.",
+              "name": "timeOfDaySec",
+              "nullable": false,
+              "type": "int"
+            },
+            {
+              "description": "Its state: idle (not started), running or paused. A countdown_to always runs.",
+              "name": "state",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What it reads, as 4:05; a countdown past its end, as -0:45.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The same, in seconds.",
+              "name": "shownSec",
+              "nullable": false,
+              "type": "int"
+            }
+          ],
+          "name": "library",
+          "nullable": false,
+          "type": "object[]"
+        },
+        {
+          "description": "The open service's, in order.",
+          "fields": [
+            {
+              "description": "The timer's id.",
+              "name": "id",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "Its name.",
+              "name": "name",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What it counts: down from a length (countdown), down to a time of day (countdown_to), or up (elapsed).",
+              "name": "kind",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What a countdown counts down from, in seconds.",
+              "name": "lengthSec",
+              "nullable": false,
+              "type": "int"
+            },
+            {
+              "description": "What an elapsed timer counts up to, in seconds; null for no limit.",
+              "name": "limitSec",
+              "nullable": true,
+              "type": "int"
+            },
+            {
+              "description": "The time a countdown_to counts to, in seconds from midnight.",
+              "name": "timeOfDaySec",
+              "nullable": false,
+              "type": "int"
+            },
+            {
+              "description": "Its state: idle (not started), running or paused. A countdown_to always runs.",
+              "name": "state",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "What it reads, as 4:05; a countdown past its end, as -0:45.",
+              "name": "text",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "description": "The same, in seconds.",
+              "name": "shownSec",
+              "nullable": false,
+              "type": "int"
+            }
+          ],
+          "name": "service",
+          "nullable": false,
+          "type": "object[]"
+        }
+      ],
+      "name": "timers"
     },
     {
       "description": "What is live on the tab.",

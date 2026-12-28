@@ -50,8 +50,6 @@ class TimersController : public QObject {
     Q_PROPERTY(QVariantList globalFields READ globalFields NOTIFY timersChanged)
     /// A service is open, whose timers can be set.
     Q_PROPERTY(bool serviceOpen READ serviceOpen NOTIFY timersChanged)
-    /// The panel is on screen, so its times run.
-    Q_PROPERTY(bool listed READ listed WRITE setListed NOTIFY listedChanged)
 
 public:
     explicit TimersController(OpenLibrary& library, QObject* parent = nullptr);
@@ -79,6 +77,19 @@ public:
     {
         return std::make_shared<const session::TimerBoard>(board_);
     }
+    /// The computer's clock, by which the timers read.
+    [[nodiscard]] QDateTime time() const { return clocks_().now; }
+
+    /// ``keepTimer`` for a timer of any service too: a new one is service
+    /// ``service_id``'s (nullopt: the library's own). ``uid`` is then the
+    /// timer's.
+    [[nodiscard]] QString keep_timer(const QVariantMap& fields, std::optional<std::int64_t> service_id,
+                                     std::string& uid);
+    /// Move timer ``uid`` to ``at`` among the others of its service, or of the
+    /// library.
+    [[nodiscard]] QString place_timer(const QString& uid, int at);
+    /// Start timer ``uid``, or pause it; nothing for one already so.
+    void set_running(const QString& uid, bool running);
 
     // For the Timers panel, and Settings' and Service Settings' Timers pages.
     // ``fields`` are a timer's settings (timer_fields.hpp). Those that return
@@ -90,8 +101,6 @@ public:
     void setShownTab(const QString& tab);
     [[nodiscard]] QVariantList globalFields() const { return fields_at(std::nullopt); }
     [[nodiscard]] bool serviceOpen() const noexcept { return board_.open_service().has_value(); }
-    [[nodiscard]] bool listed() const noexcept { return listed_; }
-    void setListed(bool listed);
 
     Q_INVOKABLE void startOrPause(const QString& uid);
     Q_INVOKABLE void resetTimer(const QString& uid);
@@ -100,9 +109,9 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap newFields() const;
     /// Every timer's of service ``service_id``, in order.
     Q_INVOKABLE [[nodiscard]] QVariantList fieldsOfService(qint64 service_id) const { return fields_at(service_id); }
-    /// Keep ``fields``: a new timer of the library's own, or the one of them
-    /// they name as it is now set. A service's are kept with its other
-    /// settings (LibraryController::updateService).
+    /// Keep ``fields``: a new timer of the library's own, or the timer they
+    /// name as they set it, the rest as it was. Service Settings keeps a
+    /// service's with its other settings (LibraryController::updateService).
     Q_INVOKABLE [[nodiscard]] QString keepTimer(const QVariantMap& fields);
     Q_INVOKABLE [[nodiscard]] QString deleteTimer(const QString& uid);
     /// Move the library's own timer ``uid`` up its list by one (-1), or down
@@ -134,15 +143,18 @@ public:
     };
     /// Read these clocks and not the computer's.
     void set_clocks(std::function<Clocks()> clocks) { clocks_ = std::move(clocks); }
+    /// Read the times now, as each second does.
+    void read_times() { list_timers(); }
 
 signals:
-    // Neither is for time passing.
+    // The first two are not for time passing.
     /// The timers changed, or how any number of them run, or another service
     /// is open: read all again.
     void timersChanged();
     /// Only how a timer runs changed, or what the service's start counts to.
     void runChanged();
-    void listedChanged();
+    /// What the timers read may have changed: time passed, or one of the above.
+    void timesRead();
     void shownTabChanged();
     void errorOccurred(const QString& message);
 
@@ -152,8 +164,8 @@ private:
     /// The settings of every timer of service ``service_id``, or of the
     /// library's own for none.
     [[nodiscard]] QVariantList fields_at(std::optional<std::int64_t> service_id) const;
-    /// Fill the lists with what the timers read now, and while they are on
-    /// screen, do it again as the first of them changes.
+    /// Fill the lists with what the timers read now, and while there are any,
+    /// do it again as the first of them changes.
     void list_timers();
     /// Write how the timers run.
     void save();
@@ -173,11 +185,9 @@ private:
     /// ``refresh`` read everything. Until it has, nothing is written: it would
     /// put nothing in place of what is kept.
     bool loaded_ = false;
-    QTimer clock_check_;
     TimerListModel service_list_;
     TimerListModel global_list_;
     QString shown_tab_;
-    bool listed_ = false;
     QTimer list_tick_;
     /// Writes the runs. Nothing else uses their store until it is done.
     QThreadPool saves_;

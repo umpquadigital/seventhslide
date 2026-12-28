@@ -15,7 +15,7 @@ AppDialog {
     /// ``name`` is the store's.
     readonly property var scopes: [
         { name: "control", label: qsTr("Control the show") },
-        { name: "rundown", label: qsTr("Edit services") },
+        { name: "rundown", label: qsTr("Edit services and timers") },
         { name: "library", label: qsTr("Edit library items") },
         { name: "setup", label: qsTr("Turn outputs on and off") }
     ]

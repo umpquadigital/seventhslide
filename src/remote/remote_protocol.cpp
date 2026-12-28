@@ -130,6 +130,21 @@ std::vector<CommandSpec> build_table()
                             "The folder's id. Without it, the top level."};
     const ArgSpec folder_name{"name", A::String, true, "The folder's name."};
     const ArgSpec title{"name", A::String, true, "Its new title. The file's extension stays."};
+    const ArgSpec timer{"timer", A::String, true, "The timer's id."};
+    const ArgSpec timer_name{"name", A::String, false, "Its name, which no other in its list may have."};
+    const ArgSpec timer_kind{"kind", A::String, false,
+                             "What it counts: down from a length (countdown), down to a time of day "
+                             "(countdown_to), or up (elapsed).",
+                             {"countdown", "countdown_to", "elapsed"}};
+    const std::vector<ArgSpec> timer_times{
+        {"lengthSec", A::Int, false, "What a countdown counts down from, in seconds: 1 to 359999, 300 in a new one."},
+        {"limitSec", A::Int, false,
+         "What an elapsed timer counts up to, in seconds, at most 359999; 0 for no limit, as in a "
+         "new one."},
+        {"timeOfDaySec", A::Int, false,
+         "The time a countdown_to counts to, on this computer's clock, in seconds from midnight: "
+         "36000 (10:00) in a new one."},
+    };
     const ArgSpec folder_kind{"kind", A::String, true, "The library list the folder is in.",
                               {"images", "videos", "audio", "freeform", "web-pages"}};
 
@@ -174,6 +189,12 @@ std::vector<CommandSpec> build_table()
         {C::ShowSetLive, "show.setLive", {switched}, Scope::Setup,
          "Turn the console's Live button on or off. Off, no destination sends but those that "
          "ignore it."},
+
+        // ---- the stage message ----
+        {C::MessageSend, "message.send",
+         {{"text", A::String, true, "The message, at most 500 characters. Line breaks become spaces."}},
+         Scope::Control, "Put a stage message up, in place of the one that is."},
+        {C::MessageClear, "message.clear", {}, Scope::Control, "Take the stage message down."},
 
         // ---- one output ----
         {C::OutputBlank, "output.blank", {output, on}, Scope::Control, "Blank one output."},
@@ -440,6 +461,25 @@ std::vector<CommandSpec> build_table()
            {{"play", A::String, false, "The id of the item to play. A divider plays its section."},
             {"clear", A::String, false, "The id of the stack to clear."}}}},
          Scope::Rundown, "Set what else happens when an item is played."},
+
+        // ---- timers ----
+        {C::TimerCreate, "timer.create",
+         with({required(timer_name), required(timer_kind),
+               {"service", A::String, false,
+                "The id of the service it is for. Without it, it is the library's, for any service."}},
+              timer_times),
+         Scope::Rundown, "Add a timer, last in its list."},
+        {C::TimerUpdate, "timer.update", with({timer, timer_name, timer_kind}, timer_times),
+         Scope::Rundown,
+         "Change a timer. What is left out stays as it is. It runs on, unless its kind changes."},
+        {C::TimerMove, "timer.move",
+         {timer, {"index", A::Int, true, "Its new place in its list, counted from 0."}},
+         Scope::Rundown, "Move a timer to a place."},
+        {C::TimerDelete, "timer.delete", {timer}, Scope::Rundown, "Delete a timer."},
+        {C::TimerStart, "timer.start", {timer}, Scope::Control,
+         "Start a timer, or go on from where it was paused."},
+        {C::TimerPause, "timer.pause", {timer}, Scope::Control, "Pause a timer."},
+        {C::TimerReset, "timer.reset", {timer}, Scope::Control, "Put a timer back to not started."},
     };
 }
 

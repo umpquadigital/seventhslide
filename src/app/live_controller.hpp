@@ -33,6 +33,8 @@ class LiveController : public QObject {
     /// The stage message up, shown where a theme or a Freeform slide has its
     /// token; empty for none.
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
+    /// How many characters it may have.
+    Q_PROPERTY(int longestMessage READ longestMessage CONSTANT)
 
 public:
     LiveController(session::Session& session, LibraryTabs tabs, QObject* parent = nullptr);
@@ -73,6 +75,7 @@ public:
     Q_INVOKABLE void clearBlankFreeze();
 
     [[nodiscard]] QString message() const;
+    [[nodiscard]] static constexpr int longestMessage() noexcept { return 500; }
     /// Put ``text`` up as the stage message, its lines run into one; one with
     /// no words takes down the message up.
     Q_INVOKABLE void sendMessage(const QString& text);

@@ -29,6 +29,7 @@
 #include "session_remote_bridge.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
+#include "timers_controller.hpp"
 
 #include <seventhslide/audio/audio_engine.hpp>
 #include <seventhslide/audio/mixer.hpp>
@@ -55,6 +56,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QColor>
+#include <QDateTime>
 #include <QImage>
 #include <QImageWriter>
 #include <QSignalSpy>
@@ -2684,6 +2686,148 @@ TEST_CASE("Bridge: nothing is filed in or deleted from a library that is view on
     CHECK(std::filesystem::exists(fx.facade.media_root() / "images" / "city.png"));
 }
 
+TEST_CASE("Bridge: timers are made, changed, moved and deleted, a service's as the library's",
+          "[app][remote][bridge][timers]")
+{
+    SampleFixture fx;
+    const auto list = [&fx](const char* level) { return fx.bridge.section(Section::Timers)[level]; };
+    const auto make = [&fx](nlohmann::json args) {
+        return fx.bridge.answer(Command::TimerCreate, args)["timer"].get<std::string>();
+    };
+    using Names = std::vector<std::string>;
+    for (const char* level : {"library", "service"}) {
+        INFO(level);
+        const bool of_service = level == std::string_view("service");
+        const auto made = [&](nlohmann::json args) {
+            if (of_service) {
+                args["service"] = fx.uids.service;
+            }
+            return make(std::move(args));
+        };
+        const auto doors = made({{"name", " Doors "}, {"kind", "countdown"}});
+        CHECK(list(level)[0]
+              == nlohmann::json{{"id", doors},
+                                {"name", "Doors"},
+                                {"kind", "countdown"},
+                                {"lengthSec", 300},
+                                {"limitSec", nullptr},
+                                {"timeOfDaySec", 36000},
+                                {"state", "idle"},
+                                {"text", "5:00"},
+                                {"shownSec", 300}});
+        const auto sermon = made({{"name", "Sermon"}, {"kind", "elapsed"}, {"limitSec", 1800}});
+        (void)made({{"name", "Break"}, {"kind", "countdown_to"}, {"timeOfDaySec", 45000}});
+        CHECK(texts(list(level), "name") == Names{"Doors", "Sermon", "Break"});
+
+        // What is left out stays, and it runs on.
+        REQUIRE(fx.run(Command::TimerStart, {{"timer", sermon}}));
+        REQUIRE(fx.run(Command::TimerUpdate, {{"timer", sermon}, {"name", "Message"}, {"limitSec", 0}}));
+        const auto message = row_where(list(level), "id", sermon);
+        CHECK(message["name"] == "Message");
+        CHECK(message["kind"] == "elapsed");
+        CHECK(message["limitSec"] == nullptr);
+        CHECK(message["state"] == "running");
+
+        // A name is one timer's in its list, however it is written.
+        CHECK_FALSE(fx.run(Command::TimerUpdate, {{"timer", sermon}, {"name", "doors"}}));
+        CHECK(fx.bridge.refused(Command::TimerUpdate, {{"timer", sermon}, {"name", " "}})
+              == refusal::name_required());
+        CHECK(texts(list(level), "name") == Names{"Doors", "Message", "Break"});
+
+        REQUIRE(fx.run(Command::TimerMove, {{"timer", doors}, {"index", 1}}));
+        CHECK(texts(list(level), "name") == Names{"Message", "Doors", "Break"});
+        REQUIRE(fx.run(Command::TimerMove, {{"timer", doors}, {"index", 99}}));
+        CHECK(texts(list(level), "name") == Names{"Message", "Break", "Doors"});
+        REQUIRE(fx.run(Command::TimerDelete, {{"timer", sermon}}));
+        CHECK(texts(list(level), "name") == Names{"Break", "Doors"});
+    }
+
+    // One of a service that is not open is changed, and listed once it opens.
+    const auto other = make({{"name", "Later"}, {"kind", "countdown"}, {"service", fx.uids.other_service}});
+    REQUIRE(fx.run(Command::TimerUpdate, {{"timer", other}, {"lengthSec", 60}}));
+    CHECK(list("service").size() == 2);
+    REQUIRE(fx.run(Command::ServiceOpen, {{"service", fx.uids.other_service}}));
+    REQUIRE(texts(list("service"), "name") == Names{"Later"});
+    CHECK(list("service")[0]["lengthSec"] == 60);
+    REQUIRE(fx.run(Command::ServiceClose));
+    CHECK(list("service").empty());
+    CHECK(list("library").size() == 2);
+}
+
+TEST_CASE("Bridge: a timer is started, paused and reset, and says what it reads",
+          "[app][remote][bridge][timers]")
+{
+    auto now = QDateTime(QDate(2026, 12, 20), QTime(10, 0));
+    const auto start = now;
+    SampleFixture fx;
+    fx.facade.timers()->set_clocks([&] {
+        return seventhslide::app::TimersController::Clocks{now, start.msecsTo(now)};
+    });
+    const auto made = [&fx](nlohmann::json args) {
+        return fx.bridge.answer(Command::TimerCreate, args)["timer"].get<std::string>();
+    };
+    const auto down = made({{"name", "Down"}, {"kind", "countdown"}, {"lengthSec", 90}});
+    const auto noon = made({{"name", "Noon"}, {"kind", "countdown_to"}, {"timeOfDaySec", 43200}});
+    const auto reads = [&fx](const std::string& timer, const char* state, const char* text, int sec) {
+        const auto row = row_where(fx.bridge.section(Section::Timers)["library"], "id", timer);
+        INFO(row.dump());
+        return row["state"] == state && row["text"] == text && row["shownSec"] == sec;
+    };
+    // Each done again changes nothing.
+    const auto twice = [&](Command command) {
+        return fx.run(command, {{"timer", down}}) && fx.run(command, {{"timer", down}});
+    };
+    REQUIRE(twice(Command::TimerPause));
+    CHECK(reads(down, "idle", "1:30", 90));
+    REQUIRE(twice(Command::TimerStart));
+    now = now.addMSecs(30'500);
+    CHECK(reads(down, "running", "1:00", 60));
+    now = now.addSecs(75);
+    REQUIRE(twice(Command::TimerPause));
+    CHECK(reads(down, "paused", "-0:15", -15));
+    REQUIRE(twice(Command::TimerReset));
+    CHECK(reads(down, "idle", "1:30", 90));
+
+    now = QDateTime(QDate(2026, 12, 20), QTime(11, 0));
+    CHECK(reads(noon, "running", "1:00:00", 3600));
+    for (const auto command : {Command::TimerStart, Command::TimerPause, Command::TimerReset}) {
+        CHECK_FALSE(fx.run(command, {{"timer", noon}}));
+    }
+
+    // How a timer runs is this computer's, so it is worked in a library that
+    // is view only; what it is, is not changed there.
+    fx.facade.set_read_only(true);
+    REQUIRE(fx.run(Command::TimerStart, {{"timer", down}}));
+    CHECK(reads(down, "running", "1:30", 90));
+    const std::pair<Command, nlohmann::json> changes[] = {
+        {Command::TimerCreate, {{"name", "New"}, {"kind", "countdown"}}},
+        {Command::TimerUpdate, {{"timer", down}, {"name", "New"}}},
+        {Command::TimerMove, {{"timer", down}, {"index", 1}}},
+        {Command::TimerDelete, {{"timer", down}}}};
+    for (const auto& [command, args] : changes) {
+        INFO(protocol::command_spec(command).name);
+        CHECK(fx.bridge.refused(command, args) == refusal::view_only());
+    }
+}
+
+TEST_CASE("Bridge: a stage message is sent and cleared, and the show's section says it",
+          "[app][remote][bridge][message]")
+{
+    LiveFixture fx;
+    const auto up = [&fx] { return fx.bridge.section(Section::Show)["message"]; };
+    CHECK(up() == nullptr);
+    REQUIRE(fx.bridge.run(Command::MessageSend, {{"text", " Please\nstand "}}));
+    CHECK(up() == "Please stand");
+    // One that is refused leaves the one that is up.
+    for (const auto& text : {std::string(" \n "), std::string(501, 'a')}) {
+        CHECK_FALSE(fx.bridge.run(Command::MessageSend, {{"text", text}}));
+    }
+    CHECK(up() == "Please stand");
+    REQUIRE(fx.bridge.run(Command::MessageSend, {{"text", std::string(500, 'a')}}));
+    REQUIRE(fx.bridge.run(Command::MessageClear));
+    CHECK(up() == nullptr);
+}
+
 TEST_CASE("Bridge: a program cannot make a web page of a file on this computer",
           "[app][remote][bridge][other-clients][web]")
 {
@@ -3271,7 +3415,8 @@ TEST_CASE("Bridge: a uid no record has is refused as a record that is gone",
         {"folder", refusal::folder_gone()},   {"into", refusal::folder_gone()},
         {"filename", refusal::media_file_gone()},
         {"output", refusal::output_gone()},   {"source", refusal::live_source_gone()},
-        {"service", refusal::service_gone()}, {"item", refusal::service_item_gone()}};
+        {"service", refusal::service_gone()}, {"item", refusal::service_item_gone()},
+        {"timer", refusal::timer_gone()}};
     for (const auto& spec : protocol::command_table()) {
         for (const auto& [key, gone] : records) {
             if (seventhslide::util::find_by(spec.args, key, &protocol::ArgSpec::key) == nullptr) {
@@ -4215,6 +4360,12 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
         }
     };
     check_all();
+
+    REQUIRE(fx.run(Command::MessageSend, {{"text", "Please stand"}}));
+    nlohmann::json timer{{"name", "Sermon"}, {"kind", "elapsed"}, {"limitSec", 1800}};
+    REQUIRE(fx.run(Command::TimerCreate, timer));
+    timer["service"] = fx.uids.service;
+    REQUIRE(fx.run(Command::TimerCreate, timer));
 
     const std::string lower = fx.add_stack("Lower thirds");
     const auto grace = fx.item_id("Amazing Grace");

@@ -84,23 +84,26 @@ using model::TimerKind;
 
 } // namespace
 
+std::int64_t shown_seconds(const Timer& timer, const TimerReading& reading)
+{
+    if (timer.kind == TimerKind::Elapsed || !reading.left_ms) {
+        return reading.elapsed_ms / 1000;
+    }
+    // Division drops the part of a second: that rounds what is below zero up
+    // already.
+    const auto left = *reading.left_ms;
+    return left / 1000 + (left % 1000 > 0 ? 1 : 0);
+}
+
 scene::ClockReading clock_reading(const Timer& timer, const TimerReading& reading)
 {
     scene::ClockReading out;
     // With the first second past its end, not while it still reads its end.
     out.over = reading.left_ms && *reading.left_ms <= -1000;
-    std::int64_t seconds = 0;
-    std::int64_t changes_in = 0;
-    if (timer.kind == TimerKind::Elapsed || !reading.left_ms) {
-        seconds = reading.elapsed_ms / 1000;
-        changes_in = 1000 - reading.elapsed_ms % 1000;
-    } else {
-        const auto left = *reading.left_ms;
-        // Division drops the part of a second: that rounds what is below zero
-        // up already.
-        seconds = left / 1000 + (left % 1000 > 0 ? 1 : 0);
-        changes_in = left - (seconds - 1) * 1000;
-    }
+    const auto seconds = shown_seconds(timer, reading);
+    const auto changes_in = timer.kind == TimerKind::Elapsed || !reading.left_ms
+                                ? 1000 - reading.elapsed_ms % 1000
+                                : *reading.left_ms - (seconds - 1) * 1000;
     out.text = scene::format_timer(seconds);
     out.changes_in_ms = reading.state == TimerState::Running ? changes_in : 0;
     return out;

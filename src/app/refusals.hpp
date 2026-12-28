@@ -37,6 +37,7 @@ public:
     [[nodiscard]] static QString song_gone() { return tr("That song is no longer in the library."); }
     [[nodiscard]] static QString bible_gone() { return tr("That Bible is no longer in the library."); }
     [[nodiscard]] static QString service_gone() { return tr("That service is no longer in the library."); }
+    [[nodiscard]] static QString timer_gone() { return tr("That timer is no longer in the library."); }
     [[nodiscard]] static QString no_service_open() { return tr("No service is open."); }
 
     /// An item of the open service (a row of the rundown).

@@ -166,6 +166,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     session_remote_bridge_outputs.cpp
     session_remote_bridge_services.cpp
     session_remote_bridge_songs.cpp
+    session_remote_bridge_timers.cpp
     session_remote_bridge_web_pages.cpp
     show_events.cpp
     remote_controller.cpp

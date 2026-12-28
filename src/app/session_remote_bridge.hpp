@@ -76,6 +76,9 @@ private:
     /// (session_remote_bridge_web_pages.cpp).
     [[nodiscard]] remote::CommandResult invoke_web_page_command(remote::Command command,
                                                                 const nlohmann::json& args);
+    /// ``invoke_command`` for the timers (session_remote_bridge_timers.cpp).
+    [[nodiscard]] remote::CommandResult invoke_timer_command(remote::Command command,
+                                                             const nlohmann::json& args);
     /// ``invoke_command`` for a strip of the Audio Mixer
     /// (session_remote_bridge_mixer.cpp).
     [[nodiscard]] remote::CommandResult invoke_mixer_command(remote::Command command,
@@ -93,6 +96,8 @@ private:
     [[nodiscard]] nlohmann::json section_auto_advance() const;
     /// (session_remote_bridge_mixer.cpp)
     [[nodiscard]] nlohmann::json section_mixer() const;
+    /// (session_remote_bridge_timers.cpp)
+    [[nodiscard]] nlohmann::json section_timers() const;
 
     // One side of the tab's stack, as the program sections have what is live
     // and the preview ones what is cued.
