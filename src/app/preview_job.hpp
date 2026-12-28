@@ -2,13 +2,9 @@
 
 // A preview made ready on the GUI thread and finished on any thread.
 //
-// Image providers run on Qt's pixmap-reader thread and the web remote encodes
-// on its own pool, but what a preview shows - the session, the outputs, the
-// themes, the open Freeform document - may be read only on the GUI thread
-// (see gui_thread.hpp). So a preview is prepared there: either the finished
-// picture already (a cache hit), a StillPaint holding everything the paint
-// reads, or copies of everything the layout reads, to lay it out from.
-// Laying out and painting, the expensive parts, then run on the asking thread.
+// What a preview shows may be read only on the GUI thread (see gui_thread.hpp),
+// so it is copied there; laying out and painting, the expensive parts, then run
+// on the asking thread.
 
 #include <seventhslide/render/scene_compositor.hpp>
 

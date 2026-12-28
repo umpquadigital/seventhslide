@@ -1,11 +1,6 @@
 #pragma once
 
-// The open library's resources for its shows (IShowResources): its media
-// folder, the previews' fonts and caches, the web renderers main() hands in,
-// and the live receivers.
-//
-// SessionFacade owns one. Every show it runs, the library's and any other,
-// draws and plays through it.
+// The open library's resources (IShowResources), shared by every show.
 //
 // Call on the GUI thread.
 

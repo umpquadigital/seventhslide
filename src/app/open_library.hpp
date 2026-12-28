@@ -2,16 +2,8 @@
 
 // The library that is open, and the registry it was opened from.
 //
-// Holds what lives exactly as long as one library: the database and the
-// repositories the application keeps beside the controllers' own (settings,
-// style profiles), the media folder, what sync knows of the files not in it
-// yet, and the settings read from the database. The registry of libraries, the
-// destination store, the Audio Mixer's store, the console store, the store of
-// how the timers run, this computer's own settings (the machine store) and the
-// API's tokens outlive any one library.
-//
-// SessionFacade owns it and opens and closes it; controllers borrow it for
-// the facts they read (where media lives, the settings, the profile service).
+// It holds what lives exactly as long as one library, and the registry and this
+// computer's own stores, which outlive any one.
 //
 // Call on the GUI thread.
 
@@ -51,8 +43,8 @@ public:
     ~OpenLibrary();
 
     // --- the registry (for the whole run) ---------------------------------
-    /// Load the registry and every store that outlives a library (above),
-    /// rooted at ``data_dir``, with a default library when there is none.
+    /// Load the registry and every store that outlives a library, rooted at
+    /// ``data_dir``, with a default library when there is none.
     /// ``beside_another`` is why this run leaves the library list and this
     /// computer's ids to another that has the data folder
     /// (already_running.hpp); empty when it has the folder itself.

@@ -4,10 +4,8 @@
 // paint every theme again.
 // Path: ``<media_dir>/thumbs/themes/<tier>/<identity>.jpg``
 //
-// The name is a hash of the theme, the pictures it names and what its fonts are
-// drawn with (theme_thumb_identity): an edited theme, or a font of it come or
-// gone, simply looks for another file. Old files are pruned as the library
-// opens.
+// The name is a hash of all the picture is made from (theme_thumb_identity), so
+// nothing is ever invalidated. Old files are pruned as the library opens.
 
 #include <nlohmann/json.hpp>
 

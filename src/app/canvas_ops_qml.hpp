@@ -1,12 +1,8 @@
 #pragma once
 
-// The arrange commands' choices as QML names them: ``CanvasOrder.Front``,
-// ``CanvasAlign.Left``, ``CanvasDistribute.Horizontal``,
-// ``CanvasFlip.Vertical``. SlideObjectsSession's reorderSelected, align,
-// distribute and flip take one, so a misspelt choice is a qmllint error
-// rather than a refusal at run time. Each choice has core's value. Each enum is
-// an int underneath, so any number QML passes is a value of it and core_of can
-// refuse the rest.
+// The arrange commands' choices as QML names them, so a misspelled one is a
+// qmllint error rather than a refusal at run time. Each has core's value. Each
+// enum is an int underneath, so core_of can refuse any other number QML passes.
 
 #include <seventhslide/canvas/layout.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>

@@ -2,14 +2,9 @@
 
 // The song and service library.
 //
-// Owns the repositories over the open database and the list models QML binds
-// to: the songs and the list of services. It touches no show. The
-// service open in a show is that show's rundown (RundownController). A
-// service made here, or an edit of one a show may have open, says so
-// (``serviceCreated``, ``serviceChanged``, ``serviceDeleted``), and the
-// application passes that on.
-//
-// The Bibles are BibleLibraryController's (`session.bibles`).
+// It touches no show: the service open in one is its rundown
+// (RundownController), and what is made or edited here reaches it through the
+// application (``serviceCreated``, ``serviceChanged``, ``serviceDeleted``).
 //
 // SessionFacade owns one and exposes it as `session.library`.
 

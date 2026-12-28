@@ -1,14 +1,11 @@
 #pragma once
 
 // Adding a signage machine to the open library from this computer, on the
-// machine's network (Settings › Sync › Add a Signage Machine…, Main.qml's
-// ``sync.pairing``): the machines heard waiting to be paired
-// (``link::Discovery::pairable``), each asked its name over a pairing
-// connection of its own (``link::PairingGuest``) while the window looks
-// (``look``). Picked, a machine shows a code (``show``); typed here, the
-// machine checks it (once for each code it shows), and then, with the
-// library's admin password, an invite for a signage machine is made and sent
-// it, and it joins (``add``).
+// machine's network (Main.qml's ``sync.pairing``). While the window looks
+// (``look``) each machine heard waiting is asked its name
+// (``link::PairingGuest``). Picked, it shows a code (``show``); with that and
+// the library's admin password typed here (``add``), it is sent an invite and
+// joins.
 
 #include <seventhslide/link/pairing.hpp>
 

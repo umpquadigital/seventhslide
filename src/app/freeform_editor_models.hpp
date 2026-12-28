@@ -112,12 +112,10 @@ private:
     std::vector<Row> rows_;
 };
 
-/// The objects on the stage, back to front, one row each (``obj``: the
-/// object's values, with the ``id`` the rows are kept by). An edit changes
-/// only the rows it touched, so the stage keeps the items of every other
-/// object; a row that comes, goes or moves is inserted, removed or moved
-/// (a move, not a row gone and come back, so the stage keeps its item). Ids
-/// that repeat, before or after, reset the rows.
+/// The objects on the stage, back to front, one row each (``obj``: the object's
+/// values, with the ``id`` the rows are kept by). An edit moves a row rather
+/// than removing and adding it, so the stage keeps its item. Ids that repeat,
+/// before or after, reset the rows.
 class CanvasObjectModel : public QAbstractListModel {
     Q_OBJECT
     QML_ANONYMOUS

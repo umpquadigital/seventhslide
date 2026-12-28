@@ -8,13 +8,9 @@
 // how often a network may ask) only changes ``status``: nothing ever opens on
 // its own, so nothing interrupts a service.
 //
-// A release is offered only once its checksums (SHA2-256SUMS) are signed
-// with the release key built into the app, for its own version
-// (``update::signed_checksums``). So the check also reads, for the newest
-// release on each channel that is newer than this one, its checksums and
-// their signature; one without a good signature is not offered, and when it
-// is the newest on the chosen channel the check says so. A build with no
-// release key (``update::release_key``) cannot tell, and does not check.
+// A release is offered only once its checksums (SHA2-256SUMS) are signed with
+// the release key built into the app, for its own version
+// (``update::signed_checksums``).
 //
 // A packaged build knows its own file in each release (``package_file()``,
 // from SEVENTHSLIDE_PACKAGE_FILE). It is downloaded into the cache's

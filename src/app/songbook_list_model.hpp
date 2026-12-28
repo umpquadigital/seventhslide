@@ -1,12 +1,8 @@
 #pragma once
 
-// A song's songbooks as the song editor edits them: one row per hymnal, with
-// the book's name, the song's number in it and the tune it is set to there.
-// Rows keep the order they were added in. The song editor's state creates one
-// (``SongbookListModel {}``) and saves ``songbooks()``; core trims and
-// validates what is saved (``model::songbooks_from_json``), so these rules
-// only shape the editing. A row with no name, number or tune is an empty row
-// (PickedRowsModel).
+// A song's songbooks as the song editor edits them, a row per hymnal, in the
+// order they were added. Core trims and validates what is saved
+// (``model::songbooks_from_json``).
 
 #include "picked_rows_model.hpp"
 

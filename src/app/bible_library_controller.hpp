@@ -2,11 +2,8 @@
 
 // The library's Bibles.
 //
-// Owns the Bible repository over the open database and the lists QML binds to:
-// every Bible, and the verses of the browse selection. It imports a Bible file,
-// and takes the library's copy of the shipped Bibles. It touches no show: a
-// show's live and rundown controllers read the browse selection to play a
-// passage or add it.
+// It touches no show: a show's live and rundown controllers read the browse
+// selection to play a passage or add it.
 //
 // SessionFacade owns one and exposes it as `session.bibles`.
 

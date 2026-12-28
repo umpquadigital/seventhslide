@@ -1,12 +1,8 @@
 #pragma once
 
-// One media kind's library tab (images, videos or audio): the folder calls
-// every library has (FolderLibrary), over that kind's folders, with its files
-// keyed by name.
-//
-// MediaController owns one per kind (``session.media.library(kind)``) and
-// keeps the work only it can do: the files themselves, their thumbnails, and
-// what the services still play.
+// One media kind's library tab (images, videos or audio), its files keyed by
+// name. MediaController keeps the work only it can do: the files, their
+// thumbnails, and what the services still play.
 
 #include "folder_library.hpp"
 

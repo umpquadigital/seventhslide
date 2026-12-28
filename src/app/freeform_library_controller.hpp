@@ -2,15 +2,9 @@
 
 // The Freeform document library.
 //
-// Owns the stored Freeform items, the folder tree they live in, the browser
-// model QML binds to, and their thumbnails, and is the editor's document store.
-// It borrows the outputs a thumbnail is rendered for (the library show's,
-// read only), where the files live (the open library) and what previews
-// render with. It makes what a rundown row or a live item showing an item
-// carries (``item_data``, ``folder_items_data``, ``live_content``); the
-// rundown controller adds the rows and LiveController plays them. It touches
-// no show: a saved item reaches the shows through the application
-// (``documentSaved``).
+// It is the editor's document store, and makes what a rundown row or a live
+// item showing an item carries. It touches no show: a saved item reaches the
+// shows through the application (``documentSaved``).
 //
 // SessionFacade owns one and exposes it as `session.freeformLibrary`.
 

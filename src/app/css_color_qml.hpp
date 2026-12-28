@@ -1,9 +1,7 @@
 #pragma once
 
-// QML access to render::css_color.
-//
-// The swatch and the string ColorPicker stores both come from the painter's
-// parser. The field does not keep a second rgb() reader that can drift.
+// render::css_color for QML: the swatch and the string ColorPicker stores both
+// come from the painter's parser.
 
 #include <QtQml/qqmlregistration.h>
 

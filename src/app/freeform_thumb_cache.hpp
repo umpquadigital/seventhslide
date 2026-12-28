@@ -2,10 +2,8 @@
 
 // Persistent JPEG thumbnails for Freeform library items.
 // Path: ``<media_dir>/thumbs/freeform/<tier>/<freeformId>.jpg``
-// Stamp: ``<media_dir>/thumbs/freeform/<freeformId>.stamp`` (preview key + canvas,
-// the theme identity: text that stays the same across runs while the themes
-// do, see FreeformLibraryController; and the tile's fonts: the families it
-// names and what they were drawn with, ``freeform_thumb_fonts``).
+// Stamp: ``<media_dir>/thumbs/freeform/<freeformId>.stamp`` (preview key +
+// canvas, the themes' identity and the tile's fonts, ``freeform_thumb_fonts``).
 
 #include <QImage>
 

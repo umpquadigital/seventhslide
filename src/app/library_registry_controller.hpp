@@ -1,10 +1,7 @@
 #pragma once
 
-// The set of content libraries and which one is open.
-//
-// The registry and the destination store are the open library's (OpenLibrary
-// loads them). Only SessionFacade, which owns this and exposes it as
-// `session.libraries`, can close one library and open another.
+// The set of content libraries and which one is open. Only SessionFacade can
+// close one and open another.
 
 #include "open_library.hpp"
 

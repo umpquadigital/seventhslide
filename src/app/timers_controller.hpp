@@ -5,9 +5,6 @@
 // far it has got is this computer's (library::TimerRunStore), so a timer
 // running when SeventhSlide closed, or crashed, is right when it is back.
 //
-// SessionFacade owns one, tells it which library and service are open, and
-// passes on what sync brings.
-//
 // How the timers run is written off the GUI thread, as a disk may be slow and
 // a timer is worked during a show: one job at a time, in order. With another
 // copy of SeventhSlide on the same data folder the file is that one's, and

@@ -2,14 +2,9 @@
 
 // The media library: images, videos and audio.
 //
-// Owns the media repository, a library tab per media kind (db::MediaKind; a
-// MediaLibrary: its folders, browser and folder calls), and the thumbnail
-// cache. Where the files live is the open library's. It makes what a
-// rundown row or a live item playing its files carries (``item_data``,
-// ``image_folder_data``, ``folder_items_data``); the rundown controller adds
-// the rows and LiveController plays them. It touches no show: what follows
-// from its files, the shows hear through the application
-// (``audioFileFadesChanged``, ``filesReplaced``).
+// It makes what a rundown row or a live item playing its files carries. It
+// touches no show: what follows from its files, the shows hear through the
+// application (``audioFileFadesChanged``, ``filesReplaced``).
 //
 // SessionFacade owns one and exposes it as `session.media`.
 

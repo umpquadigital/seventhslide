@@ -2,16 +2,11 @@
 
 // SessionFacade - the application's composition root and QML entry point.
 //
-// Owns the open library (OpenLibrary) and everything that is the library's:
-// its setup for the library show (LibrarySetup), the resources every show
-// draws with (LibraryResources), the library tabs, the slide editor, the
-// tools and the registry. It also owns the shows: the library show, whose
-// session plays the services on this computer's outputs, and while one is
-// open a second show beside it, previewed only and heard on Listen only.
-// Each show is a ShowEngine (its session, what plays it, its present pass)
-// worked through a ShowConsole (its live, stack, output, theme, rundown and
-// mixer controllers). QML reaches the library's controllers through the
-// properties below, and a show's through ``libraryShow`` and ``shownShow``.
+// It owns the open library (OpenLibrary) and everything that is the library's,
+// and the shows: the library show, whose session plays the services on this
+// computer's outputs, and while one is open a second show beside it, previewed
+// only and heard on Listen only. Each is a ShowEngine worked through a
+// ShowConsole.
 //
 // The controllers borrow what they share - the open library, a show's
 // session and setup, the preview resources - and announce what changed with

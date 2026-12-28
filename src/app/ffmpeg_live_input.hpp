@@ -1,16 +1,10 @@
 #pragma once
 
-// A live picture and sound read through FFmpeg as they arrive: a capture
-// device (V4L2, DirectShow, AVFoundation through libavdevice), and FFmpeg's
-// own test sources (lavfi) for the tests. Read on a thread of its own; the
-// latest picture is kept and the sound pushed to a StreamSource. An input
-// that cannot be opened, or that stops, is tried again every two seconds
-// until it is back. A capture device given by its name is looked for on
-// that thread before each try, so the window's thread never lists devices.
-// Reading is paced by the input's own timestamps, so an input that runs
-// faster than real time (a test source) does not flood; one that arrives in
-// real time (a device, a network stream) is never held back behind the time
-// it arrives.
+// A live picture and sound read through FFmpeg as they arrive: a capture device
+// (V4L2, DirectShow, AVFoundation through libavdevice), and FFmpeg's own test
+// sources (lavfi) for the tests. Read on a thread of its own; the latest
+// picture is kept and the sound pushed to a StreamSource. An input that cannot
+// be opened, or that stops, is tried again every two seconds until it is back.
 
 #include <seventhslide/audio/stream_source.hpp>
 

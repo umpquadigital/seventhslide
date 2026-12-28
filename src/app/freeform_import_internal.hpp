@@ -1,9 +1,7 @@
 #pragma once
 
-// What freeform_import_controller.cpp and freeform_import_commit.cpp share:
-// an import's plan, which the controller makes on the GUI thread, the
-// worker fills (``extract_files``) and the commit takes into the library,
-// and the small helpers both use. Private to src/app.
+// What freeform_import_controller.cpp and freeform_import_commit.cpp share.
+// Private to src/app.
 
 #include "freeform_import_controller.hpp"
 #include "media_kind_qml.hpp"

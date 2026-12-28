@@ -1,9 +1,7 @@
 #pragma once
 
-// The work Convert, Download and the PowerPoint import each run with a tool,
-// as their QML job lists show it: one entry per conversion, download or
-// import, found by id, canceled through the tool job running for it, and taken
-// off the list when it ends.
+// The conversions, downloads or imports under way, as their controller's QML
+// job list shows them.
 //
 // ``Entry`` is the controller's own struct. It has at least ``qint64 id``,
 // ``std::string title`` and ``qint64 job_id`` (its latest tool job; 0 before

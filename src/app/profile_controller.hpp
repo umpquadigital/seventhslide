@@ -1,12 +1,8 @@
 #pragma once
 
-// Saved style profiles in the open library.
-//
-// The repository and the service that switches profiles are the open
-// library's. A switch rewrites settings, theme maps and output defaults
-// underneath everything, so it ends in profileSwitched and the application
-// re-reads all of it. SessionFacade owns one and exposes it as
-// `session.profiles`.
+// Saved style profiles in the open library. A switch rewrites settings, theme
+// maps and output defaults underneath everything, so it ends in profileSwitched
+// and the application re-reads all of it.
 
 #include "open_library.hpp"
 

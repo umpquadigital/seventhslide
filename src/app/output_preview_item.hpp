@@ -19,11 +19,9 @@ namespace seventhslide::app {
 /**
  * QML: ``OutputPreviewItem { outputId: "..."; show: root.show }``
  *
- * Holds the output's ScenePresenter from the show's output host and shows
- * it through a PresenterView, like every destination of the output: the
- * preview cannot disagree with the audience about the picture or about
- * whether a transition runs, and composes nothing of its own. Without a host
- * (a test that sets none) it shows the card's background.
+ * Holds the output's ScenePresenter from the show's output host and shows it
+ * through a PresenterView, like every destination of the output. Without a host
+ * it shows the card's background.
  */
 class OutputPreviewItem : public ShowBoundItem {
     Q_OBJECT
