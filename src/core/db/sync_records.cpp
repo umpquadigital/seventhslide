@@ -763,6 +763,13 @@ bool has_records(Database& db, std::string_view table)
     return q.next() && q.value(0).toBool();
 }
 
+bool has_records(Database& db)
+{
+    return std::ranges::any_of(record_tables_in_order(), [&db](std::string_view table) {
+        return table != "library_meta" && has_records(db, table);
+    });
+}
+
 std::optional<json> read_record(Database& db, std::string_view table, std::string_view key)
 {
     RecordRows rows(db);

@@ -281,14 +281,16 @@ TEST_CASE("Work that odd files beat is sent and shown by the others as here", "[
         zoe.exec("DELETE FROM sync_outbox");
         sync::LibraryState state(
             zoe,
-            [&](const std::vector<FileChanges>& files) {
-                for (auto& file : seventhslide::test::as_read(files)) {
-                    copies += static_cast<std::size_t>(std::ranges::count_if(
-                        file.records, [](const auto& record) { return record.second.created; }));
-                    all.push_back(std::move(file));
-                }
-                return seventhslide::test::stamp_of(files.back().file);
-            },
+            {[](const std::string&) { return std::nullopt; },
+             [](const FileChanges& file) { return seventhslide::test::as_written(file); },
+             [&](const std::vector<sync::WrittenFile>& files) {
+                 for (const auto& sent : files) {
+                     auto file = seventhslide::test::read_back(sent);
+                     copies += static_cast<std::size_t>(std::ranges::count_if(
+                         file.records, [](const auto& record) { return record.second.created; }));
+                     all.push_back(std::move(file));
+                 }
+             }},
             1 << 20);
         for (const auto* from : {"ada", "ben"}) {
             // Zoe only edits and deletes what there is: what she creates is a

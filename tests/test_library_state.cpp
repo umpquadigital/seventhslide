@@ -629,6 +629,39 @@ TEST_CASE("A Send deleted stays so though a library put back from a backup still
     put_back.check();
 }
 
+TEST_CASE("The media files that records own are declared, but for those that cannot be read", "[db][sync][state]")
+{
+    const auto why = GENERATE(std::optional<Stop>(), Stop::BeforeStored, Stop::AfterStored, Stop::Commit);
+    Library zoe;
+    zoe.disk = {{"images/a.png", test::media_at("images/a.png")}};
+    zoe.write({"image_files", "a.png"}, {{"display_name", "A"}});
+    zoe.write({"image_files", "gone.png"}, {{"display_name", "Not there"}});
+    if (why) {
+        zoe.sync_stopped(*why);
+    }
+    zoe.sync();
+    std::vector<std::string> declared;
+    for (const auto& file : zoe.stored) {
+        for (const auto& media : file.media) {
+            declared.push_back(media.path);
+        }
+    }
+    CHECK(declared == std::vector<std::string>{"images/a.png"});
+    const auto kept = db::SyncBookkeeping(zoe.db).media_digests();
+    REQUIRE(kept.size() == 1);
+    CHECK(kept.front().root == zoe.disk.at("images/a.png").root);
+    CHECK(kept.front().version == db::SyncVersion{1, "zoe"});
+    zoe.check();
+
+    // Work that owns no other file reads none.
+    zoe.media_read.clear();
+    zoe.write({"image_files", "a.png"}, {{"display_name", "Another name"}});
+    zoe.write({"image_files", "gone.png"}, {{"display_name", "Another name"}});
+    zoe.sync();
+    CHECK(zoe.media_read.empty());
+    zoe.check();
+}
+
 TEST_CASE("How a media file was declared is kept", "[db][sync][state]")
 {
     const auto declares = [](const std::string& machine, const std::string& path) {
@@ -686,6 +719,85 @@ TEST_CASE("No write of the app is lost to a sync that runs meanwhile", "[db][syn
     CHECK(lost == 0);
     zoe.sync();
     CHECK(zoe.written(song('1'), "title").back() == std::to_string(k_edits));
+    zoe.check();
+}
+
+TEST_CASE("The app waits for no file to be read or written, but one that writes on and on", "[db][sync][state]")
+{
+    test::ensure_qt_application();
+    const test::TempDir dir;
+    const auto path = dir.path / "library.sqlite";
+    auto made = db::Database::open_file(path);
+    REQUIRE(db::ensure_schema(made));
+    test::make_state_tables(made);
+    Library zoe(std::move(made));
+    auto app = db::Database::open_file(path);
+    app.exec("PRAGMA busy_timeout = 0");
+    const auto app_may_write = [&app] {
+        try {
+            const db::Transaction write(app);
+            return true;
+        } catch (const db::DatabaseError&) {
+            return false;
+        }
+    };
+    int written = 0;
+    int written_as_it_waited = 0;
+    zoe.write(song('1'), {{"title", "Hope"}, {"lyrics", ""}});
+    zoe.write({"image_files", "0.png"}, {{"display_name", "0"}});
+    zoe.when_media_is_read = [&] {
+        CHECK(app_may_write());
+        // Nor is a read of the library left open meanwhile.
+        CHECK(zoe.db.begin_read());
+        zoe.db.end_read();
+    };
+
+    SECTION("it writes nothing meanwhile")
+    {
+        zoe.when_a_file_is_written = [&] {
+            ++written;
+            CHECK(app_may_write());
+        };
+        zoe.sync();
+        CHECK(written == 1);
+        CHECK(zoe.media_read.size() == 1);
+    }
+    SECTION("it adds a song each time")
+    {
+        zoe.when_a_file_is_written = [&] {
+            ++written;
+            if (app_may_write()) {
+                db::write_record(app, "songs", uid('2'), {{"title", std::to_string(written)}, {"lyrics", ""}});
+            } else {
+                ++written_as_it_waited;
+            }
+        };
+        zoe.sync();
+        CHECK(written == 4);
+        CHECK(written_as_it_waited == 1);
+        CHECK(zoe.media_read.size() == 1);
+        // All it had written by then.
+        CHECK(zoe.written(song('2'), "title") == json::array({"3"}));
+    }
+    SECTION("it adds a picture each time")
+    {
+        int added = 0;
+        zoe.disk = {{"images/1.png", test::media_at("images/1.png")}};
+        zoe.when_a_file_is_written = [&] {
+            if (added < 6 && app_may_write()) {
+                ++added;
+                db::write_record(app, "image_files", std::to_string(added) + ".png", {{"display_name", ""}});
+            }
+        };
+        zoe.sync();
+        CHECK(added == 6);
+        REQUIRE(zoe.stored.size() == 1);
+        CHECK(zoe.stored.front().records.size() == 8);
+        // Each once, though only that of the second look is there to be read.
+        CHECK(zoe.media_read.size() == 7);
+        CHECK(zoe.stored.front().media == std::vector{zoe.disk.at("images/1.png")});
+    }
+    zoe.when_a_file_is_written = [] {};
     zoe.check();
 }
 

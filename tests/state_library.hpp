@@ -5,8 +5,10 @@
 
 #include "db_test_helpers.hpp"
 
+#include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/query.hpp>
+#include <seventhslide/db/sync_bookkeeping.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/db/sync_tables.hpp>
 #include <seventhslide/sync/capture.hpp>
@@ -25,6 +27,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -42,6 +45,12 @@ struct StringMaker<seventhslide::sync::RecordId> {
 }  // namespace Catch
 
 namespace seventhslide::test {
+
+/// The media file at ``path`` as every computer of a test has it.
+inline db::MediaDigest media_at(const std::string& path)
+{
+    return {path, static_cast<std::int64_t>(path.size()), crypto::sha256_hex(path), std::nullopt};
+}
 
 /// Gives a library the state's tables.
 inline void make_state_tables(db::Database& db)
@@ -147,7 +156,8 @@ inline void set_library_uid(db::Database& db, const std::string& uid)
              {db::sql_text(db::k_library_uid_key), db::sql_text(uid)}, "set the library's uid");
 }
 
-/// Checks that the rows are the records shown, each as the state has it.
+/// Checks that the rows are the records shown, each as the state has it. The
+/// row of the library's own uid is the computer's, and no record's.
 inline void check_rows(db::Database& db, sync::StateStorage& storage, sync::ReplicatedState& state,
                        const sync::StateView& view)
 {
@@ -164,6 +174,9 @@ inline void check_rows(db::Database& db, sync::StateStorage& storage, sync::Repl
             shown.insert(id);
         }
     }
+    const auto the_uid = [](const sync::RecordId& id) { return db::is_the_librarys_uid(id.table, id.key); };
+    std::erase_if(here, the_uid);
+    std::erase_if(shown, the_uid);
     CHECK(here == shown);
     storage.load_values(state, shown);
     for (const auto& id : shown) {
@@ -240,11 +253,15 @@ public:
         storage.load_values(state, compared);
         auto read = read_rows(db, view, compared);
         read.hidden_by_own = std::move(hidden_by_own);
-        return capture(state, view, read, {machine, sync::count_of(state.absorbed, machine) + 1},
-                       state.greatest_counter + 1,
-                       [this](sync::ReplicatedState& after, const std::set<sync::RecordId>& records) {
-                           storage.load_contexts(after, records);
-                       });
+        auto done = capture(state, view, read, {machine, sync::count_of(state.absorbed, machine) + 1},
+                            state.greatest_counter + 1,
+                            [this](sync::ReplicatedState& after, const std::set<sync::RecordId>& records) {
+                                storage.load_contexts(after, records);
+                            });
+        if (done) {
+            std::ranges::transform(done->media, done->media.begin(), media_at, &db::MediaDigest::path);
+        }
+        return done;
     }
 
     [[nodiscard]] std::optional<nlohmann::json> row(const sync::RecordId& id)

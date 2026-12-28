@@ -61,8 +61,8 @@ using LoadContexts = std::function<void(ReplicatedState&, const std::set<RecordI
 
 /// What the rows say was done since ``state``, which ``view`` is of, as the
 /// file ``file`` with ``counter``; nullopt when that is nothing. The values of
-/// the records compared were read. The media files it declares are the caller's
-/// to add.
+/// the records compared were read. Of its media files, those that a record owns
+/// and did not, only the paths are said: the caller reads the files.
 [[nodiscard]] std::optional<FileChanges> capture(const ReplicatedState& state, const StateView& view,
                                                  const RowsRead& rows, const FileId& file, std::int64_t counter,
                                                  const LoadContexts& load_contexts);

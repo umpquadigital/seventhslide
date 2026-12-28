@@ -8,6 +8,7 @@
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
 #include <seventhslide/sync/file_changes.hpp>
+#include <seventhslide/sync/library_state.hpp>
 #include <seventhslide/sync/signed_file.hpp>
 
 #include <string>
@@ -22,17 +23,35 @@ inline sync::Stamp stamp_of(const sync::FileId& file)
             crypto::to_base64(std::string(crypto::PublicKey::k_signature_size, 'a'))};
 }
 
+/// The key the files of a test's computers are signed with.
+inline const crypto::SigningKey& files_key()
+{
+    static const auto key = crypto::SigningKey::generate();
+    return key;
+}
+
+/// ``file`` as a computer writes it for the others. One no computer takes
+/// throws.
+inline sync::WrittenFile as_written(const sync::FileChanges& file, const std::string& library = std::string(32, 'e'))
+{
+    return {file.file, sync::write_change_file({library, "", "2026-12-25T10:00:00Z"}, file, files_key()),
+            stamp_of(file.file)};
+}
+
+/// ``file`` as another computer reads it.
+inline sync::FileChanges read_back(const sync::WrittenFile& file, const std::string& library = std::string(32, 'e'))
+{
+    return sync::read_change_file(library, file.file, files_key().public_key(), file.text).changes.value();
+}
+
 /// ``files`` of ``library`` as another computer reads them. A file no computer
 /// takes throws.
 inline std::vector<sync::FileChanges> as_read(const std::vector<sync::FileChanges>& files,
                                               const std::string& library = std::string(32, 'e'))
 {
-    static const auto key = crypto::SigningKey::generate();
-    const sync::FileOrigin origin{library, "", "2026-12-25T10:00:00Z"};
     std::vector<sync::FileChanges> out;
     for (const auto& file : files) {
-        const auto text = sync::write_change_file(origin, file, key);
-        out.push_back(sync::read_change_file(library, file.file, key.public_key(), text).changes.value());
+        out.push_back(read_back(as_written(file, library), library));
     }
     return out;
 }

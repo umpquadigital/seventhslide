@@ -69,6 +69,9 @@ inline constexpr std::size_t k_record_allowance = 1024 * 1024;
 /// Whether ``table`` holds any record (one ``record_keys`` would list),
 /// without listing them.
 [[nodiscard]] bool has_records(Database& db, std::string_view table);
+/// Whether the library holds any record but its own facts (``library_meta``),
+/// which a new, empty one has too.
+[[nodiscard]] bool has_records(Database& db);
 
 /// ``table``'s record ``key`` as its document, or nullopt when there is none.
 /// A reference to a record that is not here reads as null (an object keyed by
