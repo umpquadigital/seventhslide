@@ -522,6 +522,26 @@ bool OutputWindowHost::set_destination_part(const QString& dest_id, const Output
     return commit(*dest, false);
 }
 
+bool OutputWindowHost::set_destination_rotation(const QString& dest_id, int degrees)
+{
+    Destination* dest = find_to_edit(dest_id);
+    if (dest == nullptr) {
+        return fail(QStringLiteral("Invalid destination"));
+    }
+    if (!destination_kind_info(dest->kind).picture) {
+        return fail(QStringLiteral("A sound device plays the sound alone, with no picture."));
+    }
+    if (!is_view_rotation(degrees)) {
+        return fail(QStringLiteral("A destination is turned by quarters: 0, 90, 180 or 270 degrees."));
+    }
+    if (dest->rotation == degrees) {
+        return true;
+    }
+    dest->rotation = degrees;
+    surfaces_.apply_format(*dest);
+    return commit(*dest, false);
+}
+
 bool OutputWindowHost::set_destination_keep_aspect(const QString& dest_id, bool keep)
 {
     Destination* dest = find_to_edit(dest_id);
@@ -960,9 +980,10 @@ void OutputWindowHost::open_desktop_window(Destination& dest)
     if (home == nullptr) {
         home = QGuiApplication::primaryScreen();
     }
+    const QSize canvas = surfaces_.canvas_size_for(dest.output_id);
     const QRect place =
-        desktop_window_geometry(dest.bounds, surfaces_.canvas_size_for(dest.output_id), screens,
-                                home != nullptr ? home->availableGeometry() : QRect());
+        desktop_window_geometry(dest.bounds, dest.view().on_side() ? canvas.transposed() : canvas,
+                                screens, home != nullptr ? home->availableGeometry() : QRect());
     surfaces_.show_desktop_window(dest, registry_.output_label(dest.output_id), place);
     sync_display_sounds();
 }

@@ -166,6 +166,11 @@ public:
     /// sound device's). Takes effect at once, without reopening it, but for
     /// an SRT stream that comes to another size, which starts again.
     bool set_destination_part(const QString& dest_id, const OutputPart& part);
+    /// Turn the destination's picture ``degrees`` clockwise
+    /// (``is_view_rotation``; any kind with a picture), for a screen mounted on
+    /// its side or upside down. Takes effect at once, without reopening it, but
+    /// for an SRT stream turned on its side or back, which starts again.
+    bool set_destination_rotation(const QString& dest_id, int degrees);
     /// A window on the desktop: keep its contents in its output's shape as
     /// the operator resizes it, fitting it to that shape now. Takes effect
     /// at once on an open window.

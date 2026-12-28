@@ -81,9 +81,9 @@ struct BmdKeying {
 /// What destination ``d`` of ``registry`` is set to do, as a row, called
 /// ``title`` (``registry.titles()``): {id, type, label, icon, enabled,
 /// ignoreLive, targetKey, name, alpha, audio, audioCapable, sizable,
-/// soundAloneCapable, maxHeight, frameRate, video, conflictOutput}, the part of
-/// its output it shows (``part``, ``output_part_row``) unless it is a sound
-/// device, and of its kind modeKey with bmdKeying and premultiplied,
+/// soundAloneCapable, maxHeight, frameRate, rotation, video, conflictOutput},
+/// the part of its output it shows (``part``, ``output_part_row``) unless it is
+/// a sound device, and of its kind modeKey with bmdKeying and premultiplied,
 /// audioDevice (a window's with keepAspect) or stream, and a sound device's,
 /// display's or window's sound (``sound_layout_row``). Not how it runs (screenLabel, live, closed,
 /// missing, and its kind's status), which is whoever runs it's to add.
@@ -114,10 +114,10 @@ struct DestinationState {
 /// when one that is on is not running, or says something is wrong.
 [[nodiscard]] std::vector<DestinationState> destination_states(const render::OutputWindowHost& host);
 
-/// The sizes ``region`` of an output ``canvas`` big can be drawn at, largest
+/// The sizes ``view`` of an output ``canvas`` big can be drawn at, largest
 /// first ({w, h}): its own, then each usual height under it, as
 /// ``render::part_send_size`` makes them. Empty for no canvas.
-[[nodiscard]] QVariantList destination_size_rows(QSize canvas, const render::CanvasRegion& region);
+[[nodiscard]] QVariantList destination_size_rows(QSize canvas, const render::OutputView& view);
 /// Screens a display destination can show on ({key, label, assignedOutput}).
 [[nodiscard]] QVariantList display_rows(const render::OutputWindowHost& host);
 /// v4l2loopback devices ({key, label, assignedOutput}); with no host,
@@ -165,11 +165,12 @@ struct DestinationState {
 /// a value of the wrong kind.
 [[nodiscard]] std::optional<render::OutputPart> output_part_from(const QVariantMap& changes,
                                                                  render::OutputPart base);
-/// The bars ``part`` of an output ``canvas`` big leaves on a screen ``screen``
-/// big: {screenW, screenH, atSides (else above and below), fillW, fillH (the
-/// output on which a grid's square would fill it; not given where no output is
-/// that large)}. Empty for none, for all of the output, and for no size.
-[[nodiscard]] QVariantMap part_fit_row(const render::OutputPart& part, QSize canvas, QSize screen);
+/// The bars the part ``d`` shows of an output ``canvas`` big leaves on a screen
+/// ``screen`` big, seen as ``d`` is turned: {screenW, screenH, atSides (else
+/// above and below), fillW, fillH (the output on which a grid's square would
+/// fill it; not given where no output is that large)}. Empty for none, for all
+/// of the output, and for no size.
+[[nodiscard]] QVariantMap part_fit_row(const render::Destination& d, QSize canvas, QSize screen);
 /// The channels a destination's sound can be put on, for its dropdown
 /// ({key "first:channels", first, channels, label}): each pair (1-2, 3-4,
 /// ...) then each channel alone, up to ``device_channels``, or up to 8 when

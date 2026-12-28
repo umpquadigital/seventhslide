@@ -1044,7 +1044,7 @@ TEST_CASE("OutputWindowHost lists every kind of destination from its record",
     // The fields every row has, plus ``extra``, sorted as ``keys`` sorts.
     const auto fields = [](const char* extra) {
         auto list = QStringLiteral("alpha,audio,audioCapable,closed,conflictOutput,enabled,frameRate,icon,id,"
-                                   "ignoreLive,label,live,maxHeight,missing,name,screenLabel,sizable,"
+                                   "ignoreLive,label,live,maxHeight,missing,name,rotation,screenLabel,sizable,"
                                    "soundAloneCapable,targetKey,type,video")
                         .split(QLatin1Char(','));
         if (*extra != 0) {
@@ -1379,8 +1379,15 @@ TEST_CASE("A window destination showing part of its output keeps the part's shap
     // The same again changes nothing.
     REQUIRE(host.set_destination_part(id, quarter));
     CHECK(edited.count() == 1);
-    // All of it is the output's shape again.
+    // On its side, the part is too, and each is kept as the other changes.
+    REQUIRE(host.set_destination_rotation(id, 90));
+    CHECK(host.registry().find(id)->part == quarter);
+    CHECK(std::abs(win->width() * 4 - win->height() * 9) < 9);
     REQUIRE(host.set_destination_part(id, {}));
+    CHECK(host.registry().find(id)->rotation == 90);
+    CHECK(std::abs(win->width() * 16 - win->height() * 9) < 16);
+    // All of it upright is the output's shape again.
+    REQUIRE(host.set_destination_rotation(id, 0));
     CHECK(std::abs(win->width() * 9 - win->height() * 16) < 16);
 
     // A sound device shows nothing.
@@ -1432,6 +1439,16 @@ TEST_CASE("A window destination keeps its output's shape", "[render][window]")
     CHECK(std::abs(win->width() * 16 - win->height() * 9) < 16);
     CHECK(win->height() <= avail.height());
     CHECK(win->geometry().bottom() <= avail.bottom());
+
+    // Turned, it is turned with its picture, and back to as it was.
+    const QSize upright = win->size();
+    REQUIRE(host.set_destination_rotation(id, 90));
+    CHECK(std::abs(win->width() * 9 - win->height() * 16) < 16);
+    CHECK(win->width() == upright.height());
+    CHECK(win->geometry().right() <= avail.right());
+    REQUIRE(host.set_destination_rotation(id, 0));
+    CHECK(std::abs(win->width() - upright.width()) <= 1);
+    CHECK(std::abs(win->height() - upright.height()) <= 1);
 
     // Off, it is left as it is.
     const QRect tall = win->geometry();

@@ -97,11 +97,12 @@ public:
     void set_view(const OutputView& view);
 
     /// A desktop window: keep its contents in the shape of the output's
-    /// canvas (the frame it shows), or of its view's part of that, as the
-    /// operator resizes it, where the windowing system can (not Wayland),
-    /// and fit it to that shape now and whenever the shape changes: its width
-    /// kept, within its screen. Off, any shape. A full-screen window has its
-    /// screen's.
+    /// canvas (the frame it shows), or of its view's part of that, turned as
+    /// the view is, as the operator resizes it, where the windowing system can
+    /// (not Wayland), and fit it to that shape now and whenever the shape
+    /// changes: its width kept, or its size turned with a shape that is turned
+    /// on its side, within its screen. Off, any shape. A full-screen window has
+    /// its screen's.
     void set_keep_aspect(bool keep);
 
     /// What the window shows, composited at the size it draws at. Only a
@@ -135,8 +136,8 @@ private:
     /// Take the shape to keep from the frame shown, and fit to it and hold
     /// it if it changed.
     void follow_aspect();
-    /// Resize to ``aspect_``'s shape, its width kept, within its screen.
-    void fit_to_aspect();
+    /// Resize to ``aspect_``'s shape at ``from``'s width, within its screen.
+    void fit_to_aspect(QSize from);
     void sync_view_geometry();
 
     QString output_id_;

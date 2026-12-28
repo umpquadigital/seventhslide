@@ -24,14 +24,14 @@ void set_format(OutputWindow& win, const Destination& dest)
 {
     win.set_max_height(dest.max_height);
     win.set_frame_rate(dest.frame_rate);
-    win.set_view(dest.part.view());
+    win.set_view(dest.view());
     win.set_keep_aspect(dest.keep_aspect);
 }
 
 void set_format(OffscreenSink& sink, const Destination& dest)
 {
     sink.set_max_height(dest.max_height);
-    sink.set_view(dest.part.view());
+    sink.set_view(dest.view());
     sink.set_video_enabled(destination_kind_info(dest.kind).picture && dest.video);
     sink.set_frame_rate(dest.frame_rate);
 }

@@ -278,8 +278,13 @@ QVariantMap DestinationsController::partFit(const QString& dest_id, int width, i
         return {};
     }
     using render::DeviceCatalog;
-    return part_fit_row(d->part, QSize(width, height),
+    return part_fit_row(*d, QSize(width, height),
                         DeviceCatalog::native_size(DeviceCatalog::match_screen(*d)));
+}
+
+QString DestinationsController::setRotation(const QString& dest_id, int degrees)
+{
+    return change(dest_id, not_changed(), &render::OutputWindowHost::set_destination_rotation, degrees);
 }
 
 QString DestinationsController::setKeepAspect(const QString& dest_id, bool keep)
@@ -321,9 +326,11 @@ int DestinationsController::automaticBitrate(const QString& dest_id, int width, 
 QVariantList DestinationsController::sizeOptions(const QString& dest_id, int width, int height) const
 {
     const auto* d = host_ != nullptr ? host_->registry().find(dest_id) : nullptr;
-    const bool sent_part = d != nullptr && !render::destination_kind_info(d->kind).windowed;
-    return destination_size_rows(QSize(width, height),
-                                 sent_part ? d->part.view().region : render::CanvasRegion{});
+    render::OutputView view = d != nullptr ? d->view() : render::OutputView{};
+    if (d != nullptr && render::destination_kind_info(d->kind).windowed) {
+        view.region = {};
+    }
+    return destination_size_rows(QSize(width, height), view);
 }
 
 QString DestinationsController::setSoundDevice(const QString& dest_id, const QString& device_id)

@@ -94,17 +94,28 @@ QSize destination_send_size(QSize full, int max_height)
     return {std::max(2, static_cast<int>(2 * halves)), h};
 }
 
-QSize part_send_size(QSize canvas, const CanvasRegion& region, int max_height)
+QSize part_send_size(QSize canvas, const OutputView& view, int max_height)
 {
-    const PixelRect part = region_pixels(canvas.width(), canvas.height(), region);
-    QSize size = destination_send_size(QSize(part.width, part.height), max_height);
-    if (size.width() % 2 != 0 && part.width < canvas.width()) {
+    const PixelRect piece = region_pixels(canvas.width(), canvas.height(), view.region);
+    // Both as they are sent.
+    const auto sent = [&](QSize size) { return view.on_side() ? size.transposed() : size; };
+    const QSize full = sent(canvas);
+    const QSize part = sent(QSize(piece.width, piece.height));
+    QSize size = destination_send_size(part, max_height);
+    if (size.width() % 2 != 0 && part.width() < full.width()) {
         size.rwidth() += 1;
     }
-    if (size.height() % 2 != 0 && part.height < canvas.height()) {
+    if (size.height() % 2 != 0 && part.height() < full.height()) {
         size.rheight() += 1;
     }
     return size;
+}
+
+OutputView Destination::view() const noexcept
+{
+    OutputView out = part.view();
+    out.rotation = rotation;
+    return out;
 }
 
 QString bounds_text(QRect r)

@@ -471,7 +471,7 @@ nlohmann::json DestinationRegistry::records() const
         if (d.frame_rate != k_default_frame_rate) {
             o["frame_rate"] = d.frame_rate;
         }
-        // Only when set: a destination showing all of its output has none.
+        // Only when set: a destination showing all of its output upright has none.
         if (d.part.shown != PartShown::All) {
             o["shows"] = std::string(part_shown_name(d.part.shown));
         }
@@ -486,6 +486,9 @@ nlohmann::json DestinationRegistry::records() const
         }
         if (view.blend != EdgeBlend{}) {
             o["blend"] = blend_record(view.blend);
+        }
+        if (d.rotation != 0) {
+            o["rotation"] = d.rotation;
         }
         if (destination_kind_has_sound_device(d.kind) && d.sound != audio::SoundLayout{}) {
             o["sound"] = sound_record(d.sound);
@@ -560,6 +563,10 @@ void DestinationRegistry::replace(const nlohmann::json& records)
             d.audio = true;
         }
         d.part = part_from_record(o);
+        if (const int rotation = json::int_or(o, "rotation", 0);
+            is_view_rotation(rotation) && destination_kind_info(d.kind).picture) {
+            d.rotation = rotation;
+        }
         if (destination_kind_has_sound_device(d.kind)) {
             d.sound = sound_from_record(json::object_or_empty(o, "sound"));
         }

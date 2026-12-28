@@ -95,7 +95,7 @@ OutputWindow::OutputWindow(QString output_id, QString output_name, QRect geometr
     // Maximized when the shape was taken, it is fitted once restored.
     connect(this, &QWindow::windowStateChanged, this, [this](Qt::WindowState state) {
         if (state == Qt::WindowNoState && !aspect_.isEmpty()) {
-            fit_to_aspect();
+            fit_to_aspect(size());
             hold_window_aspect(*this, aspect_);
         }
     });
@@ -264,30 +264,34 @@ void OutputWindow::follow_aspect()
                 region_pixels(frame->canvas_width, frame->canvas_height, view_->view().region);
             const int d = std::gcd(part.width, part.height);
             want = QSize(part.width / d, part.height / d);
+            if (view_->view().on_side()) {
+                want.transpose();
+            }
         }
     }
     if (want == aspect_) {
         return;
     }
+    const bool on_side = !aspect_.isEmpty() && want == aspect_.transposed();
     aspect_ = want;
-    fit_to_aspect();
+    fit_to_aspect(on_side ? size().transposed() : size());
     // Not shown yet, it is held once it is (show_on_desktop).
     if (handle() != nullptr) {
         hold_window_aspect(*this, aspect_);
     }
 }
 
-void OutputWindow::fit_to_aspect()
+void OutputWindow::fit_to_aspect(QSize from)
 {
     if (aspect_.isEmpty() || windowStates().testAnyFlags(Qt::WindowMaximized | Qt::WindowFullScreen)) {
         return;
     }
     QRect place(position(),
-                QSize(width(), qRound(static_cast<double>(width()) * aspect_.height()
-                                      / aspect_.width())));
+                QSize(from.width(), qRound(static_cast<double>(from.width()) * aspect_.height()
+                                           / aspect_.width())));
     if (QScreen* s = screen()) {
-        // Its frame within the screen's free area, and moved up where it
-        // grew past the bottom.
+        // Its frame within the screen's free area, and moved back where it
+        // grew past the bottom or the right.
         const QRect room = s->availableGeometry().marginsRemoved(frameMargins());
         if (!room.isEmpty()) {
             place.setSize(place.size().scaled(place.size().boundedTo(room.size()),
@@ -297,6 +301,9 @@ void OutputWindow::fit_to_aspect()
             }
             if (place.top() < room.top()) {
                 place.moveTop(room.top());
+            }
+            if (place.width() > width() && place.right() > room.right()) {
+                place.moveRight(room.right());
             }
         }
     }

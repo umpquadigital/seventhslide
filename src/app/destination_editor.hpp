@@ -113,6 +113,9 @@ public:
     /// not known.
     Q_INVOKABLE [[nodiscard]] virtual QVariantMap partFit(const QString& dest_id, int width,
                                                           int height) const = 0;
+    /// Turned ``degrees`` clockwise (0, 90, 180 or 270), for a screen mounted on
+    /// its side or upside down: any kind with a picture.
+    Q_INVOKABLE virtual QString setRotation(const QString& dest_id, int degrees) = 0;
     /// A window on the desktop: keep its output's shape as it is resized.
     Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
     /// SRT: what changed of how it streams, by a row's ``stream`` names and

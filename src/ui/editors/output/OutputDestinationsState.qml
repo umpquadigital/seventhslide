@@ -290,6 +290,14 @@ QtObject {
                          : bars
     }
 
+    /// The Rotation dropdown: how far clockwise the picture is turned.
+    function destRotationOptions() {
+        return [{ value: 0, label: qsTr("None") },
+                { value: 90, label: qsTr("90° clockwise") },
+                { value: 180, label: qsTr("180°") },
+                { value: 270, label: qsTr("90° counterclockwise") }]
+    }
+
     // --- An SRT stream ---
 
     /// The Video dropdown: each codec the editor's computer can encode,

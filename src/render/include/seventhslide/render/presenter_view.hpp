@@ -50,7 +50,9 @@ public:
     void set_letterbox(const QColor& color);
 
     /// Show ``view``'s part of the output (all of it by default), kept in
-    /// its shape inside the item. Taken as it is drawn (``as_drawn``).
+    /// its shape inside the item. Taken as it is drawn (``as_drawn``). The
+    /// scene graph turns it: the presenter draws it upright, as for a view that
+    /// is not turned.
     void set_view(const OutputView& view);
     [[nodiscard]] const OutputView& view() const noexcept { return view_; }
 
@@ -78,7 +80,7 @@ public:
     /// Off until told.
     void set_draws_video(bool draws);
 
-    /// Size in device pixels the view composites at.
+    /// Size in device pixels of the picture it shows, turned as its view is.
     [[nodiscard]] QSize pixel_size() const;
 
 protected:
@@ -87,6 +89,8 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
+    /// ``pixel_size`` before the view turns it: what it composites at.
+    [[nodiscard]] QSize upright_size() const;
     /// Ask for a new picture if there is one: whether there was.
     bool look();
     /// The presenter's picture changed: look at once if not ticking, or on
@@ -127,6 +131,8 @@ private:
     bool again_ = false;
     /// The worker's picture, uploaded and released in updatePaintNode.
     PresentedLayers pending_;
+    /// How far to turn it (``OutputView::rotation``).
+    int pending_rotation_ = 0;
     /// The presenter had something to show when last asked.
     bool has_picture_ = false;
 };

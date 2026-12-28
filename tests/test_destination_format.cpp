@@ -98,10 +98,14 @@ TEST_CASE("A part of an output is sent at its own size, made even by a pixel bes
     using seventhslide::render::part_send_size;
     const QSize hd(1920, 1080);
     CHECK(part_send_size(hd, {}, 0) == hd);
-    CHECK(part_send_size(hd, {.right = 0.5}, 0) == QSize(960, 1080));
-    CHECK(part_send_size(hd, {.right = 0.5}, 720) == QSize(640, 720));
+    CHECK(part_send_size(hd, {.region = {.right = 0.5}}, 0) == QSize(960, 1080));
+    CHECK(part_send_size(hd, {.region = {.right = 0.5}}, 720) == QSize(640, 720));
     // The second of seven across: 275 pixels.
-    CHECK(part_send_size(hd, {.left = 1.0 / 7, .right = 2.0 / 7}, 0) == QSize(276, 1080));
+    CHECK(part_send_size(hd, {.region = {.left = 1.0 / 7, .right = 2.0 / 7}}, 0) == QSize(276, 1080));
+    // Turned on its side, its height is what is made even.
+    CHECK(part_send_size(hd, {.region = {.left = 1.0 / 7, .right = 2.0 / 7}, .rotation = 90}, 0)
+          == QSize(1080, 276));
+    CHECK(part_send_size(hd, {.region = {.right = 0.5}, .rotation = 270}, 480) == QSize(540, 480));
     // Nothing is beside all of it.
     CHECK(part_send_size(QSize(1921, 1080), {}, 0) == QSize(1921, 1080));
 }
@@ -230,10 +234,19 @@ TEST_CASE("A destination's format is kept with it, and checked by its kind",
     CHECK_FALSE(host.set_destination_format(QStringLiteral("n"), -1, true));
     CHECK_FALSE(host.set_destination_format(QStringLiteral("nope"), 0, true));
 
+    // Any with a picture can be turned, by quarters.
+    CHECK(host.set_destination_rotation(QStringLiteral("b"), 270));
+    CHECK(destination(host, "b").rotation == 270);
+    CHECK(host.set_destination_rotation(QStringLiteral("n"), 90));
+    CHECK_FALSE(host.set_destination_rotation(QStringLiteral("n"), 45));
+    CHECK_FALSE(host.set_destination_rotation(QStringLiteral("nope"), 90));
+    CHECK(destination(host, "n").rotation == 90);
+
     // What the list shows.
     const auto row = seventhslide::app::destination_rows(host).front().toMap();
     CHECK(row.value(QStringLiteral("maxHeight")).toInt() == 720);
     CHECK_FALSE(row.value(QStringLiteral("video")).toBool());
+    CHECK(row.value(QStringLiteral("rotation")).toInt() == 90);
     CHECK(row.value(QStringLiteral("sizable")).toBool());
     CHECK(row.value(QStringLiteral("soundAloneCapable")).toBool());
 }
@@ -247,6 +260,7 @@ TEST_CASE("A destination's record keeps its settings under their own keys", "[re
                                         {"audio", false}, {"ignore_live", true}}),
         destination_record("w", "window", {{"bounds", "100,120,640,360"}, {"audio_device", "hdmi-2"},
                                            {"keep_aspect", true}, {"frame_rate", 47.123},
+                                           {"rotation", 90},
                                            {"sound", {{"first", 1}, {"channels", 2}, {"mono", true},
                                                       {"delay_ms", 40}}}}),
         destination_record("n", "ndi", {{"name", "Foyer"}, {"alpha", true}, {"video", false},
@@ -287,7 +301,8 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
         destination_record("b", "bmd", {{"max_height", 720}}),
         destination_record("neg", "vcam", {{"max_height", -5}}),
         // A sound device has no picture, and its sound is always on.
-        destination_record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720}}),
+        destination_record("a", "audio", {{"video", true}, {"audio", false}, {"max_height", 720},
+                                          {"rotation", 90}}),
     }));
     CHECK(destination(host, "old").max_height == 0);
     CHECK(destination(host, "old").video);
@@ -300,6 +315,8 @@ TEST_CASE("A stored format a kind cannot have is read back as it can",
     CHECK_FALSE(destination(host, "a").video);
     CHECK(destination(host, "a").audio);
     CHECK(destination(host, "a").max_height == 0);
+    CHECK(destination(host, "a").rotation == 0);
+    CHECK_FALSE(host.set_destination_rotation(QStringLiteral("a"), 90));
     // Nor can it be given either.
     CHECK_FALSE(host.set_destination_format(QStringLiteral("a"), 0, true));
     CHECK_FALSE(host.last_error().isEmpty());

@@ -515,6 +515,17 @@ QString MachineDestinations::setPart(const QString& dest_id, const QVariantMap& 
     });
 }
 
+QString MachineDestinations::setRotation(const QString& dest_id, int degrees)
+{
+    return change(dest_id, [&](render::Destination& d) {
+        if (!render::destination_kind_info(d.kind).picture || !render::is_view_rotation(degrees)) {
+            return not_its_setting();
+        }
+        d.rotation = degrees;
+        return QString();
+    });
+}
+
 QVariantMap MachineDestinations::partFit(const QString& /*dest_id*/, int /*width*/, int /*height*/) const
 {
     return {};

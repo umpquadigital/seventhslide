@@ -74,11 +74,11 @@ struct DestinationKindInfo {
 /// shape that tall, rounded to even sides as video wants. Never larger than
 /// ``full``: there is nothing more to send.
 [[nodiscard]] QSize destination_send_size(QSize full, int max_height);
-/// The same for a sink of an output ``canvas`` big that shows ``region`` of
-/// it. An odd side with more of the canvas beside it is made even by a pixel
-/// more: taken from beside the part, it is still copied, where one fewer would
-/// scale the whole composite down by a pixel.
-[[nodiscard]] QSize part_send_size(QSize canvas, const CanvasRegion& region, int max_height);
+/// The same for a sink that shows ``view`` of an output ``canvas`` big, on
+/// its side where the view is. An odd side with more of the canvas beside it is
+/// made even by a pixel more: taken from beside the part, it is still copied,
+/// where one fewer would scale the whole composite down by a pixel.
+[[nodiscard]] QSize part_send_size(QSize canvas, const OutputView& view, int max_height);
 
 /// Where a desktop window destination opens (logical, its contents without
 /// the system's frame): ``bounds`` ("x,y,w,h", where the operator left it)
@@ -131,8 +131,8 @@ struct Destination {
     /// always on for a sound device.
     bool audio = true;
     /// The tallest it is drawn (where its kind is ``sizable``), in the
-    /// shape it would have in full (its ``part`` of the output); see
-    /// ``destination_send_size``. 0 matches the output.
+    /// shape it would have in full (its ``part`` of the output, turned as it is
+    /// sent); see ``destination_send_size``. 0 matches the output.
     int max_height = 0;
     /// How many pictures a second it is drawn at (where its kind is
     /// ``sizable``; ``is_frame_rate``). Its output is composited no more often
@@ -159,6 +159,12 @@ struct Destination {
     /// same output showing its own part. Kept in its record as "shows" and
     /// "grid", and as what they come to, "region" and "blend".
     OutputPart part;
+    /// Its picture is turned this far clockwise (``is_view_rotation``), for a
+    /// screen on its side or upside down.
+    int rotation = 0;
+
+    /// ``part``, turned by ``rotation``: what is drawn.
+    [[nodiscard]] OutputView view() const noexcept;
 };
 
 }  // namespace seventhslide::render

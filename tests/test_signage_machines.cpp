@@ -301,6 +301,12 @@ TEST_CASE_METHOD(Lobby, "A machine's destinations are set up once, against what 
     CHECK_FALSE(editor.setFrameRate(ndi, 121).isEmpty());
     CHECK_FALSE(editor.setFrameRate(deck, 25).isEmpty());
 
+    CHECK(editor.setRotation(deck, 90).isEmpty());
+    CHECK(row(deck).value(QStringLiteral("rotation")) == 90);
+    CHECK(editor.setRotation(ndi, 270).isEmpty());
+    CHECK(repo.load_machine_destinations("lobby").at(1).value("rotation", 0) == 270);
+    CHECK_FALSE(editor.setRotation(ndi, 45).isEmpty());
+
     // A screen it no longer says it has is not connected.
     lobby.hardware.displays = {{"serial:L9", "Other TV", 1920, 1080}};
     lobby.reported_at = "2026-11-30T10:00:00Z";

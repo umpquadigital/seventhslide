@@ -435,10 +435,10 @@ Item {
                                 }
                             }
 
-                            // How it is drawn: as the output is, smaller in its
-                            // shape, or (NDI) as sound alone, and how much of the
-                            // output it shows. A display's smaller picture fills
-                            // its screen.
+                            // How it is drawn: as the output is, turned, smaller
+                            // in its shape, or (NDI) as sound alone, and how much
+                            // of the output it shows. A display's smaller picture
+                            // fills its screen.
                             GroupHeading {
                                 visible: formatGroup.visible
                                 text: qsTr("Format")
@@ -457,6 +457,22 @@ Item {
                                         detail: options.find(o => o.value === value)?.note ?? ""
                                         onPicked: function (value) {
                                             panel.dialog.setDestinationSize(panel.dest.id, value)
+                                        }
+                                    }
+                                }
+                                // For a screen mounted on its side or upside
+                                // down: the picture is turned to stand
+                                // upright on it.
+                                SettingRow {
+                                    label: qsTr("Rotation")
+                                    OptionField {
+                                        objectName: "destRotation"
+                                        width: panel.controlW
+                                        enabled: !panel.dialog.destAudioOnly(panel.dest)
+                                        options: panel.dialog.destRotationOptions()
+                                        value: panel.dest?.rotation ?? 0
+                                        onPicked: function (value) {
+                                            panel.dialog.change(() => panel.editor.setRotation(panel.dest.id, value))
                                         }
                                     }
                                 }
