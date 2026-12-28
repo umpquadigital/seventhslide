@@ -1,8 +1,5 @@
 #pragma once
 
-// What the tests of this computer's own files share: a file's bytes as they
-// are, and a file made unreadable for the length of a test.
-
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -59,10 +56,8 @@ private:
     bool unreadable_ = false;
 };
 
-/// ``folder``, there, with every permission taken off it until this goes:
-/// it cannot be listed, nor anything in it read. A POSIX test: on Windows,
-/// and for root, whom no permission stops, it stays listable and
-/// ``unlistable`` is false, so the test can skip.
+/// As UnreadableFile, for a folder: it cannot be listed, nor anything in it
+/// read.
 class UnlistableFolder {
 public:
     explicit UnlistableFolder(std::filesystem::path folder)

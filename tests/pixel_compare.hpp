@@ -1,8 +1,5 @@
 #pragma once
 
-// Image comparisons for render tests, tolerant of anti-aliasing, and pictures
-// to paint and compare.
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <QColor>
@@ -32,7 +29,6 @@ namespace seventhslide::test {
     return img;
 }
 
-/// A picture all of ``color``.
 [[nodiscard]] inline QImage solid_image(
     QSize size, const QColor& color, QImage::Format format = QImage::Format_ARGB32_Premultiplied)
 {
@@ -60,7 +56,6 @@ inline void save_picture(const std::filesystem::path& path, QSize size, const QC
     return pictures;
 }
 
-/// The colour in the middle of ``image``.
 [[nodiscard]] inline QColor centre(const QImage& image)
 {
     return image.pixelColor(image.width() / 2, image.height() / 2);
@@ -136,7 +131,6 @@ template <class Wanted>
     return n;
 }
 
-/// How many pixels of the whole image are wanted.
 template <class Wanted>
 [[nodiscard]] int count_pixels(const QImage& img, Wanted wanted)
 {
@@ -150,7 +144,6 @@ template <class Wanted>
     return count_pixels_in(img, rect, [tol](QRgb px) { return !near_black(px, tol); });
 }
 
-/// Count pixels that are not near-black.
 [[nodiscard]] inline int count_ink(const QImage& img, int tol = 8)
 {
     return count_ink_in(img, img.rect(), tol);

@@ -1,16 +1,12 @@
-// fake_tool.exe, Windows only (fake_tool.hpp): copied in as a program the
-// app runs (ffmpeg.exe), it runs the sh script beside it (ffmpeg.sh) with
-// the sh SEVENTHSLIDE_TEST_SH names, given its own arguments, input and
-// output, and ends with the script's exit code. The script and what it
-// starts go with it when it is ended (a job object), as a test's stop or
-// cancel ends the program.
+// fake_tool.exe, Windows only (fake_tool.hpp): runs the sh script beside it
+// (ffmpeg.sh for ffmpeg.exe) with the sh SEVENTHSLIDE_TEST_SH names, given its
+// own arguments, input and output, and ends with the script's exit code. The
+// script and what it starts go with it when it is ended (a job object).
 //
-// It joins the job itself before it starts sh, so sh is in the job from its
-// first moment. A sh assigned to it afterwards would be left behind,
-// suspended for good, were this program ended in between, holding the
-// handles it inherited: the test program's output among them, which ctest
-// reads to its end, so a test that had passed would run into ctest's
-// timeout.
+// It joins the job itself before it starts sh. A sh assigned to it afterward
+// would be left behind, suspended for good, were this program ended in between,
+// holding the test program's output, which ctest reads to its end: a test that
+// had passed would run into ctest's timeout.
 
 #include <windows.h>
 

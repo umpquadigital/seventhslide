@@ -137,7 +137,6 @@ void save_pattern(const std::filesystem::path& root, const char* name, int w, in
     REQUIRE(test_pattern(w, h).save(QString::fromStdString((root / "images" / name).string())));
 }
 
-/// ``pres`` composited over black at ``size``, into ``target``.
 void composite_into(QImage& target, const seventhslide::render::ScenePresentation& pres, QSize size,
                     const seventhslide::render::SceneResources& res)
 {
@@ -145,7 +144,6 @@ void composite_into(QImage& target, const seventhslide::render::ScenePresentatio
                                                          QColor(Qt::black), res);
 }
 
-/// A presenter's pictures, from the media folder ``root``.
 std::shared_ptr<seventhslide::render::BackgroundImageCache> pictures_in(const std::filesystem::path& root)
 {
     auto pictures = std::make_shared<seventhslide::render::BackgroundImageCache>();
@@ -473,10 +471,8 @@ TEST_CASE("bench: rich frame composite", "[.bench]")
 TEST_CASE("bench: output preview paint", "[.bench]")
 {
     // What an output card's preview costs per frame while a background video
-    // plays and a clock runs. It draws from the output's ScenePresenter at the
-    // card's size, beside the audience's 1080p shape, sharing the presenter's
-    // decoded images and rasters. A card is about 320x180; 640x360 is the same
-    // card on a 2x screen.
+    // plays and a clock runs. A card is about 320x180; 640x360 is the same card
+    // on a 2x screen.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -985,11 +981,9 @@ TEST_CASE("bench: window thread load", "[.bench]")
 TEST_CASE("bench: theme designer drag", "[.bench]")
 {
     // What dragging an element on the designer stage costs per mouse-move, and
-    // what the 33 ms live-preview timer costs beside it.
-    //
-    // Everything here is measured WARM. The first preview of a session pays a
-    // one-off font-resolution cost (reported separately); averaging that over a
-    // timed loop makes a cheap steady-state tick look like an expensive one.
+    // what the 33 ms live-preview timer costs beside it, measured warm: the
+    // first preview of a session pays a one-off font-resolution cost, reported
+    // apart.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     MemoryFacade facade;
@@ -1613,7 +1607,6 @@ public:
     void push(const float* /*frames*/, std::size_t /*count*/) override {}
 };
 
-/// The ``q``th quantile of ``ns``, in microseconds.
 double quantile_us(std::vector<std::int64_t> ns, double q)
 {
     const auto at = static_cast<std::size_t>(q * static_cast<double>(ns.size() - 1));
@@ -1625,13 +1618,11 @@ double quantile_us(std::vector<std::int64_t> ns, double q)
 
 TEST_CASE("bench: mixer under routing changes", "[.bench]")
 {
-    // How long the audio callback's block takes (its wait on the mixer's
-    // lock included) while the window's thread changes the routing, sources
-    // and sinks, a take every 2 ms and then nonstop, or fades every source
-    // nonstop, against the same blocks with nothing changing. A church's
-    // mixer: four stacks with their cue strips, six outputs, eight sources
-    // of two types, six sinks. The callback runs a block a millisecond (a
-    // device asks every ten).
+    // How long the audio callback's block takes (its wait on the mixer's lock
+    // included) while the window's thread changes the routing, sources and
+    // sinks, or fades every source, against the same blocks with nothing
+    // changing. The callback runs a block a millisecond (a device asks every
+    // ten).
     namespace audio = seventhslide::audio;
     const std::vector<std::string> stacks = {"s0", "s1", "s2", "s3"};
     const auto routing_of = [&](bool flipped) {
@@ -1729,8 +1720,6 @@ TEST_CASE("bench: mixer under routing changes", "[.bench]")
         return ns;
     };
 
-    // A take: the routing, a source placed, moved and removed, a sink joining
-    // and leaving.
     const auto changing = [&](bool paced) {
         BenchSink extra_sink;
         return run_while(
@@ -1922,12 +1911,8 @@ TEST_CASE("bench: destinations at their frame rates", "[.bench]")
 
 TEST_CASE("bench: transition frames", "[.bench]")
 {
-    // What each frame of a slide change costs, and what it does to the
-    // retained rasters. A slide of lyrics, a background picture, and in turn
-    // a picture in the media area, objects with ids (their own fades and a
-    // build), and a new background picture, changed into another by each
-    // transition over 30 frames at 1080p; the background change also in a
-    // 1366x768 window.
+    // What each frame of a slide change costs, and what it does to the retained
+    // rasters, for each transition.
     seventhslide::test::ShippedFonts fonts;
     seventhslide::layout::QtTextMeasurer measurer(fonts);
     const seventhslide::test::TempDir root;
@@ -2084,9 +2069,8 @@ QSize composite_size(QSize canvas, const RegionDestination& destination)
 /// What a frame of a transition costs a set of destinations on one output,
 /// in ms.
 struct RegionFrameCost {
-    /// The output's composite, painted once.
     double composite_ms = 0.0;
-    /// Every part cut from it, each copied or scaled, and its soft edges.
+    /// Every part cut from the composite, copied or scaled, and its soft edges.
     double cuts_ms = 0.0;
     /// Until every seated destination has its picture.
     double asked_ms = 0.0;
@@ -2169,12 +2153,10 @@ RegionFrameCost region_frame_cost(QSize canvas, const std::vector<RegionDestinat
 TEST_CASE("bench: destination regions", "[.bench]")
 {
     // What a frame of a transition costs an output whose destinations show
-    // parts of it: the whole canvas composited once, at the size the parts
-    // land on their destinations, and each part cut from that, copied, or
-    // scaled up past the composite's size cap, then given its soft edges.
-    // A Push of a big word, the composite and the cuts timed apart; "asked"
-    // is the same through seated destinations' requests, until every picture
-    // is in.
+    // parts of it: the whole canvas composited once and each part cut from
+    // that, copied, or scaled up past the composite's size cap, then given its
+    // soft edges. "asked" is the same through seated destinations' requests,
+    // until every picture is in.
     using seventhslide::render::EdgeBlend;
     using seventhslide::render::OutputView;
     const auto view = [](double left, double top, double right, double bottom,

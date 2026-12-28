@@ -26,7 +26,6 @@ struct PointerHoldLog {
         /// Where it holds the pointer, as last told.
         QRectF area;
         int moves = 0;
-        /// Not yet let go.
         bool held = true;
     };
     std::deque<Entry> holds;

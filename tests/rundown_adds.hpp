@@ -13,13 +13,11 @@
 
 namespace seventhslide::test::rundown_adds {
 
-/// A payload of ``kind``, ``values`` under ``key``.
 inline QVariantMap payload_of(const char* kind, const char* key, const QVariantList& values)
 {
     return {{QStringLiteral("kind"), QString::fromUtf8(kind)}, {QString::fromUtf8(key), values}};
 }
 
-/// Add a payload of ``kind`` naming ``value`` under ``key``.
 inline bool add_one(app::RundownController& rundown,
                     const char* kind,
                     const char* key,

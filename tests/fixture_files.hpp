@@ -13,7 +13,6 @@
 
 namespace seventhslide::test {
 
-/// ``fixtures/<sub>`` in the source tree.
 [[nodiscard]] inline std::filesystem::path fixtures_dir(std::string_view sub)
 {
     return std::filesystem::path{SEVENTHSLIDE_FIXTURES_DIR} / sub;
@@ -25,7 +24,6 @@ namespace seventhslide::test {
     return fixtures_dir("oracle");
 }
 
-/// The JSON in ``path``, which must be there.
 [[nodiscard]] inline nlohmann::json load_json(const std::filesystem::path& path)
 {
     std::ifstream in(path);

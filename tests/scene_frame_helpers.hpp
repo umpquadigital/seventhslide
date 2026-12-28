@@ -1,8 +1,5 @@
 #pragma once
 
-// What tests paint: a sans family any machine has, a frame with nothing on it,
-// a line of words, a Push of a big word and a full slide in a shipped font.
-
 #include "scene_object_helpers.hpp"
 
 #include <seventhslide/layout/background_fill.hpp>

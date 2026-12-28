@@ -24,7 +24,6 @@
 
 namespace seventhslide::test::signage_machine {
 
-/// A machine's hardware, as a test has it say.
 inline seventhslide::model::MachineHardware screens(int count)
 {
     seventhslide::model::MachineHardware out;
@@ -115,7 +114,6 @@ struct OnNetwork {
     }
 
     [[nodiscard]] const std::string& uid() const { return church.uid; }
-    /// The machine's id in the library.
     [[nodiscard]] std::string id() const { return machine->node().identity(uid()).machine; }
 };
 

@@ -52,7 +52,6 @@ struct Filled {
     qsizetype asked = 0;
 };
 
-/// Open Main's ``kind`` page and wait for every picture it asks for.
 Filled fill_gallery(seventhslide::test::OperatorUi& ui, const QString& kind)
 {
     Filled out;

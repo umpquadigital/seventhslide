@@ -20,7 +20,6 @@ namespace seventhslide::test {
 
 class FakeBridge final : public remote::IRemoteBridge {
 public:
-    /// The commands sent, by name.
     std::vector<std::string> invoked;
 
     /// Two stacks, "console" and "lobby". A view starts on the console's;
@@ -125,9 +124,7 @@ public:
     std::optional<remote::CommandResult> part_result = remote::CommandResult::good({{"received", 1}});
     /// The library and every command fail, as with a database locked.
     bool throws = false;
-    /// Every command is answered no.
     bool refuses = false;
-    /// What the last command was sent with, and the view it ran for.
     nlohmann::json last_args;
     remote::View last_view;
 };

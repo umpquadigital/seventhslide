@@ -1,11 +1,9 @@
 #pragma once
 
-// A QML engine for one test and the objects the test creates in it.
-//
-// Teardown matches the app: the objects go first, newest first, then the
-// engine. Destroying a view (ListView, Repeater, ...) only queues its delegates
-// with deleteLater, so the scene delivers those deletes while their engine, and
-// everything declared before the scene, still exists.
+// A QML engine for one test and the objects the test creates in it. The objects
+// go first, newest first, then the engine, as in the app: a view only queues
+// its delegates for deletion, so the scene delivers those deletes while their
+// engine still exists.
 
 #include "gui_thread.hpp"
 #include "icon_image_provider.hpp"

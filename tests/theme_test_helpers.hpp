@@ -1,7 +1,5 @@
 #pragma once
 
-// Text-theme fixtures shared by the slide, scene, session and editor tests.
-
 #include "flat_style.hpp"
 
 #include <seventhslide/model/output_config.hpp>

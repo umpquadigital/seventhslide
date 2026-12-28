@@ -106,7 +106,6 @@ public:
         emit problemChanged();
     }
 
-    /// What ``send_input`` was handed.
     struct Input {
         QEvent::Type type;
         QPointF at;
@@ -133,7 +132,6 @@ public:
     QUrl url_;
     /// Pages a link took it to, after ``url_``.
     std::vector<QUrl> history_;
-    /// What ``navigate`` was asked to go to.
     std::vector<QUrl> navigations_;
     QSize size_;
     double zoom_ = 0.0;

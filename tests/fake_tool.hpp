@@ -55,8 +55,6 @@ namespace seventhslide::test {
 /// scanning on), more on a busy machine.
 inline constexpr int k_tool_wait_ms = 30000;
 
-/// A stand-in can be run here: always, but on Windows only with Git's sh,
-/// which is then handed to fake_tool.exe (SEVENTHSLIDE_TEST_SH).
 [[nodiscard]] inline bool fake_tools_runnable()
 {
 #if defined(_WIN32)

@@ -2,9 +2,7 @@
 
 // Signed releases for tests: a throwaway release key made for the run, and
 // SHA2-256SUMS files signed with it as tools/sign_release.py signs a real
-// release's (minisign's prehashed form, with the version in the trusted
-// comment). The app only checks signatures; these make them. And a version
-// that must read as one.
+// release's. The app only checks signatures.
 
 #include <catch2/catch_test_macros.hpp>
 

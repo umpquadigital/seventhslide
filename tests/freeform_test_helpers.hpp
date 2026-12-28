@@ -1,7 +1,5 @@
 #pragma once
 
-// Freeform document checks and builders that only the tests need.
-
 #include "fixture_files.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -163,7 +161,6 @@ namespace seventhslide::test {
     return freeform::EditResult::success();
 }
 
-/// An editor with ``doc`` open on output ``output_id``.
 [[nodiscard]] inline freeform::Editor editor_of(freeform::Document doc,
                                                 std::string output_id = "out-main")
 {

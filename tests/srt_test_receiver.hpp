@@ -1,9 +1,7 @@
 #pragma once
 
 // A test's own SRT receiver, through FFmpeg as OBS or a decoder would read a
-// stream: it connects (or waits), reads what the stream carries, counts the
-// packets of each kind that come, and decodes pictures. And a port for a
-// test's stream.
+// stream.
 
 extern "C" {
 #include <libavcodec/avcodec.h>

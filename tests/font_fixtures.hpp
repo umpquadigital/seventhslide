@@ -58,7 +58,6 @@ inline void use_shipped_fonts(fonts::FontRegistry& fonts)
     fonts.set_stand_in_family(std::string(canvas::k_default_font_family));
 }
 
-/// A registry of the fonts the program ships.
 struct ShippedFonts : fonts::FontRegistry {
     ShippedFonts() { use_shipped_fonts(*this); }
 };

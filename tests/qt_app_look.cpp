@@ -1,11 +1,3 @@
-// The tests' application as the app has it: its own font and style, not the
-// system's, its counts in English (plurals.hpp), and its QML engine
-// collecting garbage as the app's does (test_qt_app.hpp); and work marked
-// never to run on the window's thread
-// failing the test that runs it there (off_gui.hpp). A library a test makes
-// takes no copy of the shipped fonts, unless the test asks for one
-// (shipped_fonts.hpp).
-
 #include "font_controller.hpp"
 #include "off_gui.hpp"
 #include "plurals.hpp"

@@ -1,11 +1,8 @@
 #pragma once
 
 // A small library with something in every list, for the tests that want a
-// realistic one rather than the least that works: the UI shots, the view tests
-// and the web remote's browser tests. Songs, two services (one tagged), a
-// Bible, images in and out of a folder, two videos (one real, one that cannot
-// be read), audio files that cannot be read, a folder and two web pages,
-// Freeform items and a folder for them.
+// realistic one: the UI shots, the view tests and the web remote's browser
+// tests.
 
 #include "facade_helpers.hpp"
 #include "test_temp_dir.hpp"
@@ -21,7 +18,6 @@
 
 namespace seventhslide::test {
 
-/// Ids of what the sample library holds, for a test to act on.
 struct SampleLibrary {
     std::int64_t first_song = -1;  // "Amazing Grace"; the next id is "Holy Holy Holy"
     qint64 service = -1;           // "Sunday Service", with no tag

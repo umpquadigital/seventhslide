@@ -1,12 +1,10 @@
 #pragma once
 
-// A library a test makes takes no copy of the shipped fonts: copying them
-// into each would be much of the app's tests' time (qt_app_look.cpp). A test
-// about the copy, or one that needs the shipped fonts in its library, takes it
-// while a ``TakingShippedFonts`` lives. Made after the tests' application,
-// which turns the copy off as it starts (``QtBootstrap``,
-// ``ensure_qt_application``), and before the library opens, as the copy is
-// asked for as it opens. ``took_shipped_fonts`` waits for the copy.
+// A library a test makes takes no copy of the shipped fonts: copying them into
+// each would be much of the app's tests' time (qt_app_look.cpp). A test that
+// needs them takes the copy while a ``TakingShippedFonts`` lives, made after
+// the tests' application, which turns the copy off as it starts, and before the
+// library opens.
 
 #include "font_controller.hpp"
 #include "test_wait.hpp"
@@ -27,9 +25,8 @@ private:
 };
 
 /// Whether the library ``db`` holds took its copy of the shipped fonts within
-/// ``wait_until``'s usual time. The copy is made on a worker as the library
-/// opens; once it has come, the library's fonts are loaded again, at once
-/// when nothing is live, and nothing drawn after that is missing them.
+/// ``wait_until``'s usual time. Once it has, the library's fonts are loaded
+/// again, at once when nothing is live.
 [[nodiscard]] inline bool took_shipped_fonts(db::Database& db)
 {
     return wait_until([&db] { return db::FontRepository(db).bundled_taken(); });

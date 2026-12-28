@@ -235,10 +235,8 @@ inline QQuickItem* item(QQuickWindow* window, const char* name,
     return need(window->findChild<QQuickItem*>(QString::fromLatin1(name)), at);
 }
 
-/// The Controller's well of what is live (its Program's), under ``root``
-/// (the window): what a test of the live page, video or source looks in, as
-/// a stack with Preview on has a second well beside it. The test fails when
-/// there is none.
+/// The Controller's well of what is live (its Program's): a stack with Preview
+/// on has a second well beside it.
 inline QQuickItem* program_well(QObject* root,
                                 std::source_location at = std::source_location::current())
 {
@@ -306,13 +304,11 @@ inline QQuickItem* list_view_of(QObject* root, const QObject* model,
     return need(shown_view_of(root, model), at);
 }
 
-/// Wait until ``window`` has laid out what changed. A Column, a Row or a
-/// Layout places its items on the window's next frame, not as they change:
-/// until then an item just shown stands where it last was, perhaps over
-/// another, and a click sent there reaches the wrong one. On a busy
-/// computer that frame can come well after a short wait. Only what is set
-/// to be laid out is waited for: not what a Timer, a Qt.callLater or a
-/// queued signal is yet to change.
+/// Wait until ``window`` has laid out what changed. A Column, a Row or a Layout
+/// places its items on the window's next frame: until then an item just shown
+/// stands where it last was, and a click sent there reaches the wrong one. What
+/// a Timer, a Qt.callLater or a queued signal is yet to change is not waited
+/// for.
 inline void laid_out(const QQuickWindow* window)
 {
     if (window != nullptr && !QQuickTest::qWaitForPolish(window, 2000)) {

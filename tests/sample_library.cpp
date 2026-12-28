@@ -99,7 +99,6 @@ SampleLibrary fill_sample_library(app::SessionFacade& facade)
     const auto preludes = media->folders(MediaKind::Audio).create("Preludes");
     (void)media->add_folder_item(MediaKind::Audio, preludes, "Prelude in G.mp3");
 
-    // The Browser tab: a folder and two pages.
     (void)facade.webLibrary()->createFolder(QStringLiteral("Announcements"));
     lib.web_page = save_page(facade, QStringLiteral("https://example.com/countdown"),
                              {{QStringLiteral("name"), QStringLiteral("Countdown")}});

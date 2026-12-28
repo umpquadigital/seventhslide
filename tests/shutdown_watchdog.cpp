@@ -185,7 +185,6 @@ void arm_shutdown_watchdog(int argc, const char* const* argv, int tests_result)
     watch->seconds = set && seconds > 0 ? std::min(seconds, k_longest_seconds) : k_default_seconds;
     watch->tests_result = tests_result;
     if (argc > 0 && argv[0] != nullptr) {
-        // The program's own name, without its folder.
         const char* name = argv[0];
         for (const char* p = argv[0]; *p != '\0'; ++p) {
             if (*p == '/' || *p == '\\') {

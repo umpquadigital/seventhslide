@@ -136,7 +136,6 @@ public:
         return dialog;
     }
 
-    /// The song editor: its window and the state its panels share.
     struct SongEditor {
         QObject* dialog;
         QObject* state;
@@ -161,7 +160,6 @@ public:
         return panel;
     }
 
-    // Settings, opened at its page ``page`` and laid out.
     QQuickItem* open_settings(const char* page) const
     {
         auto* settings = need(qobject_cast<QQuickItem*>(find_component("AppSettingsDialog")));
