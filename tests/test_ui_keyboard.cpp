@@ -913,6 +913,35 @@ Window {
     CHECK(picked() == QStringList{QStringLiteral("Advent")});
 }
 
+TEST_CASE("Tab stays on a field and on a button in an open menu", "[ui][keyboard][menu]")
+{
+    QmlScene scene;
+    QQuickWindow* window = show(scene, R"QML(
+Window {
+    width: 400; height: 400
+    property alias menu: menu
+    Ui.DialogField { id: under; width: 100 }
+    Ui.AppMenu {
+        id: menu
+        anchorItem: under
+        Ui.DialogField { objectName: "field"; width: 100 }
+        Ui.AppButton { objectName: "button"; label: "Button" }
+    }
+}
+)QML");
+    auto* menu = need(window->property("menu").value<QObject*>());
+    call(menu, "openAt");
+    REQUIRE(QTest::qWaitFor([&] { return menu->property("opened").toBool(); }, 5000));
+    for (const char* name : {"field", "button"}) {
+        auto* control = item(window, name);
+        (std::string_view(name) == "field" ? text_input_in(control) : control)->forceActiveFocus();
+        REQUIRE(focused(window) == name);
+        CHECK(focused_after(window, Qt::Key_Tab) == name);
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        CHECK(focused(window) == name);
+    }
+}
+
 TEST_CASE("A segmented control stood on end is chosen in with Up and Down", "[ui][keyboard]")
 {
     QmlScene scene;

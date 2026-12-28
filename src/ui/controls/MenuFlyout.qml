@@ -9,7 +9,7 @@ import SeventhSlide
 //
 // It opens on the row's right, or on its left where the window has no room.
 // Its items are MenuItemRow / MenuRule, and picking one does not close it. It
-// takes no keys: over the operator window a menu has only Escape.
+// takes no keys.
 Popup {
     id: flyout
     default property alias items: column.data

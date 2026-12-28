@@ -13,7 +13,7 @@ import SeventhSlide
 //
 // Over a modal, Up, Down, Home and End (and Left and Right in an icon grid)
 // move the keys among the rows, and Space, Return or Enter picks. Over the
-// operator window only Escape is the menu's.
+// operator window only Escape and Tab are the menu's.
 Popup {
     id: menu
     default property alias items: column.data
@@ -283,12 +283,15 @@ Popup {
         focus: true
         Accessible.role: Accessible.PopupMenu
 
-        // Tab goes nowhere: over a modal it would leave the menu open and
-        // walk the window under it.
         Keys.onPressed: function (event) {
-            event.accepted = !Modals.keysLive
-                             && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
-                                 || menu._move(event.key))
+            event.accepted = !Modals.keysLive && menu._move(event.key)
+        }
+        // Tab goes nowhere: it would leave the menu open and walk the window
+        // under it. A shortcut, as a field or a button takes Tab before the
+        // menu hears of it.
+        Shortcut {
+            enabled: menu.activeFocus
+            sequences: ["Tab", "Shift+Tab", "Ctrl+Tab", "Ctrl+Shift+Tab"]
         }
 
         Column {
