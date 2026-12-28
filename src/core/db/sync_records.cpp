@@ -536,18 +536,31 @@ void RecordRows::write_part(const SyncPart& part, std::int64_t owner, const json
                        .arg(sql_name(part.table), sql_name(part.owner_column)),
                    "replace a record's parts"),
          {static_cast<qint64>(owner)}, "replace a record's parts");
-    auto& insert = statement(QStringLiteral("INSERT INTO %1 (%2, %3) VALUES (?, %4)")
-                                 .arg(sql_name(part.table), sql_name(part.owner_column),
-                                      names.join(QStringLiteral(", ")), marks.join(QStringLiteral(", "))),
-                             "write a record's parts");
-    for (const auto& row : value["rows"]) {
-        if (!row.is_array() || row.size() != columns.size()) {
-            throw std::invalid_argument("A row of " + std::string(part.table)
-                                        + " that does not match its columns");
-        }
-        insert.bindValue(0, static_cast<qint64>(owner));
-        for (std::size_t i = 0; i < columns.size(); ++i) {
-            insert.bindValue(static_cast<int>(i) + 1, to_variant(row[i], columns[i]));
+    // For each INSERT, which fires a trigger, SQLite keeps each page it changes
+    // as it was, in a file once they are many: a Bible's verses one by one took
+    // gigabytes.
+    constexpr std::size_t most_at_once = 100;
+    const auto& rows = value["rows"];
+    const auto a_row = QStringLiteral("(?, %1)").arg(marks.join(QStringLiteral(", ")));
+    for (std::size_t at = 0; at < rows.size();) {
+        const auto end = std::min(at + most_at_once, rows.size());
+        auto& insert = statement(QStringLiteral("INSERT INTO %1 (%2, %3) VALUES %4")
+                                     .arg(sql_name(part.table), sql_name(part.owner_column),
+                                          names.join(QStringLiteral(", ")),
+                                          QStringList(static_cast<qsizetype>(end - at), a_row)
+                                              .join(QStringLiteral(", "))),
+                                 "write a record's parts");
+        int bound = 0;
+        for (; at < end; ++at) {
+            const auto& row = rows[at];
+            if (!row.is_array() || row.size() != columns.size()) {
+                throw std::invalid_argument("A row of " + std::string(part.table)
+                                            + " that does not match its columns");
+            }
+            insert.bindValue(bound++, static_cast<qint64>(owner));
+            for (std::size_t i = 0; i < columns.size(); ++i) {
+                insert.bindValue(bound++, to_variant(row[i], columns[i]));
+            }
         }
         exec(insert, {}, "write a record's parts");
     }
