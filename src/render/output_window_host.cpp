@@ -16,35 +16,29 @@
 
 #include <QGuiApplication>
 #include <QScreen>
+#include <QSet>
 
 #include <algorithm>
-#include <optional>
 #include <utility>
 
 namespace seventhslide::render {
 namespace {
 
-/// A sound device ``watch`` last saw that none of ``registry``'s
-/// destinations plays on: no sound device destination switched on, and no
-/// display's or window's Sound. None with no watch.
-[[nodiscard]] std::optional<audio::DeviceInfo> unused_sound_device(const DestinationRegistry& registry,
-                                                                   const audio::DeviceWatch* watch)
+/// Put ``dest`` on a sound device ``watch`` last saw that is not in
+/// ``claimed``. It stays where it is with none, or with no watch.
+void move_to_unused_sound_device(Destination& dest, const audio::DeviceWatch* watch,
+                                 const QSet<QString>& claimed)
 {
     if (watch == nullptr) {
-        return std::nullopt;
+        return;
     }
-    const auto used = [&registry](const QString& key) {
-        return std::ranges::any_of(registry.all(), [&key](const Destination& d) {
-            return (d.kind == DestinationKind::Audio && d.enabled && d.target_key == key)
-                   || (destination_kind_info(d.kind).windowed && d.audio_device == key);
-        });
-    };
     for (const auto& device : watch->devices()) {
-        if (!used(QString::fromStdString(device.id))) {
-            return device;
+        if (const QString key = QString::fromStdString(device.id); !claimed.contains(key)) {
+            dest.target_key = key;
+            dest.label = QString::fromStdString(device.name);
+            return;
         }
     }
-    return std::nullopt;
 }
 
 }  // namespace
@@ -155,12 +149,28 @@ QString OutputWindowHost::add_destination(const QString& output_id, const QStrin
     // A sound device none plays on, of those the watch last saw: listing
     // them here would ask the sound system on the window's thread.
     if (added.kind == DestinationKind::Audio) {
-        if (const auto device = unused_sound_device(registry_, devices_.device_watch())) {
-            added.target_key = QString::fromStdString(device->id);
-            added.label = QString::fromStdString(device->name);
-        }
+        move_to_unused_sound_device(added, devices_.device_watch(),
+                                    registry_.claimed_targets(added.kind, true));
     }
     const QString id = added.id;
+    announce();
+    return id;
+}
+
+QString OutputWindowHost::duplicate_destination(const QString& dest_id)
+{
+    last_error_.clear();
+    Destination* copy = registry_.duplicate(dest_id);
+    if (copy == nullptr) {
+        return {};
+    }
+    if (copy->kind == DestinationKind::Audio) {
+        move_to_unused_sound_device(*copy, devices_.device_watch(),
+                                    registry_.claimed_targets(copy->kind, false));
+    } else {
+        registry_.move_to_unused(*copy);
+    }
+    const QString id = copy->id;
     announce();
     return id;
 }

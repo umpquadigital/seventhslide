@@ -673,6 +673,28 @@ TEST_CASE_METHOD(HostedFacade, "Of two outputs with one name, a display is used 
     check(tab.text("outputId"), QStringLiteral("Used by another destination"), title);
 }
 
+TEST_CASE_METHOD(HostedDestinations, "Duplicate makes a copy of the destination selected, off, and selects it",
+                 "[ui][output-edit][destinations]")
+{
+    QQuickItem* duplicate = need(visible_button_under(tab.panel, QStringLiteral("destinationDuplicate")));
+    CHECK_FALSE(duplicate->isEnabled());
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("Wall 1", "ndi", {{"key", "Wall 1"}, {"enabled", true}, {"max_height", 720}}),
+         tab.record("Foyer", "ndi", {{"key", "Foyer"}})}));
+    tab.select("Wall 1");
+    REQUIRE(duplicate->isEnabled());
+    click(ui.window(), centre_of(duplicate));
+
+    const auto rows = tab.dests->property("destinations").toList();
+    CHECK(values_of(rows, "name")
+          == QStringList{QStringLiteral("Wall 1"), QStringLiteral("Foyer"), QStringLiteral("Wall 2")});
+    CHECK(rows[0].toMap().value(QStringLiteral("enabled")).toBool());
+    const auto copy = rows.back().toMap();
+    CHECK_FALSE(copy.value(QStringLiteral("enabled")).toBool());
+    CHECK(copy.value(QStringLiteral("maxHeight")) == 720);
+    CHECK(tab.text("selectedDestId") == copy.value(QStringLiteral("id")).toString());
+}
+
 // A destination's menu closes however the operator moves on, and its field
 // says so: a click on it afterwards opens it again at once.
 TEST_CASE_METHOD(HostedDestinations,
@@ -1204,6 +1226,26 @@ TEST_CASE_METHOD(HostedDestinations,
         CHECK(in_list->hasActiveFocus());
         CHECK_FALSE(host.registry().find(QStringLiteral("s1"))->enabled);
         CHECK(error() == too_short);
+    }
+    SECTION("no passphrase, as the destination is duplicated")
+    {
+        auto* duplicate = need(visible_button_under(tab.panel, QStringLiteral("destinationDuplicate")));
+        encrypt();
+        click(w, centre_of(duplicate));
+        CHECK(error() == too_short);
+        CHECK(host.registry().all().size() == 1);
+        type_in("Passphrase", "a long passphrase");
+        click(w, centre_of(duplicate));
+        CHECK(stored().passphrase == "a long passphrase");
+        REQUIRE(host.registry().all().size() == 2);
+        CHECK(host.registry().all().back().stream.passphrase == "a long passphrase");
+    }
+    SECTION("a port out of range, as the destination is duplicated")
+    {
+        type_in("Port", "0");
+        click(w, centre_of(need(visible_button_under(tab.panel, QStringLiteral("destinationDuplicate")))));
+        CHECK_FALSE(error().empty());
+        CHECK(host.registry().all().size() == 1);
     }
     SECTION("no passphrase, with a row, Close and a page pressed by key")
     {

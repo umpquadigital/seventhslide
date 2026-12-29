@@ -560,6 +560,89 @@ TEST_CASE("A new destination is numbered past every title the list shows", "[ren
     CHECK(name(1) == QStringLiteral("Display 2"));
 }
 
+TEST_CASE("A destination's copy is off, last, with its settings and a name of its own", "[render][destinations]")
+{
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({
+        destination_record("n", "ndi", {{"name", "Wall 1"}, {"key", "Wall 9"}, {"enabled", true},
+                                        {"ignore_live", true}, {"alpha", true}, {"audio", false},
+                                        {"max_height", 720}, {"frame_rate", 25.0}, {"rotation", 90},
+                                        {"shows", "grid"},
+                                        {"grid", {{"columns", 3}, {"rows", 2}, {"column", 1}}}}),
+        destination_record("other", "ndi", {{"output", "out-stage"}, {"name", "Wall 3"}, {"key", "wall 10"}}),
+        destination_record("last", "ndi", {{"name", "wall 2"}, {"key", "Foyer"}}),
+    }));
+    const auto before = host.destination_records();
+    QSignalSpy edited(&host, &OutputWindowHost::destinationsEdited);
+
+    const QString id = host.duplicate_destination(QStringLiteral("n"));
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(edited.count() == 1);
+    const auto after = host.destination_records();
+    REQUIRE(after.size() == 4);
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        CHECK(after[i] == before[i]);
+    }
+    // Numbered past its own output's titles, and every output's NDI sources.
+    auto copy = before[0];
+    copy.update({{"id", id.toStdString()}, {"enabled", false}, {"name", "Wall 3"}, {"key", "Wall 11"}});
+    CHECK(after[3] == copy);
+
+    // One with no name is numbered from the title the list shows.
+    REQUIRE(host.set_destination_name(QStringLiteral("last"), QString()));
+    REQUIRE(host.registry().titles().value(2) == QStringLiteral("NDI 1"));
+    CHECK(host.registry().find(host.duplicate_destination(QStringLiteral("last")))->name == QStringLiteral("NDI 2"));
+
+    CHECK(host.duplicate_destination(QStringLiteral("nope")).isEmpty());
+    CHECK(host.registry().all().size() == 5);
+
+    // A Syphon source's name is its own among Syphon's.
+    host.replace_destinations(nlohmann::json::array({destination_record("n", "ndi", {{"key", "Main 2"}}),
+                                                     destination_record("s", "syphon", {{"key", "Main"}})}));
+    CHECK(host.registry().find(host.duplicate_destination(QStringLiteral("s")))->target_key == QStringLiteral("Main 2"));
+}
+
+TEST_CASE("A destination's copy takes no screen, port or sound device of another's", "[render][destinations]")
+{
+    const nlohmann::json sound{{"first", 1}, {"channels", 1}, {"mono", true}, {"delay_ms", 40}};
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({
+        destination_record("d", "display", {{"key", "serial:gone"}, {"audio_device", "hdmi-1"}, {"sound", sound}}),
+        destination_record("w", "window", {{"bounds", "100,120,640,360"}, {"audio_device", "hdmi-2"}}),
+        destination_record("in", "srt", {{"stream", {{"port", 9000}, {"codec", "h265"},
+                                                     {"passphrase", "correct horse battery"}}}}),
+        destination_record("out", "srt", {{"stream", {{"mode", "caller"}, {"host", "studio.local"}, {"port", 9100}}}}),
+    }));
+    const auto copy_of = [&host](const QString& id) {
+        const auto* copy = host.registry().find(host.duplicate_destination(id));
+        REQUIRE(copy != nullptr);
+        return *copy;
+    };
+
+    // The screen no other has; with none left, its source's.
+    const auto display = copy_of(QStringLiteral("d"));
+    CHECK(display.target_key == seventhslide::test::first_display_key(host));
+    CHECK(display.audio_device.isEmpty());
+    CHECK(display.sound == host.registry().find(QStringLiteral("d"))->sound);
+    if (QGuiApplication::screens().size() == 1) {
+        CHECK(copy_of(QStringLiteral("d")).target_key == QStringLiteral("serial:gone"));
+    }
+
+    const auto window = copy_of(QStringLiteral("w"));
+    CHECK(window.bounds == QStringLiteral("100,120,640,360"));
+    CHECK(window.audio_device.isEmpty());
+
+    // A port of its own to wait on; the address it sends to is kept.
+    const auto waiting = copy_of(QStringLiteral("in"));
+    auto stream = host.registry().find(QStringLiteral("in"))->stream;
+    stream.port = 9001;
+    CHECK(waiting.stream == stream);
+    CHECK(waiting.target_key == QString::fromStdString(seventhslide::stream::address_text(stream)));
+    const auto sending = copy_of(QStringLiteral("out"));
+    CHECK(sending.stream == host.registry().find(QStringLiteral("out"))->stream);
+    CHECK(sending.target_key == QStringLiteral("srt://studio.local:9100"));
+}
+
 TEST_CASE("OutputWindowHost virtual camera destinations", "[render][vcam]")
 {
     OutputWindowHost host;
@@ -869,6 +952,31 @@ TEST_CASE("A sound device destination plays its output's sound, and again once i
 
     host.shutdown();
     CHECK_FALSE(sound.playing(a));
+}
+
+TEST_CASE("A sound device destination's copy is on a device no destination has, on or off",
+          "[render][audio][destinations]")
+{
+    const seventhslide::audio::DeviceWatch watch(
+        [] {
+            return std::vector<seventhslide::audio::DeviceInfo>{
+                {"hdmi", "HDMI"}, {"desk", "Desk"}, {"usb", "USB"}, {"line", "Line"}};
+        },
+        std::chrono::milliseconds(10));
+    REQUIRE(seventhslide::test::wait_until([&watch] { return watch.generation() > 0; }));
+    OutputWindowHost host;
+    host.set_device_watch(&watch);
+    host.replace_destinations(nlohmann::json::array({
+        destination_record("d", "display", {{"audio_device", "hdmi"}}),
+        destination_record("a", "audio", {{"key", "desk"}, {"label", "Desk"}}),
+    }));
+    const auto copy_of_a = [&host] {
+        return host.registry().find(host.duplicate_destination(QStringLiteral("a")))->label;
+    };
+    CHECK(copy_of_a() == QStringLiteral("USB"));
+    CHECK(copy_of_a() == QStringLiteral("Line"));
+    // With none left, its source's.
+    CHECK(copy_of_a() == QStringLiteral("Desk"));
 }
 
 TEST_CASE("A sound device plays one destination's sound, whatever its kind",

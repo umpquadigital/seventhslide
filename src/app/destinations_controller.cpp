@@ -141,6 +141,18 @@ QVariantMap DestinationsController::add(const QString& output_id, const QString&
     return {{QStringLiteral("id"), id}};
 }
 
+QVariantMap DestinationsController::duplicate(const QString& dest_id)
+{
+    if (host_ == nullptr) {
+        return refusal_map(outputs_not_running());
+    }
+    const QString id = host_->duplicate_destination(dest_id);
+    if (id.isEmpty()) {
+        return refusal_map(refusal::destination_gone());
+    }
+    return {{QStringLiteral("id"), id}};
+}
+
 QString DestinationsController::remove(const QString& dest_id)
 {
     if (host_ == nullptr) {

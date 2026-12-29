@@ -73,6 +73,7 @@ public:
     /// On a screen, a sound output or a DeckLink device of the machine's
     /// that none uses, and on.
     QVariantMap add(const QString& output_id, const QString& type) override;
+    QVariantMap duplicate(const QString& dest_id) override;
     /// Every program's route to it goes too.
     QString remove(const QString& dest_id) override;
     QString move(const QString& dest_id, int step) override;

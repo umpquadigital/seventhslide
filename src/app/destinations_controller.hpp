@@ -56,6 +56,7 @@ public:
     /// Of an output of the session's; none with no host.
     QVariantList list(const QString& output_id) override;
     QVariantMap add(const QString& output_id, const QString& type) override;
+    QVariantMap duplicate(const QString& dest_id) override;
     QString remove(const QString& dest_id) override;
     QString move(const QString& dest_id, int step) override;
     QString setEnabled(const QString& dest_id, bool enabled) override;

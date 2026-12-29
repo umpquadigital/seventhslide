@@ -65,6 +65,10 @@ public:
     /// Add a destination of ``type`` (one ``types`` has available) to
     /// output ``output_id``. Returns {id} or {error}.
     Q_INVOKABLE virtual QVariantMap add(const QString& output_id, const QString& type) = 0;
+    /// Add a copy of ``dest_id``, switched off, with its settings but a name
+    /// of its own, no sound device beside a picture, and a screen or device no
+    /// other has where there is one. Returns {id} or {error}.
+    Q_INVOKABLE virtual QVariantMap duplicate(const QString& dest_id) = 0;
     Q_INVOKABLE virtual QString remove(const QString& dest_id) = 0;
     /// Move a destination up (``step`` < 0) or down its output's list.
     Q_INVOKABLE virtual QString move(const QString& dest_id, int step) = 0;
