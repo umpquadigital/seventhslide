@@ -167,7 +167,7 @@ QtObject {
                                      : state.disabledContentTypes.filter(k => k !== key)
     }
 
-    /// General as Save sends it.
+    /// General as it is edited.
     function generalForm() {
         return {
             name: state.editName,
@@ -192,13 +192,25 @@ QtObject {
         return JSON.stringify(form)
     }
 
+    /// The fields of ``generalForm`` changed here, for Save: the rest may have
+    /// changed elsewhere since.
+    function changedGeneral() {
+        const was = JSON.parse(state.loadedGeneral)
+        const now = JSON.parse(state.generalKey())
+        const changed = state.generalForm()
+        for (const key in changed)
+            if (JSON.stringify(now[key]) === JSON.stringify(was[key]))
+                delete changed[key]
+        return changed
+    }
+
     /// A change to General is not saved yet: the other pages keep each
     /// change as it is made.
     readonly property bool dirty: state.open && state.generalKey() !== state.loadedGeneral
 
     function saveGeneral() {
         const result = state.show.outputSettings.updateOutputSettings(state.outputId,
-                                                                      state.generalForm())
+                                                                      state.changedGeneral())
         if (result.error) {
             state.error.report(result.error)
             return

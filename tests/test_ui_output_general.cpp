@@ -245,6 +245,31 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     CHECK(on("Images"));
 }
 
+TEST_CASE("Saving an output's General tab leaves what was not changed there as it now is",
+          "[ui][output-edit][general]")
+{
+    InOwnFolder<LibrariesFacade> facade;
+    const auto lobby = new_stack(facade, "Lobby", "info");
+    OperatorUi ui(facade);
+    const GeneralTab tab(ui);
+    const auto output = [&facade] { return facade.library_show().session().outputs().front(); };
+
+    // Changed elsewhere with the tab open.
+    REQUIRE_FALSE(facade.library_show().outputSettings()
+                      ->updateOutputSettings(
+                          first_output_id(facade),
+                          {{QStringLiteral("enabledStackIds"), QStringList{lobby}},
+                           {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
+                      .contains(QStringLiteral("error")));
+    tab.click_toggle("Images");
+    tab.click_toggle("Blank hides background themes");
+    call(tab.state, "saveGeneral");
+    CHECK(output().blank_backgrounds);
+    CHECK(output().enabled_stack_ids == std::vector<std::string>{lobby.toStdString()});
+    // A list changed here is saved whole.
+    CHECK(output().disabled_content_types == std::vector<std::string>{"image"});
+}
+
 TEST_CASE("An output's General tab has its short switches two across, its stacks in one list",
           "[ui][output-edit][general]")
 {
