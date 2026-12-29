@@ -26,6 +26,7 @@ using seventhslide::render::NdiSink;
 using seventhslide::render::ndi_default_source_name;
 using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_sanitize_source_name;
+using seventhslide::test::NdiTestReceiver;
 using seventhslide::test::ToneEngine;
 using seventhslide::test::own_source_name;
 using seventhslide::test::peak;
@@ -41,6 +42,66 @@ void require_ndi_runtime()
     if (!ndi_runtime_available()) {
         SKIP("no NDI runtime installed");
     }
+}
+
+/// What a receiver hears of a mixer that runs in bursts.
+struct BurstTake {
+    bool connected = false;
+    /// The latest a burst started, not counting time the one before it took.
+    std::chrono::steady_clock::duration lateness{};
+    /// Two seconds, from half a second after the first burst.
+    NdiTestReceiver::Audio heard;
+};
+
+BurstTake hear_bursts()
+{
+    BurstTake take;
+    ToneEngine tone;
+    auto& engine = tone.engine;
+
+    NdiSink sink;
+    sink.set_audio(&engine.mixer(), "out", true);
+    const QString name = own_source_name(QStringLiteral("BurstTest"));
+    REQUIRE(sink.start(name, QSize(320, 180)));
+    REQUIRE(sink.sending_audio());
+
+    NdiTestReceiver receiver;
+    REQUIRE(receiver.ready());
+    take.connected = receiver.connect(name.toStdString(), std::chrono::seconds(10));
+    if (!take.connected) {
+        return take;
+    }
+    // Silence so far: once it is heard, the receiver is connected.
+    (void)receiver.capture(audio::k_block_frames, std::chrono::seconds(10));
+
+    // The mixer as a busy Listen device drives it: four blocks at once every
+    // 40 ms, never one every 10 ms. Twice that to begin with, as a device
+    // fills its buffer: with less, NdiSink's own buffer comes within a
+    // hair of running dry before each burst, until it has settled.
+    std::atomic<bool> done{false};
+    std::thread clock([&] {
+        std::vector<float> listen(audio::k_block_frames * audio::k_channels);
+        auto due = std::chrono::steady_clock::now();
+        auto last_ended = due;
+        for (int blocks = 8;; blocks = 4) {
+            take.lateness = std::max(take.lateness,
+                                     std::chrono::steady_clock::now() - std::max(due, last_ended));
+            for (int i = 0; i < blocks; ++i) {
+                engine.render(listen.data(), audio::k_block_frames);
+            }
+            if (done) {
+                return;
+            }
+            last_ended = std::chrono::steady_clock::now();
+            due += std::chrono::milliseconds(40);
+            std::this_thread::sleep_until(due);
+        }
+    });
+    (void)receiver.capture(24000, std::chrono::seconds(10));
+    take.heard = receiver.capture(96000, std::chrono::seconds(10));
+    done = true;
+    clock.join();
+    return take;
 }
 
 }  // namespace
@@ -156,7 +217,7 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     REQUIRE(sink.start(name, QSize(320, 180)));
     REQUIRE(sink.sending_audio());
 
-    seventhslide::test::NdiTestReceiver receiver;
+    NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
     if (!receiver.connect(name.toStdString(), std::chrono::seconds(10))) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
@@ -197,46 +258,25 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
           "[render][ndi][live][audio]")
 {
     require_ndi_runtime();
-    // The mixer as a busy Listen device drives it: four blocks at once every
-    // 40 ms, never one every 10 ms.
-    ToneEngine tone;
-    auto& engine = tone.engine;
-
-    NdiSink sink;
-    sink.set_audio(&engine.mixer(), "out", true);
-    const QString name = own_source_name(QStringLiteral("BurstTest"));
-    REQUIRE(sink.start(name, QSize(320, 180)));
-    REQUIRE(sink.sending_audio());
-
-    std::atomic<bool> done{false};
-    std::thread clock([&] {
-        std::vector<float> listen(audio::k_block_frames * audio::k_channels);
-        auto next = std::chrono::steady_clock::now();
-        while (!done) {
-            for (int i = 0; i < 4; ++i) {
-                engine.render(listen.data(), audio::k_block_frames);
-            }
-            next += std::chrono::milliseconds(40);
-            std::this_thread::sleep_until(next);
+    // For some four seconds after the double first burst, the sink's buffer
+    // rides out bursts up to 20 ms late. A Mac makes them about 10 ms late,
+    // saving power, but a busy machine can hold one up for longer: that take
+    // is not judged.
+    BurstTake take;
+    int takes = 0;
+    do {
+        if (++takes > 5) {
+            SKIP("this machine is too busy: it ran the mixer "
+                 << std::chrono::duration_cast<std::chrono::milliseconds>(take.lateness).count()
+                 << " ms late");
         }
-    });
+        take = hear_bursts();
+        if (!take.connected) {
+            SKIP("this machine does not see its own NDI sources (mDNS)");
+        }
+    } while (take.lateness > std::chrono::milliseconds(15));
 
-    seventhslide::test::NdiTestReceiver receiver;
-    REQUIRE(receiver.ready());
-    const bool connected = receiver.connect(name.toStdString(), std::chrono::seconds(10));
-    seventhslide::test::NdiTestReceiver::Audio heard;
-    if (connected) {
-        // Past the start, while the buffer fills: then two seconds.
-        (void)receiver.capture(24000, std::chrono::seconds(10));
-        heard = receiver.capture(96000, std::chrono::seconds(10));
-    }
-    done = true;
-    clock.join();
-    sink.stop();
-    if (!connected) {
-        SKIP("this machine does not see its own NDI sources (mDNS)");
-    }
-
+    const auto& heard = take.heard;
     REQUIRE(heard.interleaved.size() >= 96000 * 2);
     // Block by block, each frame timed to follow the last exactly, as a
     // receiver plays it.
@@ -250,9 +290,10 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
         jumps += heard.timecodes[i] - heard.timecodes[i - 1] != length ? 1 : 0;
     }
     CHECK(jumps == 0);
-    // And the tone unbroken: no step larger than a 1 kHz sine at half scale
-    // makes between samples.
-    const float max_step = 0.5f * 2.0f * std::numbers::pi_v<float> * 1000.0f / 48000.0f * 1.1f;
+    // And the tone unbroken: no step larger than it makes between samples, at
+    // half scale.
+    const float max_step = 0.5f * 2.0f * std::numbers::pi_v<float>
+                           * static_cast<float>(seventhslide::test::k_tone_hz) / 48000.0f * 1.1f;
     int clicks = 0;
     for (std::size_t i = 2; i < heard.interleaved.size(); i += 2) {
         clicks += std::abs(heard.interleaved[i] - heard.interleaved[i - 2]) > max_step ? 1 : 0;
@@ -275,7 +316,7 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     REQUIRE(sink.start(name, QSize(1280, 720)));
     CHECK(sink.output_size() == QSize(640, 360));
 
-    seventhslide::test::NdiTestReceiver receiver;
+    NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
     if (!receiver.connect(name.toStdString(), std::chrono::seconds(10), true)) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
