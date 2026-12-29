@@ -2,7 +2,8 @@
 
 // A test's own NDI receiver, through the runtime the app loaded
 // (ndi_runtime.hpp): it finds a source on this machine and takes its sound and
-// pictures. And the tone a test sends, on a mixer of its own.
+// pictures. And what a test sends: a source name and a tone, on a mixer of its
+// own.
 
 #include "test_wait.hpp"
 
@@ -12,6 +13,8 @@
 #include <seventhslide/render/ndi_runtime.hpp>
 
 #include <QCoreApplication>
+#include <QString>
+#include <QUuid>
 
 #include <algorithm>
 #include <chrono>
@@ -24,6 +27,14 @@
 #include <vector>
 
 namespace seventhslide::test {
+
+/// A source name no other run has: a finder also sees the sources of other
+/// machines on the network, which may be running the same test.
+inline QString own_source_name(const QString& test)
+{
+    return QStringLiteral("SeventhSlide %1 %2")
+        .arg(test, QUuid::createUuid().toString(QUuid::Id128).first(8));
+}
 
 /// A 1 kHz sine, left at half scale and right at a quarter, so the two
 /// channels can be told apart at the far end.

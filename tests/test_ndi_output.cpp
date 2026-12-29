@@ -27,6 +27,7 @@ using seventhslide::render::ndi_default_source_name;
 using seventhslide::render::ndi_runtime_available;
 using seventhslide::render::ndi_sanitize_source_name;
 using seventhslide::test::ToneEngine;
+using seventhslide::test::own_source_name;
 using seventhslide::test::peak;
 using seventhslide::test::run_events_for;
 using seventhslide::test::wait_until;
@@ -151,12 +152,13 @@ TEST_CASE("NdiSink sends its output's mix as NDI audio", "[render][ndi][live][au
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
     REQUIRE_FALSE(sink.sending_audio());  // not live yet
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide AudioTest"), QSize(320, 180)));
+    const QString name = own_source_name(QStringLiteral("AudioTest"));
+    REQUIRE(sink.start(name, QSize(320, 180)));
     REQUIRE(sink.sending_audio());
 
     seventhslide::test::NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
-    if (!receiver.connect("SeventhSlide AudioTest", std::chrono::seconds(10))) {
+    if (!receiver.connect(name.toStdString(), std::chrono::seconds(10))) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     // A receiver's first frames can be from before it settled: take a second
@@ -202,7 +204,8 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
 
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide BurstTest"), QSize(320, 180)));
+    const QString name = own_source_name(QStringLiteral("BurstTest"));
+    REQUIRE(sink.start(name, QSize(320, 180)));
     REQUIRE(sink.sending_audio());
 
     std::atomic<bool> done{false};
@@ -220,7 +223,7 @@ TEST_CASE("NdiSink sends its sound evenly when the mixer runs in bursts",
 
     seventhslide::test::NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
-    const bool connected = receiver.connect("SeventhSlide BurstTest", std::chrono::seconds(10));
+    const bool connected = receiver.connect(name.toStdString(), std::chrono::seconds(10));
     seventhslide::test::NdiTestReceiver::Audio heard;
     if (connected) {
         // Past the start, while the buffer fills: then two seconds.
@@ -268,12 +271,13 @@ TEST_CASE("NdiSink sends its picture no taller than its limit, or its sound alon
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
     sink.set_max_height(360);
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide FormatTest"), QSize(1280, 720)));
+    const QString name = own_source_name(QStringLiteral("FormatTest"));
+    REQUIRE(sink.start(name, QSize(1280, 720)));
     CHECK(sink.output_size() == QSize(640, 360));
 
     seventhslide::test::NdiTestReceiver receiver;
     REQUIRE(receiver.ready());
-    if (!receiver.connect("SeventhSlide FormatTest", std::chrono::seconds(10), true)) {
+    if (!receiver.connect(name.toStdString(), std::chrono::seconds(10), true)) {
         SKIP("this machine does not see its own NDI sources (mDNS)");
     }
     // What arrives after a change has settled: what was in flight goes first.

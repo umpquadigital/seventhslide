@@ -22,6 +22,7 @@
 using seventhslide::render::NdiFinder;
 using seventhslide::render::NdiReceiver;
 using seventhslide::render::NdiSink;
+using seventhslide::test::own_source_name;
 using seventhslide::test::peak;
 using seventhslide::test::wait_until;
 
@@ -38,7 +39,8 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     engine.start_timer();
     NdiSink sink;
     sink.set_audio(&engine.mixer(), "out", true);
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide ReceiveTest"), QSize(320, 180)));
+    const QString sent_as = own_source_name(QStringLiteral("ReceiveTest"));
+    REQUIRE(sink.start(sent_as, QSize(320, 180)));
     sink.present(seventhslide::scene::share_frame(seventhslide::test::plain_frame(
         seventhslide::scene::SceneMode::Song, 320, 180, "#ff0000")));
 
@@ -49,7 +51,7 @@ TEST_CASE("NDI from this machine is found and received, picture and sound",
     const bool found = wait_until(
         [&] {
             for (const auto& s : finder.sources()) {
-                if (s.find("SeventhSlide ReceiveTest") != std::string::npos) {
+                if (s.find(sent_as.toStdString()) != std::string::npos) {
                     name = s;
                 }
             }
