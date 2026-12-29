@@ -6,6 +6,7 @@
 #include "live_source_list_model.hpp"
 #include "live_sources.hpp"
 #include "live_video_item.hpp"
+#include "ndi_test_receiver.hpp"
 #include "open_library.hpp"
 #include "pixel_compare.hpp"
 #include "row_values.hpp"
@@ -55,6 +56,7 @@ using seventhslide::test::centre;
 using seventhslide::test::FakeLiveReceivers;
 using seventhslide::test::map_with;
 using seventhslide::test::output_id;
+using seventhslide::test::own_source_name;
 using seventhslide::test::solid_image;
 using seventhslide::test::values_of;
 using seventhslide::test::wait_until;
@@ -1085,7 +1087,8 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
         SKIP("no NDI runtime that receives");
     }
     seventhslide::render::NdiSink sink;
-    REQUIRE(sink.start(QStringLiteral("SeventhSlide LiveTest"), QSize(320, 180)));
+    const QString sent_as = own_source_name(QStringLiteral("LiveTest"));
+    REQUIRE(sink.start(sent_as, QSize(320, 180)));
     seventhslide::scene::SceneFrame green;
     green.canvas_width = 320;
     green.canvas_height = 180;
@@ -1100,7 +1103,7 @@ TEST_CASE("NDI from this machine plays live on the outputs", "[app][live][ndi][r
     (void)wait_until([&] {
         for (const auto& v : facade.liveLibrary()->sources()) {
             const auto n = v.toMap().value(QStringLiteral("name")).toString();
-            if (n.contains(QStringLiteral("SeventhSlide LiveTest"))) {
+            if (n.contains(sent_as)) {
                 name = n;
             }
         }
