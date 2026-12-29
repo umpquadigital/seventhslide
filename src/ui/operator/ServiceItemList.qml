@@ -29,7 +29,7 @@ ListView {
         // deleted.
         const picked = itemList.panel.itemSelection
         picked.rowsChanged()
-        picked.set(picked.keys.filter(k => picked.rowOfKey(k) >= 0))
+        picked.set(picked.keys.filter(k => picked.rowOfKey(k) >= 0), picked.current)
     }
     /// Row ``row`` is folded away in a collapsed section.
     function folded(row) {
@@ -106,6 +106,8 @@ ListView {
             ghost: itemList.ghost
         }
         readonly property bool dragActive: itemList.reorder.active
+        /// The item whose row the last press was on; null for a section's arrow.
+        property var pressedId: null
         // The rest of the ghost's face, and how many rows go with it.
         property bool dragIsDivider: false
         property bool dragIsLive: false
@@ -375,6 +377,9 @@ ListView {
                     cursorShape: row.isDivider ? Qt.ArrowCursor : Qt.PointingHandCursor
                     preventStealing: true
                     property bool dragging: false
+                    /// The last press on a row was on this one: a double click
+                    /// that began on an arrow or on another row sends nothing.
+                    property bool pressedAgain: false
                     property real pressContentY: 0
                     property real pressLocalX: 0
                     property real pressLocalY: 0
@@ -387,12 +392,16 @@ ListView {
                         rowDrag.pressLocalY = mouse.y
                         rowDrag.pressContentY =
                                 rowDrag.mapToItem(itemList.contentItem, mouse.x, mouse.y).y
-                        itemList.panel.itemSelection.press(row.itemId, mouse.modifiers)
-                        if (row.isDivider && mouse.x < 28) {
+                        const onArrow = row.isDivider && mouse.x < 28
+                        rowDrag.pressedAgain = !onArrow && itemList.pressedId === row.itemId
+                        itemList.pressedId = onArrow ? null : row.itemId
+                        // An arrow opens or shuts its section, and selects nothing.
+                        if (onArrow) {
                             itemList.toggleSection(row.itemId)
                             itemList.reorder.from = -1
                             return
                         }
+                        itemList.panel.itemSelection.press(row.itemId, mouse.modifiers)
                         itemList.currentIndex = row.itemIndex
                         itemList.reorder.press(row.itemIndex)
                     }
@@ -446,6 +455,8 @@ ListView {
                         itemList.currentIndex = -1
                     }
                     onDoubleClicked: function (mouse) {
+                        if (!rowDrag.pressedAgain)
+                            return
                         itemList.panel.itemSelection.selectOnly(row.itemId)
                         itemList.panel.show.live.selectServiceItem(
                             row.itemIndex, !!(mouse.modifiers & Qt.ShiftModifier))
