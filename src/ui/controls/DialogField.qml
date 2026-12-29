@@ -48,6 +48,8 @@ Rectangle {
     property alias horizontalAlignment: input.horizontalAlignment
     /// Whether the caret is in the field.
     readonly property alias inputFocused: input.activeFocus
+    /// What the field shows: ``text``, or what is typed over it.
+    readonly property alias typed: input.text
     /// What is typed is not the caller's ``text`` (yet).
     readonly property bool uncommitted: input.text !== field.text
     signal edited(string value)
