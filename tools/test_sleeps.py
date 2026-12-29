@@ -90,7 +90,7 @@ ALLOWED = {
     "tests/test_ui_song_editor.cpp": (38, UI_SETTLES),
     "tests/test_ui_unified_controls.cpp": (2, UI_SETTLES),
     "tests/test_ui_view_reads.cpp": (11, UI_SETTLES),
-    "tests/test_video_player.cpp": (4, "a beat between timed calls, a settle, and a failing or destroyed player left alone"),
+    "tests/test_video_player.cpp": (5, "a beat between timed calls, each moment of an opening, a settle, and a failing or destroyed player left alone"),
     "tests/test_video_with_sound.cpp": (4, "play over which picture and sound must stay in step, and the ticks between"),
     "tests/test_webengine.cpp": (5, "what Chromium must not draw or read, and a sound that must hold its level"),
     "tests/ui_shots.cpp": (10, "run by hand: frames let draw before a shot is taken"),
