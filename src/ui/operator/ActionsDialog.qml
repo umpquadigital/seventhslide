@@ -6,20 +6,23 @@ import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
-// item or section, or clears a stack.
+// item or section, clears a stack, or works a timer.
 AppDialog {
     id: root
 
     required property ShowConsole show
     property var itemId: -1
-    /// The actions as edited: ``[{kind: "play" | "clear", target}]``, either
-    /// "" until chosen.
+    /// The actions as edited: ``[{kind, target}]``, kind one of ``kinds``,
+    /// either "" until chosen.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
     readonly property int kindW: 130
     readonly property var kinds: [{ value: "play", label: qsTr("Play") },
-                                  { value: "clear", label: qsTr("Clear") }]
+                                  { value: "clear", label: qsTr("Clear") },
+                                  { value: "start_timer", label: qsTr("Start timer") },
+                                  { value: "pause_timer", label: qsTr("Pause timer") },
+                                  { value: "reset_timer", label: qsTr("Reset timer") }]
     /// What each kind can name, as OptionField lists it.
     property var targets: ({})
 
@@ -37,13 +40,21 @@ AppDialog {
         if (!found.actions)
             return
         root.itemId = which
+        const timers = found.timers.map(timer => ({
+            value: timer.id,
+            label: timer.ofService ? qsTr("%1 (service)").arg(timer.name) : timer.name,
+            icon: "timer"
+        }))
         root.targets = {
             play: found.rows.map(row => ({
                 value: row.id,
                 label: row.number > 0 ? qsTr("%1. %2").arg(row.number).arg(row.title) : row.title,
                 icon: ContentTypes.of(row.itemType)?.icon ?? row.itemType
             })),
-            clear: found.stacks.map(stack => ({ value: stack.id, label: stack.name, icon: stack.icon }))
+            clear: found.stacks.map(stack => ({ value: stack.id, label: stack.name, icon: stack.icon })),
+            start_timer: timers,
+            pause_timer: timers,
+            reset_timer: timers
         }
         root.draft = found.actions
         root.picked = root.draft.length ? 0 : -1
@@ -126,7 +137,7 @@ AppDialog {
                 TableGroove {}
                 TableColumnHead {
                     Layout.fillWidth: true
-                    label: qsTr("Item or stack")
+                    label: qsTr("Item, stack or timer")
                 }
             }
 
@@ -164,8 +175,9 @@ AppDialog {
                         emptyText: qsTr("Choose…")
                         onPressed: root.picked = line.index
                         onPicked: function (kind) {
-                            if (kind !== line.kind)
-                                root.change(line.index, { kind: kind, target: "" })
+                            // From one kind of timer action to another, the timer stays.
+                            const same = root.targets[kind] === root.targets[line.kind]
+                            root.change(line.index, { kind: kind, target: same ? line.action.target : "" })
                         }
                     }
                     TableGroove {}
@@ -174,11 +186,13 @@ AppDialog {
                         Layout.fillWidth: true
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
-                        accessibleName: qsTr("Item or stack")
+                        accessibleName: qsTr("Item, stack or timer")
                         options: root.targets[line.kind] ?? []
                         value: line.action.target
                         emptyText: line.kind === "play" ? qsTr("Choose an item…")
-                                 : line.kind === "clear" ? qsTr("Choose a stack…") : ""
+                                 : line.kind === "clear" ? qsTr("Choose a stack…")
+                                 : line.kind === "" ? ""
+                                 : options.length ? qsTr("Choose a timer…") : qsTr("No timers to choose")
                         onPressed: root.picked = line.index
                         onPicked: function (target) {
                             root.change(line.index, { kind: line.kind, target: target })

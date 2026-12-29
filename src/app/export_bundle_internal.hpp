@@ -70,8 +70,9 @@ struct PackageJob : BundleJob {
     std::vector<model::ServiceItem> rows;
     std::map<std::string, std::string, std::less<>> stack_names;
     model::Service service;
-    /// The service's own.
+    /// The service's own, and the library's.
     std::vector<model::Timer> timers;
+    std::vector<model::Timer> library_timers;
 };
 
 /// Every file ``doc`` names, found, into ``media``; the sync places of those

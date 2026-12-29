@@ -270,10 +270,13 @@ void ShowEngine::on_clock_tick()
     }
 }
 
-void ShowEngine::set_clock_timers(std::shared_ptr<const scene::ClockTimers> timers)
+void ShowEngine::set_timers(std::shared_ptr<const session::TimerBoard> timers)
 {
-    session_.set_clock_timers(std::move(timers));
-    on_clock_tick();
+    session_.set_timers(std::move(timers));
+    // All that changed with them is presented together.
+    if (!present_queued_) {
+        on_clock_tick();
+    }
 }
 
 void ShowEngine::present()

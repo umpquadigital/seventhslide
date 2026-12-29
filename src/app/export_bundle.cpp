@@ -39,6 +39,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace seventhslide::app {
@@ -356,11 +357,19 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
     for (std::size_t r = 0; r < rundown.rows.size(); ++r) {
         for (const auto& action : actions_of[r]) {
             if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
-                rundown.rows[r].actions.push_back(
-                    {.stack_id = clear->stack_id, .stack_name = stack_name(clear->stack_id)});
-            } else if (const auto it = place_of.find(std::get<model::PlayAction>(action).item_id);
-                       it != place_of.end()) {
-                rundown.rows[r].actions.push_back({.play = it->second});
+                rundown.rows[r].actions.emplace_back(
+                    exchange::RowClear{clear->stack_id, stack_name(clear->stack_id)});
+            } else if (const auto* play = std::get_if<model::PlayAction>(&action)) {
+                if (const auto it = place_of.find(play->item_id); it != place_of.end()) {
+                    rundown.rows[r].actions.emplace_back(exchange::RowPlay{it->second});
+                }
+            } else if (const auto* works = std::get_if<model::TimerAction>(&action)) {
+                for (const auto* timers : {&job.timers, &job.library_timers}) {
+                    if (const auto* timer = util::find_by(*timers, works->timer_uid, &model::Timer::uid)) {
+                        rundown.rows[r].actions.emplace_back(
+                            exchange::RowTimer{works->work, timer->name, timer->service_id.has_value()});
+                    }
+                }
             }
         }
     }

@@ -1279,6 +1279,7 @@ try {
         themeMap.isValid() && !themeMap.isNull() ? to_json(themeMap) : service->theme_map);
     job->service = *service;
     job->timers = db::TimerRepository(*db).list(serviceId);
+    job->library_timers = db::TimerRepository(*db).list(std::nullopt);
     job->rows = repo->list_items(serviceId);
     if (job->rows.empty()) {
         return refuse(tr("This service has nothing in it to export."));

@@ -50,6 +50,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace fs = std::filesystem;
 
@@ -448,6 +449,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     // Fades on its output, and on one the library no longer has.
     services->set_service_audio_fades(service_id, {{"src-main", {{"fade_in_ms", 500}}},
                                                    {"gone", {{"overlap_ms", 100}}}});
+    std::vector<std::string> timer_uids;
     // Its own timers go with it, and the library's do not. Two of one name can
     // come of two computers' edits: a clock finds the first.
     {
@@ -455,16 +457,22 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         for (auto timer : {model::Timer{.service_id = service_id, .name = "Sermon", .length_s = 2100},
                            model::Timer{.service_id = service_id, .name = "Welcome",
                                         .kind = model::TimerKind::Elapsed, .limit_s = 180},
-                           model::Timer{.service_id = service_id, .name = "sermon"}, model::Timer{.name = "Doors"}}) {
+                           model::Timer{.service_id = service_id, .name = "sermon"}, model::Timer{.name = "Doors"},
+                           model::Timer{.name = "Break"}}) {
             (void)timers.create(timer);
+            timer_uids.push_back(timer.uid);
         }
     }
     // The song plays the video, and clears a stack each library has and one
-    // that only this one does.
+    // that only this one does. It works the service's timer, and one of the
+    // library's that the other library has too and one it has not.
     {
         auto item = *services->get_item(song_row);
         model::set_actions(item, {model::PlayAction{video_row}, model::ClearAction{std::string(model::k_default_stack_id)},
-                                  model::ClearAction{"lyrics"}});
+                                  model::ClearAction{"lyrics"},
+                                  model::TimerAction{model::TimerWork::Start, timer_uids[0]},
+                                  model::TimerAction{model::TimerWork::Pause, timer_uids[3]},
+                                  model::TimerAction{model::TimerWork::Reset, timer_uids[4]}});
         services->replace_item_data(song_row, item.data);
     }
 
@@ -485,9 +493,12 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         const auto& rows = opened->rundown->rows;
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
-        REQUIRE(rows[0].actions.size() == 3);
-        CHECK(rows[0].actions[0].play == 4);
-        CHECK(rows[0].actions[1].stack_id == model::k_default_stack_id);
+        namespace ex = seventhslide::exchange;
+        REQUIRE(rows[0].actions.size() == 6);
+        CHECK(rows[0].actions[0] == ex::RowAction{ex::RowPlay{4}});
+        CHECK(std::get<ex::RowClear>(rows[0].actions[1]).stack_id == model::k_default_stack_id);
+        CHECK(rows[0].actions[3] == ex::RowAction{ex::RowTimer{model::TimerWork::Start, "Sermon", true}});
+        CHECK(rows[0].actions[5] == ex::RowAction{ex::RowTimer{model::TimerWork::Reset, "Break", false}});
         CHECK(rows[0].stack_id == "lyrics");
         CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
         CHECK(opened->package->find(rows[4].file) != nullptr);
@@ -500,6 +511,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     }
 
     MediaFacade to;
+    model::Timer doors{.name = " doors"};
+    (void)seventhslide::db::TimerRepository(*to.open_library().database()).create(doors);
+    to.timers()->refresh();
     to.set_outputs({output(to, "dst-hd", "Projector", 1280, 720)});
     auto& import = *to.freeformImport();
     const auto summary = read_ok(import, file);
@@ -528,7 +542,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK(timers[0].toMap().value(QStringLiteral("lengthS")) == 2100);
     CHECK(timers[1].toMap().value(QStringLiteral("name")) == QStringLiteral("Welcome"));
     CHECK(timers[1].toMap().value(QStringLiteral("limitS")) == 180);
-    CHECK(to.timers()->globalFields().isEmpty());
+    CHECK(to.timers()->globalFields().size() == 1);
     const auto rows = to.service_repo()->list_items(imported_id);
     REQUIRE(rows.size() == 7);
     CHECK(rows[0].kind() == model::ContentKind::Freeform);
@@ -543,7 +557,13 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
     CHECK_FALSE(rows[0].data.contains("stack_id"));
     CHECK(model::actions_of(rows[0])
           == std::vector<model::Action>{model::PlayAction{*rows[4].item_id},
-                                        model::ClearAction{std::string(model::k_default_stack_id)}});
+                                        model::ClearAction{std::string(model::k_default_stack_id)},
+                                        model::TimerAction{model::TimerWork::Start,
+                                                           timers[0].toMap()
+                                                               .value(QStringLiteral("uid"))
+                                                               .toString()
+                                                               .toStdString()},
+                                        model::TimerAction{model::TimerWork::Pause, doors.uid}});
     CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
 
     // The video is the library's, in a folder named for the service.

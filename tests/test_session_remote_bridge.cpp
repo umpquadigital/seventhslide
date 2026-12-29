@@ -3152,7 +3152,13 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
     };
     const nlohmann::json play_reading{{"play", reading}};
     REQUIRE(act({{{"clear", lower}}, play_reading}));
-    const nlohmann::json kept = {{{"play", nullptr}, {"clear", lower}}, {{"play", reading}, {"clear", nullptr}}};
+    const auto listed = [](const char* kind, const std::string& id) {
+        nlohmann::json action{{"play", nullptr}, {"clear", nullptr}, {"startTimer", nullptr},
+                              {"pauseTimer", nullptr}, {"resetTimer", nullptr}};
+        action[kind] = id;
+        return action;
+    };
+    const nlohmann::json kept = {listed("clear", lower), listed("play", reading)};
     CHECK(fx.items()[0]["actions"] == kept);
     // One on its own stack, or that names nothing here, or not one thing.
     CHECK_FALSE(act({play_reading, {{"play", picture}}}));
@@ -3168,6 +3174,28 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
     CHECK(fx.items()[0]["actions"] == kept);
     REQUIRE(act(nlohmann::json::array()));
     CHECK(fx.items()[0]["actions"].empty());
+
+    // On a timer: the library's or the open service's, but none that counts to
+    // a time.
+    const auto timer = [&fx](nlohmann::json args) {
+        return fx.bridge.answer(Command::TimerCreate, args)["timer"].get<std::string>();
+    };
+    const auto doors = timer({{"name", "Doors"}, {"kind", "countdown"}});
+    const auto sermon = timer({{"name", "Sermon"}, {"kind", "elapsed"}, {"service", fx.uids.service}});
+    const auto noon = timer({{"name", "Noon"}, {"kind", "countdown_to"}});
+    REQUIRE(act({{{"resetTimer", sermon}}, {{"startTimer", sermon}}, {{"pauseTimer", doors}}}));
+    const nlohmann::json works = {listed("resetTimer", sermon), listed("startTimer", sermon),
+                                  listed("pauseTimer", doors)};
+    CHECK(fx.items()[0]["actions"] == works);
+    CHECK_FALSE(act({{{"startTimer", noon}}}));
+    CHECK_FALSE(act({{{"startTimer", k_unknown_uid}}}));
+    CHECK_FALSE(act({{{"startTimer", doors}, {"resetTimer", doors}}}));
+    CHECK_FALSE(act({{{"startTimer", doors}, {"clear", lower}}}));
+    CHECK(fx.items()[0]["actions"] == works);
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    CHECK(row_where(fx.bridge.section(Section::Timers)["service"], "id", sermon)["state"] == "running");
+    REQUIRE(fx.run(Command::TimerDelete, {{"timer", sermon}}));
+    CHECK(fx.items()[0]["actions"] == nlohmann::json::array({listed("pauseTimer", doors)}));
 
     // Back to its type's stack.
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
@@ -4363,7 +4391,7 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
 
     REQUIRE(fx.run(Command::MessageSend, {{"text", "Please stand"}}));
     nlohmann::json timer{{"name", "Sermon"}, {"kind", "elapsed"}, {"limitSec", 1800}};
-    REQUIRE(fx.run(Command::TimerCreate, timer));
+    const auto sermon = fx.bridge.answer(Command::TimerCreate, timer)["timer"];
     timer["service"] = fx.uids.service;
     REQUIRE(fx.run(Command::TimerCreate, timer));
 
@@ -4372,7 +4400,9 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     const auto reading = fx.item_id("John 3:16-17");
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", lower}}));
     REQUIRE(fx.run(Command::RundownSetActions,
-                   {{"item", grace}, {"actions", {{{"clear", lower}}, {{"play", reading}}}}}));
+                   {{"item", grace},
+                    {"actions", {{{"clear", lower}}, {{"play", reading}}, {{"startTimer", sermon}},
+                                 {{"pauseTimer", sermon}}, {{"resetTimer", sermon}}}}}));
     const std::string main = fx.facade.library_show().session().focused_stack_id();
     REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
 

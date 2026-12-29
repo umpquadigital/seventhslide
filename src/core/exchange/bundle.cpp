@@ -1,6 +1,7 @@
 #include "seventhslide/exchange/bundle.hpp"
 
 #include "seventhslide/model/audio_fades.hpp"
+#include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
 #include "exchange_internal.hpp"
@@ -445,9 +446,16 @@ json to_json(const Rundown& r)
             j["stack"] = {{"id", row.stack_id}, {"name", row.stack_name}};
         }
         for (const auto& action : row.actions) {
-            j["actions"].push_back(
-                action.play ? json{{"play", *action.play}}
-                            : json{{"clear", {{"id", action.stack_id}, {"name", action.stack_name}}}});
+            json out;
+            if (const auto* play = std::get_if<RowPlay>(&action)) {
+                out["play"] = play->row;
+            } else if (const auto* clear = std::get_if<RowClear>(&action)) {
+                out["clear"] = {{"id", clear->stack_id}, {"name", clear->stack_name}};
+            } else if (const auto* timer = std::get_if<RowTimer>(&action)) {
+                out[std::string(util::name_of(model::k_timer_works, timer->work))] = {{"name", timer->name},
+                                                                                     {"service", timer->of_service}};
+            }
+            j["actions"].push_back(std::move(out));
         }
         rows.push_back(std::move(j));
     }
@@ -571,18 +579,31 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
             read_stack(*stack, row.stack_id, row.stack_name);
         }
         for (const auto& v : f.list("actions")) {
+            // One of a kind not known here is passed over.
             Fields a(v);
-            RowAction action;
             if (const json* stack = a.object("clear")) {
-                read_stack(*stack, action.stack_id, action.stack_name);
+                RowClear clear;
+                read_stack(*stack, clear.stack_id, clear.stack_name);
+                row.actions.emplace_back(std::move(clear));
+            } else if (v.contains("play")) {
+                const RowPlay play{static_cast<std::size_t>(a.number("play", 0, static_cast<int>(rows.size()) - 1))};
+                if (play.row != r.rows.size()) {
+                    row.actions.emplace_back(play);
+                }
             } else {
-                action.play = static_cast<std::size_t>(a.number("play", 0, static_cast<int>(rows.size()) - 1));
+                for (const auto& [work, name] : model::k_timer_works) {
+                    if (const json* timer = a.object(std::string(name).c_str())) {
+                        Fields t(*timer);
+                        row.actions.emplace_back(RowTimer{work, t.label("name"), t.flag("service")});
+                        if (!t.ok()) {
+                            f.fail();
+                        }
+                        break;
+                    }
+                }
             }
             if (!a.ok()) {
                 f.fail();
-            }
-            if (action.play != r.rows.size()) {
-                row.actions.push_back(std::move(action));
             }
         }
         if (!f.ok()) {

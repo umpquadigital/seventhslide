@@ -6,6 +6,7 @@
 #include "row_values.hpp"
 #include "rundown_adds.hpp"
 #include "songbook_list_model.hpp"
+#include "timers_controller.hpp"
 #include "operator_ui.hpp"
 #include "qvariant_json.hpp"
 #include "facade_all.hpp"
@@ -1041,6 +1042,10 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     const auto& rows = show.session().service_items();
     const auto welcome = QVariant::fromValue<qint64>(*rows[0].item_id);
     const auto music = QString::number(*rows[1].item_id);
+    auto fields = facade.timers()->newFields();
+    fields[QStringLiteral("name")] = QStringLiteral("Sermon");
+    REQUIRE(facade.timers()->keepTimer(fields).isEmpty());
+    const auto timer = facade.timers()->globalFields().front().toMap().value(QStringLiteral("uid")).toString();
 
     OperatorUi ui(facade);
     REQUIRE(ui.find_component("ServicePanel") != nullptr);
@@ -1062,6 +1067,15 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     call(dialog, "submit");
     CHECK(seventhslide::model::actions_of(rows[0])
           == std::vector<seventhslide::model::Action>{seventhslide::model::PlayAction{*rows[1].item_id}});
+
+    open();
+    choose("start_timer", {});
+    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
+    choose("start_timer", timer);
+    call(dialog, "submit");
+    CHECK(seventhslide::model::actions_of(rows[0])
+          == std::vector<seventhslide::model::Action>{seventhslide::model::TimerAction{
+              seventhslide::model::TimerWork::Start, timer.toStdString()}});
 
     open();
     call(dialog, "removePicked");

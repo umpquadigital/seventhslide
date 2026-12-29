@@ -15,9 +15,11 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 
 #include <QDateTime>
 #include <QSqlQuery>
@@ -128,9 +130,12 @@ std::optional<std::int64_t> ServiceRepository::duplicate_service(std::int64_t id
     set_service_audio_fades(copy, from->audio_fades);
     // The clocks on its slides look for them by name.
     TimerRepository timers(db_);
+    std::unordered_map<std::string, std::string> timer_copy_of;  // by uid
     for (auto timer : timers.list(id)) {
+        const auto uid = timer.uid;
         timer.service_id = copy;
         (void)timers.create(timer);
+        timer_copy_of.emplace(uid, timer.uid);
     }
 
     auto items = list_items(id);
@@ -140,12 +145,24 @@ std::optional<std::int64_t> ServiceRepository::duplicate_service(std::int64_t id
             copy_of.emplace(*item.item_id, add_item(copy, item.item_type, item.data));
         }
     }
-    // Actions name rows by id: the copy's name the copy's own.
+    // The copy's actions name the copy's own rows and timers.
+    const auto repoint = [&](model::Action& action) {
+        if (auto* play = std::get_if<model::PlayAction>(&action)) {
+            const auto it = copy_of.find(play->item_id);
+            if (it == copy_of.end()) {
+                return false;
+            }
+            play->item_id = it->second;
+        } else if (auto* timer = std::get_if<model::TimerAction>(&action)) {
+            // One of the library's own is the same for both.
+            if (const auto it = timer_copy_of.find(timer->timer_uid); it != timer_copy_of.end()) {
+                timer->timer_uid = it->second;
+            }
+        }
+        return true;
+    };
     for (auto& item : items) {
-        const bool repointed = model::repoint_plays(item, [&](std::int64_t row) {
-            const auto it = copy_of.find(row);
-            return it != copy_of.end() ? std::optional(it->second) : std::nullopt;
-        });
+        const bool repointed = model::edit_actions(item, repoint);
         if (item.item_id && repointed) {
             replace_item_data(copy_of.at(*item.item_id), item.data);
         }
@@ -245,8 +262,9 @@ bool ServiceRepository::remove_items(const std::vector<std::int64_t>& item_ids)
         "forget the items", [&going](nlohmann::json& data) {
             model::ServiceItem row;
             row.data = std::move(data);
-            const bool played_one = model::repoint_plays(row, [&going](std::int64_t id) {
-                return going.contains(id) ? std::nullopt : std::optional(id);
+            const bool played_one = model::edit_actions(row, [&going](const model::Action& action) {
+                const auto* play = std::get_if<model::PlayAction>(&action);
+                return play == nullptr || !going.contains(play->item_id);
             });
             data = std::move(row.data);
             return played_one;

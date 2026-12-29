@@ -102,6 +102,11 @@ public:
     [[nodiscard]] std::optional<scene::ClockReading> read_clock(const canvas::ClockTimer& clock,
                                                                 std::int64_t now_ms) const override;
 
+    /// Whether an action of the open service (model::TimerAction) can work
+    /// timer ``uid``: the library's own or that service's, and not one that
+    /// counts to a time.
+    [[nodiscard]] bool takes_actions(std::string_view uid) const;
+
     // Each is false when it changes nothing: no such timer, one that counts to
     // a time (which nobody works), or one already so.
 

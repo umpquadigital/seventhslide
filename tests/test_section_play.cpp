@@ -16,10 +16,14 @@
 #include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/section_play.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/session/timer_board.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <QDateTime>
+
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -414,6 +418,25 @@ TEST_CASE("A divider's actions run once, as its section begins, before its first
     // A divider cannot clear its own first item away.
     REQUIRE(show.start(7));
     CHECK(show.on(show.main) == 8);
+}
+
+TEST_CASE("A divider asks for a timer once, and its item each time round", "[session][section][actions][timers]")
+{
+    using seventhslide::model::TimerAction;
+    using seventhslide::model::TimerWork;
+    using Asked = std::vector<TimerAction>;
+    Show show;
+    seventhslide::session::TimerBoard board;
+    (void)board.set_timers({{.uid = "a", .name = "Sermon"}}, QDateTime::currentDateTime());
+    show.session.set_timers(std::make_shared<const seventhslide::session::TimerBoard>(board));
+    const TimerAction start{TimerWork::Start, "a"};
+    const TimerAction reset{TimerWork::Reset, "a"};
+    show.open({with(divider(1, {.loop = true}), {start}), with(song(2, 1), {reset}), song(3, 1)});
+    REQUIRE(show.start(1));
+    CHECK(show.session.take_timers_asked() == Asked{start, reset});
+    show.drive(16 * k_second);
+    REQUIRE(show.on(show.main) == 2);
+    CHECK(show.session.take_timers_asked() == Asked{reset});
 }
 
 TEST_CASE("What a divider's action played in its own section is not played again", "[session][section][actions]")

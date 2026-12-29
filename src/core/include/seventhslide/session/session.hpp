@@ -14,6 +14,7 @@
 #include "seventhslide/scene/scene_frame.hpp"
 #include "seventhslide/session/auto_advance.hpp"
 #include "seventhslide/session/stack_runtime.hpp"
+#include "seventhslide/session/timer_board.hpp"
 #include "seventhslide/theme/theme_picks.hpp"
 
 #include <nlohmann/json.hpp>
@@ -179,16 +180,16 @@ public:
                                              std::string_view stack_id,
                                              Land land = Land::Cue);
     /// Whether ``item`` can have ``action``: the row or stack it names exists,
-    /// and is neither ``item`` itself nor on its stack. A divider is on no
-    /// stack.
+    /// and is neither ``item`` itself nor on its stack, or the timer it names
+    /// takes actions (``TimerBoard::takes_actions``). A divider is on no stack.
     [[nodiscard]] bool takes_action(const model::ServiceItem& item, const model::Action& action) const;
     /// Run ``item``'s actions, in order, and return the items they played.
     /// Those on ``own_stack``, where ``item`` went live, are passed over. What
     /// an action plays goes live on its own stack, its own actions not run and
     /// the operator's focus and the selected row left alone. Where it already
     /// shows it carries on, but media that is paused or ended plays, unless it
-    /// waits for Play. ``land`` is how ``item`` went live. A section is only
-    /// asked for (``take_sections_asked``).
+    /// waits for Play. ``land`` is how ``item`` went live. Sections and timers
+    /// are only asked for (``take_sections_asked``, ``take_timers_asked``).
     std::vector<std::int64_t> run_actions(const model::ServiceItem& item,
                                           std::string_view own_stack,
                                           Land land);
@@ -197,6 +198,9 @@ public:
     /// Take the dividers whose sections actions asked for, in order.
     /// SectionPlay plays them.
     [[nodiscard]] std::vector<std::int64_t> take_sections_asked();
+    /// Take the work on timers that actions asked for, in order. The timers'
+    /// owner does it (TimersController), once the change is done.
+    [[nodiscard]] std::vector<model::TimerAction> take_timers_asked();
     /// Patch a rundown row's snapshot blob without clearing live stacks.
     void patch_service_item_data(std::int64_t item_id, nlohmann::json data);
     /// The open service has another id now: a sync took it out and brought it
@@ -422,13 +426,11 @@ public:
 
     [[nodiscard]] bool has_build() const noexcept;
 
-    /// The timers its frames' clocks read from here on (null for none).
-    /// Every frame gets the latest, a frozen one's too, so a held clock is
-    /// not left counting a timer since stopped.
-    void set_clock_timers(std::shared_ptr<const scene::ClockTimers> timers) noexcept
-    {
-        clock_timers_ = std::move(timers);
-    }
+    /// The timers its frames' clocks read, and its actions can work, from here
+    /// on (null for none). Every frame gets the latest, a frozen one's too, so
+    /// a held clock is not left counting a timer since stopped.
+    void set_timers(std::shared_ptr<const TimerBoard> timers) noexcept { timers_ = std::move(timers); }
+    [[nodiscard]] const TimerBoard* timers() const noexcept { return timers_.get(); }
 
     /// What every output shows: its stacks composited, blank and freeze
     /// applied. One frame per output, an empty one when nothing is live.
@@ -556,6 +558,7 @@ private:
     std::string service_stack_id_;
     std::string armed_send_to_;
     std::vector<std::int64_t> sections_asked_;
+    std::vector<model::TimerAction> timers_asked_;
     PlayerFor player_for_;
 
     /// By output id.
@@ -567,7 +570,7 @@ private:
     /// What each frozen output keeps showing, by output id.
     std::map<std::string, std::vector<scene::SceneFrame>, std::less<>> output_holds_;
 
-    std::shared_ptr<const scene::ClockTimers> clock_timers_;
+    std::shared_ptr<const TimerBoard> timers_;
     std::optional<std::int64_t> service_id_;
     theme::OutputThemeMap service_themes_;
     nlohmann::json service_audio_fades_ = nlohmann::json::object();

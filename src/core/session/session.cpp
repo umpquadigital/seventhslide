@@ -131,6 +131,9 @@ std::string Session::planned_stack_of(const model::ServiceItem& item) const
 
 bool Session::takes_action(const model::ServiceItem& item, const model::Action& action) const
 {
+    if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
+        return timers_ != nullptr && timers_->takes_actions(timer->timer_uid);
+    }
     if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
         if (find_stack(clear->stack_id) == nullptr) {
             return false;
@@ -146,6 +149,9 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
 
 bool Session::action_changes(const model::Action& action, std::string_view stack_id) const
 {
+    if (std::holds_alternative<model::TimerAction>(action)) {
+        return false;
+    }
     if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
         return clear->stack_id == stack_id;
     }
@@ -171,6 +177,10 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
             (void)clear_stack(clear->stack_id);
             continue;
         }
+        if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
+            timers_asked_.push_back(*timer);
+            continue;
+        }
         const auto id = std::get<model::PlayAction>(action).item_id;
         const auto& played = *find_service_item(id);
         if (played.item_type == model::k_item_type_divider) {
@@ -193,6 +203,11 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
 std::vector<std::int64_t> Session::take_sections_asked()
 {
     return std::exchange(sections_asked_, {});
+}
+
+std::vector<model::TimerAction> Session::take_timers_asked()
+{
+    return std::exchange(timers_asked_, {});
 }
 
 Stack& Session::stack_or_focused(std::string_view stack_id)
@@ -405,6 +420,7 @@ void Session::open_service(std::optional<std::int64_t> service_id,
     service_themes_ = std::move(service_themes);
     service_items_ = std::move(items);
     sections_asked_.clear();
+    timers_asked_.clear();
     clear_all_stacks();
     focused_stack_id_ = stacks_.back().id();
 }
@@ -1021,7 +1037,7 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc,
         auto& layer = layers[i];
         // A held layer may predate a rename.
         layer.output_name = oc.name;
-        layer.clock_timers = clock_timers_;
+        layer.clock_timers = timers_;
         if (frozen) {
             layer.is_frozen = true;
         }
@@ -1119,7 +1135,7 @@ std::optional<scene::SceneFrame> Session::scene_frame_at(const Slot& slot,
     }
     auto frame = st->scene_frame_at(build_context(), output_id, slide_index);
     if (frame) {
-        frame->clock_timers = clock_timers_;
+        frame->clock_timers = timers_;
     }
     return frame;
 }

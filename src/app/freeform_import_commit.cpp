@@ -477,19 +477,33 @@ private:
         return std::pair{std::move(type), std::move(data)};
     }
 
+    /// A timer's uid by its name (``db::timer_name_key``).
+    using TimerNames = std::map<QString, std::string>;
+
     /// Give the service made ``timers``, but one with no name or with that of
     /// one before it, which no clock could find.
-    void make_timers(const std::vector<model::Timer>& timers)
+    TimerNames make_timers(const std::vector<model::Timer>& timers)
     {
         db::TimerRepository repo(db_);
-        std::set<QString> names;
+        TimerNames made;
         for (auto timer : timers) {
             const auto name = db::timer_name_key(timer.name);
-            if (!name.isEmpty() && names.insert(name).second) {
+            if (!name.isEmpty() && !made.contains(name)) {
                 timer.service_id = service_id_;
                 (void)repo.create(timer);
+                made.emplace(name, timer.uid);
             }
         }
+        return made;
+    }
+
+    TimerNames library_timers()
+    {
+        TimerNames out;
+        for (const auto& timer : db::TimerRepository(db_).list(std::nullopt)) {
+            out.emplace(db::timer_name_key(timer.name), timer.uid);
+        }
+        return out;
     }
 
     void make_service()
@@ -510,7 +524,8 @@ private:
         if (!plan_.audio_fades.empty()) {
             services_.set_service_audio_fades(service_id_, plan_.audio_fades);
         }
-        make_timers(r.timers);
+        const auto own_timers = make_timers(r.timers);
+        const auto global_timers = library_timers();
         std::map<std::size_t, std::int64_t> row_id;  // place in the rundown -> the row made
         std::vector<json> data_of(r.rows.size());
         for (std::size_t at = 0; at < r.rows.size(); ++at) {
@@ -524,12 +539,19 @@ private:
         for (const auto& [at, id] : row_id) {
             std::vector<model::Action> actions;
             for (const auto& action : r.rows[at].actions) {
-                if (!action.play) {
-                    if (const auto* stack = stack_here(stacks_, action.stack_id, action.stack_name)) {
+                if (const auto* clear = std::get_if<exchange::RowClear>(&action)) {
+                    if (const auto* stack = stack_here(stacks_, clear->stack_id, clear->stack_name)) {
                         actions.emplace_back(model::ClearAction{stack->id});
                     }
-                } else if (const auto played = row_id.find(*action.play); played != row_id.end()) {
-                    actions.emplace_back(model::PlayAction{played->second});
+                } else if (const auto* play = std::get_if<exchange::RowPlay>(&action)) {
+                    if (const auto played = row_id.find(play->row); played != row_id.end()) {
+                        actions.emplace_back(model::PlayAction{played->second});
+                    }
+                } else if (const auto* works = std::get_if<exchange::RowTimer>(&action)) {
+                    const auto& timers = works->of_service ? own_timers : global_timers;
+                    if (const auto timer = timers.find(db::timer_name_key(works->name)); timer != timers.end()) {
+                        actions.emplace_back(model::TimerAction{works->work, timer->second});
+                    }
                 }
             }
             if (!actions.empty()) {

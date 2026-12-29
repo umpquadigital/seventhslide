@@ -15,6 +15,13 @@ std::vector<Action> actions_of(const ServiceItem& item)
             out.emplace_back(PlayAction{played->get<std::int64_t>()});
         } else if (auto stack = json::str_or(entry, "clear"); !stack.empty()) {
             out.emplace_back(ClearAction{std::move(stack)});
+        } else {
+            for (const auto& [work, name] : k_timer_works) {
+                if (auto timer = json::str_or(entry, name); !timer.empty()) {
+                    out.emplace_back(TimerAction{work, std::move(timer)});
+                    break;
+                }
+            }
         }
     }
     return out;
@@ -35,22 +42,20 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
             list.push_back({{"play", play->item_id}});
         } else if (const auto* clear = std::get_if<ClearAction>(&action)) {
             list.push_back({{"clear", clear->stack_id}});
+        } else if (const auto* timer = std::get_if<TimerAction>(&action)) {
+            list.push_back({{util::name_of(k_timer_works, timer->work), timer->timer_uid}});
         }
     }
     item.data["actions"] = std::move(list);
 }
 
-bool repoint_plays(ServiceItem& item,
-                   const std::function<std::optional<std::int64_t>(std::int64_t)>& row_for)
+bool edit_actions(ServiceItem& item, const std::function<bool(Action&)>& edit)
 {
     const auto was = actions_of(item);
     std::vector<Action> now;
-    for (const auto& action : was) {
-        const auto* play = std::get_if<PlayAction>(&action);
-        if (play == nullptr) {
-            now.push_back(action);
-        } else if (const auto row = row_for(play->item_id)) {
-            now.emplace_back(PlayAction{*row});
+    for (auto action : was) {
+        if (edit(action)) {
+            now.push_back(std::move(action));
         }
     }
     if (now == was) {

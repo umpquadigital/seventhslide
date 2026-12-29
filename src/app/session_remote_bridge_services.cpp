@@ -18,6 +18,7 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/util/find.hpp>
 
 #include <QString>
 #include <QVariant>
@@ -27,6 +28,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -271,8 +273,26 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
     case Command::RundownSetActions: {
         std::vector<model::Action> actions;
         for (const auto& action : a.at("actions")) {
-            if (sent(action, "play") == sent(action, "clear")) {
-                return refused(tr("Each action plays an item or clears a stack."));
+            int kinds = (sent(action, "play") ? 1 : 0) + (sent(action, "clear") ? 1 : 0);
+            std::optional<model::TimerAction> works;
+            for (const auto& [arg, work] : k_timer_works_sent) {
+                if (sent(action, arg)) {
+                    ++kinds;
+                    works = model::TimerAction{work, json::str_or(action, arg)};
+                }
+            }
+            if (kinds != 1) {
+                return refused(
+                    tr("Each action plays an item, clears a stack, or starts, pauses or resets a timer."));
+            }
+            if (works) {
+                const auto* board = session.timers();
+                if (board == nullptr
+                    || util::find_by(board->timers(), works->timer_uid, &model::Timer::uid) == nullptr) {
+                    return not_found(refusal::timer_gone());
+                }
+                actions.emplace_back(std::move(*works));
+                continue;
             }
             if (sent(action, "clear")) {
                 auto cleared = json::str_or(action, "clear");

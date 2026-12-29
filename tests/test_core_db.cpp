@@ -33,6 +33,8 @@ using seventhslide::db::SongRepository;
 using seventhslide::db::service_at_from_text;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::PlayAction;
+using seventhslide::model::TimerAction;
+using seventhslide::model::TimerWork;
 using seventhslide::model::Song;
 using seventhslide::test::memory_library;
 
@@ -374,7 +376,7 @@ TEST_CASE("Rows removed together leave what removing one after another does", "[
         seventhslide::model::set_actions(item, actions);
         services.replace_item_data(row, item.data);
     };
-    play(rows[0], {PlayAction{rows[1]}, PlayAction{rows[3]}, PlayAction{rows[4]}});
+    play(rows[0], {PlayAction{rows[1]}, PlayAction{rows[3]}, PlayAction{rows[4]}, TimerAction{TimerWork::Pause, "a"}});
     play(rows[1], {PlayAction{rows[2]}, PlayAction{rows[5]}});  // one that goes plays another
     play(rows[3], {PlayAction{rows[2]}});
     play(rows[5], {PlayAction{rows[0]}});
@@ -409,7 +411,8 @@ TEST_CASE("Rows removed together leave what removing one after another does", "[
     CHECK(db.statements_prepared() - before == statements_for_one);
     CHECK(services.list_items(sid) == left);
     CHECK(marked_records(db) == marks);
-    CHECK(seventhslide::model::actions_of(left[0]) == std::vector<seventhslide::model::Action>{PlayAction{rows[3]}});
+    CHECK(seventhslide::model::actions_of(left[0])
+          == std::vector<seventhslide::model::Action>{PlayAction{rows[3]}, TimerAction{TimerWork::Pause, "a"}});
     CHECK(seventhslide::model::actions_of(left[1]).empty());
     CHECK(seventhslide::model::actions_of(left[2]) == std::vector<seventhslide::model::Action>{PlayAction{rows[0]}});
     CHECK(services.get_item(beside) == kept);
@@ -434,7 +437,9 @@ TEST_CASE("A service's copy has all it holds, its actions playing its own rows",
     timers.create(welcome);
     timers.create(library_own);
     // One of its actions names a row that is gone.
-    seventhslide::model::set_actions(playing, {PlayAction{beside}, PlayAction{999}});
+    seventhslide::model::set_actions(playing, {PlayAction{beside}, PlayAction{999},
+                                               TimerAction{TimerWork::Start, welcome.uid},
+                                               TimerAction{TimerWork::Reset, library_own.uid}});
     services.replace_item_data(lead, playing.data);
     const auto before = services.list_items(sid);
 
@@ -464,7 +469,9 @@ TEST_CASE("A service's copy has all it holds, its actions playing its own rows",
     CHECK(rows[0].item_type == "divider");
     CHECK(rows[2].data == before[2].data);
     CHECK(seventhslide::model::actions_of(rows[1])
-          == std::vector<seventhslide::model::Action>{PlayAction{*rows[2].item_id}});
+          == std::vector<seventhslide::model::Action>{PlayAction{*rows[2].item_id},
+                                                      TimerAction{TimerWork::Start, own[0].uid},
+                                                      TimerAction{TimerWork::Reset, library_own.uid}});
     const std::vector<std::int64_t> originals{lead, beside, first};
     for (const auto& row : rows) {
         CHECK(std::ranges::find(originals, *row.item_id) == originals.end());

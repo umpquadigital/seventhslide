@@ -361,8 +361,15 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             }
             const auto* play = std::get_if<model::PlayAction>(&action);
             const auto* clear = std::get_if<model::ClearAction>(&action);
-            actions.push_back({{"play", play ? or_null(ids.uid(k_items, play->item_id)) : nlohmann::json()},
-                               {"clear", clear ? nlohmann::json(clear->stack_id) : nlohmann::json()}});
+            const auto* timer = std::get_if<model::TimerAction>(&action);
+            nlohmann::json listed_action{
+                {"play", play ? or_null(ids.uid(k_items, play->item_id)) : nlohmann::json()},
+                {"clear", clear ? nlohmann::json(clear->stack_id) : nlohmann::json()}};
+            for (const auto& [name, work] : k_timer_works_sent) {
+                listed_action[name] =
+                    timer && timer->work == work ? nlohmann::json(timer->timer_uid) : nlohmann::json();
+            }
+            actions.push_back(std::move(listed_action));
         }
         nlohmann::json section;
         if (row.item_type == model::k_item_type_divider) {

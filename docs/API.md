@@ -753,9 +753,12 @@ Scope: `rundown`
 | `item` of `rundown.setDivider` | string | The divider's id, in the open service. |
 | `items` | string[] | Every item's id, in the new order. |
 | `stack` | string | The stack's id. Empty for the one its type plays on. |
-| `actions` | object[] | Its actions, in order, at most 100. Each has either `play` or `clear`. |
+| `actions` | object[] | Its actions, in order, at most 100. Each has one of these. |
 | `actions[].play?` | string | The id of the item to play. A divider plays its section. |
 | `actions[].clear?` | string | The id of the stack to clear. |
+| `actions[].startTimer?` | string | The id of the timer to start. |
+| `actions[].pauseTimer?` | string | The id of the timer to pause. |
+| `actions[].resetTimer?` | string | The id of the timer to reset. |
 
 <!-- end -->
 
@@ -764,7 +767,10 @@ folder of anything but images makes one item for each thing in it.
 
 An item's actions run when it goes live, and a divider's when its section
 starts. An item's actions can't use its own stack. A divider's can use any,
-but one on the stack its first item takes is skipped.
+but one on the stack its first item takes is skipped. They run each time it is
+played, and a timer they start that is running already, or past its time, goes
+on as it was: to start one over, reset it and then start it. The timer is the
+library's or the open service's, and not a `countdown_to`.
 
 ### Timers
 
@@ -929,9 +935,12 @@ The open service and its items.
 | `items[].live` | bool | It is live on the tab. |
 | `items[].cued` | bool | It is cued on the tab. |
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
-| `items[].actions` | object[] | What else happens when it is played, in order. In each, one of `play` and `clear` is set and the other is null. One that cannot run is left out: its stack or item is gone, or is now on the item's own stack. |
+| `items[].actions` | object[] | What else happens when it is played, in order. In each, one of these is set and the others are null. One that cannot run is left out: its stack, item or timer is gone, its stack or item is now on the item's own stack, or its timer now counts to a time of day. |
 | `items[].actions[].play` | string or null | The id of the item it plays. A divider plays its section. |
 | `items[].actions[].clear` | string or null | The id of the stack it clears. |
+| `items[].actions[].startTimer` | string or null | The id of the timer it starts. |
+| `items[].actions[].pauseTimer` | string or null | The id of the timer it pauses. |
+| `items[].actions[].resetTimer` | string or null | The id of the timer it resets. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |
 | `items[].section.playing` | bool | It is being played as a whole. |

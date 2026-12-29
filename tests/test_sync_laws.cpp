@@ -562,6 +562,9 @@ private:
             if (row.item_id != other.item_id) {
                 actions.insert(actions.end(), dice_.one_in(4) ? 2U : 1U, model::PlayAction{*other.item_id});
             }
+            if (dice_.one_in(3)) {
+                actions.emplace_back(model::TimerAction{model::TimerWork::Start, std::string(32, 'a')});
+            }
             model::set_actions(row, actions);
             services.replace_item_data(*row.item_id, row.data);
             break;

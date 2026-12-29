@@ -178,7 +178,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     song.item = "items/0001.json";
     song.stack_id = "lyrics";
     song.stack_name = "Lyrics";
-    song.actions = {{.play = 2}, {.stack_id = "audio", .stack_name = "Audio"}};
+    song.actions = {ex::RowPlay{2}, ex::RowClear{"audio", "Audio"},
+                    ex::RowTimer{seventhslide::model::TimerWork::Reset, "Sermon", true},
+                    ex::RowTimer{seventhslide::model::TimerWork::Start, "Doors", false}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -204,6 +206,11 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     CHECK(refused("/rows/0/item", "items/0009.json"));
     CHECK(refused("/rows/1/files", {"../escape.mp4"}));
     CHECK(refused("/rows/0/actions", {{{"play", 99}}}));
+    CHECK(refused("/rows/0/actions", {7}));
+    CHECK(refused("/rows/0/actions", {{{"clear", "main"}}}));
+    CHECK(refused("/rows/0/actions", {{{"start_timer", "Sermon"}}}));
+    CHECK(refused("/rows/0/actions", {{{"start_timer", {{"service", true}}}}}));
+    CHECK(refused("/rows/0/actions", {{{"start_timer", {{"name", "Sermon"}, {"service", 1}}}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));
     CHECK(refused("/timers/0/length_s", 0));
@@ -591,13 +598,14 @@ TEST_CASE("A rundown row keeps only what its kind holds, of the types it holds",
                  {.kind = ContentKind::Image, .title = "Notices"}}};
     auto j = ex::to_json(r);
     j["rows"][0]["data"] = {{"loop", "yes"}, {"autoplay", false}, {"filename", "../../x"}};
-    j["rows"][0]["actions"] = {{{"play", 0}}, {{"play", 1}}};
+    j["rows"][0]["actions"] = {{{"play", 0}}, {{"something_later", 5}}, {{"play", 1}}};
     j["rows"][1]["data"] = {{"filename", "../../x"}};
     std::string refusal;
     const auto back = ex::read_rundown(j, m.items, refusal);
     REQUIRE(back);
     CHECK(back->rows[0].data == nlohmann::json{{"autoplay", false}});
-    CHECK(back->rows[0].actions == std::vector<ex::RowAction>{{.play = 1}});  // not itself
+    // Neither itself nor what is not known here.
+    CHECK(back->rows[0].actions == std::vector<ex::RowAction>{ex::RowPlay{1}});
     CHECK(back->rows[1].data == nlohmann::json::object());
 
     // A media row may come without its file, never with two.
