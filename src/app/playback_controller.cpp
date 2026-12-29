@@ -289,13 +289,11 @@ void PlaybackController::transport(std::uint64_t media_instance, bool play)
     if (play) {
         // Still sounding: a Pause was fading it out; up again from there.
         const bool sounding = sound.is_playing();
-        deck.transport->pause_at_ms = 0;
+        deck.transport->end_pause();
         if (live) {
             fade_sound(deck, 1.0f, ms, !sounding);
         }
-        if (!sounding) {
-            sound.play();
-        }
+        sound.play();
         start_tick();
         return;
     }
@@ -317,7 +315,7 @@ void PlaybackController::finish_pauses()
             continue;
         }
         deck.sound->pause();
-        deck.transport->pause_at_ms = 0;
+        deck.transport->end_pause();
     }
 }
 
@@ -505,7 +503,7 @@ void PlaybackController::cue(MediaDeck& deck, const session::StackRuntime& st)
     deck.state = MediaDeck::State::Cued;
     if (deck.transport) {
         // A Pause fading out on the outputs is over: it is cued as it is.
-        deck.transport->pause_at_ms = 0;
+        deck.transport->end_pause();
     }
     // Off the stack's strip as any sound that stops goes, its next block
     // fading out there (what that reads ahead, the seek below takes back), and
@@ -644,7 +642,8 @@ bool PlaybackController::any_audio_running() const
         // failed) it has opened the file: a length not known by then is known
         // only at the file's end.
         const auto& player = *deck.sound;
-        return player.is_playing()
+        // One that ends as it fades out to a Pause has that still to finish.
+        return player.is_playing() || deck.transport->pause_at_ms != 0
                || (player.has_media() && player.duration_sec() <= 0.0
                    && !player.wait_buffered(std::chrono::milliseconds(0)));
     });

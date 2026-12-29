@@ -18,6 +18,7 @@
 #include "show_engine.hpp"
 #include "show_events.hpp"
 #include "test_temp_dir.hpp"
+#include "test_wait.hpp"
 #include "wav_fixture.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
@@ -2960,4 +2961,64 @@ TEST_CASE("Play and Pause fade an audio item when its fades say so", "[app][audi
     CHECK_FALSE(ear.heard());
     CHECK(paused.elapsed() < 450);
     CHECK(playback->audio_level(stack, main_id) == 1.0f);
+}
+
+TEST_CASE("A sound moved while its Pause fades out goes there once it is paused", "[app][audio][transport]")
+{
+    AudioFacade t;
+    t.add_tone("long.wav", 60.0);
+    set_output_fades(t.facade, QStringLiteral("Main"), 0, 400, 0, /*on_play_pause=*/true);
+    auto& show = t.facade.library_show();
+    REQUIRE(show.live()->playAudio(QStringLiteral("long.wav")));
+    show.stacks()->setFocusedStackId(t.audio_stack);
+    auto& side = *show.program();
+    REQUIRE(QTest::qWaitFor([&] { return side.mediaPositionSec() > 0.2; }, 5000));
+    const auto* playback = show.playback();
+    const auto main_id = output_id(t.facade, QStringLiteral("Main")).toStdString();
+    const auto level = [&] { return playback->audio_level(t.audio_stack.toStdString(), main_id); };
+
+    REQUIRE(side.mediaPause());
+    REQUIRE(side.mediaSeek(30.0));
+    CHECK(side.mediaPositionSec() == 30.0);
+    REQUIRE(QTest::qWaitFor([&] { return level() == 0.0f; }, 5000));
+    double at = -1.0;
+    CHECK(seventhslide::test::settle_while([&] {
+        const double was = at;
+        at = side.mediaPositionSec();
+        return at != was;
+    }, seventhslide::test::scaled(5000)));
+    CHECK(at == Catch::Approx(30.0).margin(0.001));
+    CHECK_FALSE(side.mediaPlaying());
+
+    // Played again before the fade is over, it plays on from there.
+    REQUIRE(side.mediaPlay());
+    REQUIRE(side.mediaPause());
+    REQUIRE(side.mediaSeek(10.0));
+    REQUIRE(side.mediaPlay());
+    REQUIRE(QTest::qWaitFor([&] { return side.mediaPositionSec() > 10.1; }, 5000));
+    CHECK(side.mediaPositionSec() < 15.0);
+}
+
+TEST_CASE("A sound that ends as its Pause fades out still goes where it was moved to", "[app][audio][transport]")
+{
+    AudioFacade t;
+    t.add_tone("short.wav", 2.0);
+    set_output_fades(t.facade, QStringLiteral("Main"), 0, 2500, 0, /*on_play_pause=*/true);
+    auto& show = t.facade.library_show();
+    REQUIRE(show.live()->playAudio(QStringLiteral("short.wav")));
+    show.stacks()->setFocusedStackId(t.audio_stack);
+    auto& side = *show.program();
+    REQUIRE(QTest::qWaitFor([&] { return side.mediaPositionSec() > 0.2; }, 5000));
+    QSignalSpy ended(show.playback(), &seventhslide::app::PlaybackController::programMediaEnded);
+    const auto main_id = output_id(t.facade, QStringLiteral("Main")).toStdString();
+
+    // Two seconds long, it ends on the way down.
+    REQUIRE(side.mediaPause());
+    REQUIRE(side.mediaSeek(0.4));
+    REQUIRE(QTest::qWaitFor(
+        [&] { return show.playback()->audio_level(t.audio_stack.toStdString(), main_id) == 0.0f; }, 5000));
+    CHECK(ended.count() == 0);
+    CHECK(side.mediaPositionSec() == Catch::Approx(0.4).margin(0.001));
+    REQUIRE(side.mediaPlay());
+    CHECK(side.mediaPositionSec() >= 0.39);
 }

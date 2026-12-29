@@ -47,7 +47,7 @@ ALLOWED = {
     "tests/test_destination_format.cpp": (3, "keepalive ticks, which send only with the video on"),
     "tests/test_discovery.cpp": (17, "Reach's forgetting, what it must keep, and what must not be heard, tried or introduced"),
     "tests/test_facade_media.cpp": (1, "the thumbnail warmer's look for a file not there, which changes nothing"),
-    "tests/test_facade_playback.cpp": (15, "fades on their way, polls, what must not move or stop, and a thread held"),
+    "tests/test_facade_playback.cpp": (16, "fades on their way, polls, what must not move or stop, and a thread held"),
     "tests/test_ffmpeg_live_input.cpp": (3, "a rate over a second, an input that blocks, and a slow device list"),
     "tests/test_freeform_files_app.cpp": (1, "a poll of the staged files"),
     "tests/test_library_sync.cpp": (3, "the join's wait while files keep coming, and a pause that must hold"),
