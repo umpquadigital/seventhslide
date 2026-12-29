@@ -65,10 +65,7 @@ Item {
         sheet.loadColor(CssColor.canonical(root.value) || "#ffffff")
         sheet.focusBefore = root.Window.activeFocusItem
         sheet.open = true
-        Qt.callLater(function () {
-            sheet.positionCard()
-            sheet.forceActiveFocus()
-        })
+        Qt.callLater(sheet.positionCard)
         // Again once the window is laid out: a swatch that has only just
         // appeared has not been placed yet.
         placeAgain.restart()
@@ -204,6 +201,7 @@ Item {
 
                         Item {
                             id: svBox
+                            objectName: "shadeSquare"
                             width: parent.width
                             height: 140
                             clip: true
@@ -253,7 +251,10 @@ Item {
                                     sheet.sat = Math.max(0, Math.min(1, mx / Math.max(1, svBox.width)))
                                     sheet.val = Math.max(0, Math.min(1, 1 - my / Math.max(1, svBox.height)))
                                 }
-                                onPressed: function (mouse) { apply(mouse.x, mouse.y) }
+                                onPressed: function (mouse) {
+                                    sheet.forceActiveFocus()
+                                    apply(mouse.x, mouse.y)
+                                }
                                 onPositionChanged: function (mouse) {
                                     if (pressed)
                                         apply(mouse.x, mouse.y)
@@ -281,8 +282,12 @@ Item {
                             }
 
                             BarGrip {
+                                objectName: "hueBar"
                                 value: sheet.hue
-                                onPicked: function (v) { sheet.hue = v }
+                                onPicked: function (v) {
+                                    sheet.forceActiveFocus()
+                                    sheet.hue = v
+                                }
                             }
                         }
 
@@ -309,8 +314,12 @@ Item {
                             }
 
                             BarGrip {
+                                objectName: "opacityBar"
                                 value: sheet.pickOpacity
-                                onPicked: function (v) { sheet.pickOpacity = v }
+                                onPicked: function (v) {
+                                    sheet.forceActiveFocus()
+                                    sheet.pickOpacity = v
+                                }
                             }
                         }
 
@@ -335,18 +344,51 @@ Item {
                                     border.color: Style.dialogControlBorder
                                 }
                             }
+                            // The color without its opacity: eight digits are
+                            // #aarrggbb here and #rrggbbaa in CSS.
+                            DialogField {
+                                id: hexField
+                                readonly property bool holdsColor: hexField.hexColor(hexField.typed).length > 0
+                                /// The color shown while what is typed is none.
+                                property string before: ""
+                                /// ``typed`` with its #; empty when it is no color.
+                                function hexColor(typed) {
+                                    const digits = typed.trim().replace(/^#/, "")
+                                    return /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(digits) ? "#" + digits : ""
+                                }
+                                width: Style.fieldShortW
+                                accessibleName: qsTr("Hex color")
+                                text: root.toHtmlHex(sheet.opaqueColor)
+                                onEdited: function (v) {
+                                    sheet.loadColor(Qt.alpha(hexField.hexColor(v) || hexField.before,
+                                                             sheet.pickOpacity))
+                                }
+                                onInputFocusedChanged: {
+                                    if (hexField.inputFocused) {
+                                        hexField.before = hexField.text
+                                        hexField.selectAll()
+                                    }
+                                }
+                                onSubmitted: {
+                                    if (hexField.holdsColor)
+                                        footer.accepted()
+                                }
+                                Component.onCompleted: Qt.callLater(hexField.focusInput)
+                            }
                             Text {
+                                visible: root.alpha
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.toHtmlHex(sheet.liveColor)
-                                      + (root.alpha ? "  " + Math.round(sheet.pickOpacity * 100) + "%" : "")
+                                text: Math.round(sheet.pickOpacity * 100) + "%"
                                 color: Style.textMuted
                                 font.pixelSize: Style.fontBody
                             }
                         }
 
                         FooterButtons {
+                            id: footer
                             anchors.right: parent.right
                             acceptLabel: qsTr("Select")
+                            acceptEnabled: hexField.holdsColor
                             onAccepted: {
                                 root.edited(root.toHtmlHex(sheet.liveColor))
                                 sheet.open = false

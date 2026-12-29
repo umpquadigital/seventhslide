@@ -3506,6 +3506,17 @@ TEST_CASE("Picking a text colour gives the keys back to the words", "[ui][slide-
     REQUIRE(sheet->setProperty("open", false));
     QTest::qWait(0);
     CHECK(text_edit->hasActiveFocus());
+
+    // A hex value typed there, and its Enter, change the color and no word.
+    const QString words = w.state->property("textEditDraft").toString();
+    call(swatch, "openPicker");
+    const QQuickItem* hex = seventhslide::test::text_input_in(sheet);
+    REQUIRE(seventhslide::test::wait_until([&] { return hex->hasActiveFocus(); }));
+    seventhslide::test::type_text(text_edit->window(), QStringLiteral("#12ab9f"));
+    QTest::keyClick(text_edit->window(), Qt::Key_Return);
+    CHECK(swatch->property("value").toString() == QStringLiteral("#12ab9f"));
+    CHECK(w.state->property("textEditDraft").toString() == words);
+    CHECK(text_edit->hasActiveFocus());
 }
 
 // Ctrl+B, Ctrl+I and Ctrl+U in a text box's words are the ribbon's B, I and U.
