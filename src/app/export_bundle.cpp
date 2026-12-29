@@ -370,6 +370,12 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
                             exchange::RowTimer{works->work, timer->name, timer->service_id.has_value()});
                     }
                 }
+            } else if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+                const bool of_stack = display->of == model::DisplayAction::Of::Stack;
+                rundown.rows[r].actions.emplace_back(
+                    exchange::RowDisplay{*display, of_stack ? stack_name(display->id) : std::string()});
+            } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
+                rundown.rows[r].actions.emplace_back(*message);
             }
         }
     }

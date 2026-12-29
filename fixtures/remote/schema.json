@@ -2651,7 +2651,7 @@
           "type": "string"
         },
         {
-          "description": "Its actions, in order, at most 100. Each has one of these.",
+          "description": "Its actions, in order, at most 100. Each does one thing.",
           "fields": [
             {
               "description": "The id of the item to play. A divider plays its section.",
@@ -2682,6 +2682,42 @@
               "name": "resetTimer",
               "required": false,
               "type": "string"
+            },
+            {
+              "description": "true to blank, false to lift it: the `output` or `stack` named, or every output that is on, except those that ignore a global blank.",
+              "name": "blank",
+              "required": false,
+              "type": "bool"
+            },
+            {
+              "description": "The same, to freeze.",
+              "name": "freeze",
+              "required": false,
+              "type": "bool"
+            },
+            {
+              "description": "The id of the output to blank or freeze.",
+              "name": "output",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack to blank or freeze.",
+              "name": "stack",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The stage message to put up, at most 500 characters.",
+              "name": "sendMessage",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "true to take the stage message down.",
+              "name": "clearMessage",
+              "required": false,
+              "type": "bool"
             }
           ],
           "name": "actions",
@@ -3433,7 +3469,7 @@
               "type": "string"
             },
             {
-              "description": "What else happens when it is played, in order. In each, one of these is set and the others are null. One that cannot run is left out: its stack, item or timer is gone, its stack or item is now on the item's own stack, or its timer now counts to a time of day.",
+              "description": "What else happens when it is played, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day.",
               "fields": [
                 {
                   "description": "The id of the item it plays. A divider plays its section.",
@@ -3464,6 +3500,42 @@
                   "name": "resetTimer",
                   "nullable": true,
                   "type": "string"
+                },
+                {
+                  "description": "It blanks (true) or lifts a blank (false): every output, or the one `output` or `stack` names.",
+                  "name": "blank",
+                  "nullable": true,
+                  "type": "bool"
+                },
+                {
+                  "description": "The same, for a freeze.",
+                  "name": "freeze",
+                  "nullable": true,
+                  "type": "bool"
+                },
+                {
+                  "description": "The id of the output it blanks or freezes.",
+                  "name": "output",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack it blanks or freezes.",
+                  "name": "stack",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The stage message it puts up.",
+                  "name": "sendMessage",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "true when it takes the stage message down.",
+                  "name": "clearMessage",
+                  "nullable": true,
+                  "type": "bool"
                 }
               ],
               "name": "actions",

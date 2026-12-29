@@ -96,6 +96,7 @@ void ShowConsole::wire_controllers()
     connect(rundown_.get(), &RundownController::liveChanged, this, &ShowConsole::after_mutation);
     connect(stack_ctl_.get(), &StackController::liveChanged, this, &ShowConsole::after_mutation);
     connect(live_.get(), &LiveController::liveChanged, this, &ShowConsole::after_mutation);
+    connect(this, &ShowConsole::sessionChanged, live_.get(), &LiveController::announce_message);
     // A section played goes on, or stops, once each change is done: a step,
     // media that ended, a new service, anything that went live.
     connect(sections_.get(), &SectionController::liveChanged, this, &ShowConsole::played_on);

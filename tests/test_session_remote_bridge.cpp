@@ -3155,7 +3155,9 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
     REQUIRE(act({{{"clear", lower}}, play_reading}));
     const auto listed = [](const char* kind, const std::string& id) {
         nlohmann::json action{{"play", nullptr}, {"clear", nullptr}, {"startTimer", nullptr},
-                              {"pauseTimer", nullptr}, {"resetTimer", nullptr}};
+                              {"pauseTimer", nullptr}, {"resetTimer", nullptr}, {"blank", nullptr},
+                              {"freeze", nullptr}, {"output", nullptr}, {"stack", nullptr},
+                              {"sendMessage", nullptr}, {"clearMessage", nullptr}};
         action[kind] = id;
         return action;
     };
@@ -3201,6 +3203,71 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
     // Back to its type's stack.
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
     CHECK(fx.items()[3]["stack"] == nullptr);
+}
+
+TEST_CASE("Bridge: an item's actions blank, freeze and send the message", "[app][remote][bridge][actions]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    const auto output = fx.facade.library_show().session().outputs().front().id;
+    const std::string own = fx.facade.library_show().session().focused_stack_id();
+    const auto act = [&](const nlohmann::json& actions) {
+        return fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", actions}});
+    };
+    const auto listed = [&] { return fx.items()[0]["actions"]; };
+
+    const nlohmann::json sent = {{{"freeze", true}, {"output", output}},
+                                 {{"blank", true}, {"stack", own}},
+                                 {{"freeze", false}, {"stack", lower}},
+                                 {{"blank", false}},
+                                 {{"sendMessage", " Please\n stand "}}};
+    REQUIRE(act(sent));
+    const auto kept = listed();
+    REQUIRE(kept.size() == 5);
+    CHECK(kept[0]["freeze"] == true);
+    CHECK(kept[0]["output"] == output);
+    CHECK(kept[0]["stack"] == nullptr);
+    CHECK(kept[0]["blank"] == nullptr);
+    CHECK(kept[1]["blank"] == true);
+    CHECK(kept[1]["stack"] == own);
+    CHECK(kept[3]["blank"] == false);
+    CHECK(kept[3]["output"] == nullptr);
+    CHECK(kept[4]["sendMessage"] == "Please stand");
+    CHECK(kept[4]["clearMessage"] == nullptr);
+    // As it lists them, it takes them back.
+    REQUIRE(act(kept));
+    CHECK(listed() == kept);
+
+    const std::string longest(500, 'x');
+    for (const auto& refused : std::vector<nlohmann::json>{
+             {{"blank", true}, {"freeze", true}},
+             {{"blank", true}, {"output", output}, {"stack", lower}},
+             {{"freeze", true}, {"stack", own}},
+             {{"clear", lower}, {"output", output}},
+             {{"output", output}},
+             {{"sendMessage", "  "}},
+             {{"sendMessage", longest + "x"}},
+             {{"clearMessage", false}}}) {
+        INFO(refused.dump());
+        CHECK_FALSE(act(nlohmann::json::array({refused})));
+    }
+    for (const char* of : {"output", "stack"}) {
+        const nlohmann::json gone{{"blank", true}, {of, "gone"}};
+        CHECK(fx.bridge.invoke(Command::RundownSetActions, {{"item", grace}, {"actions", nlohmann::json::array({gone})}})
+                  .code
+              == ErrorCode::NotFound);
+    }
+    CHECK(listed() == kept);
+
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    CHECK(fx.bridge.section(Section::Show)["message"] == "Please stand");
+    CHECK(row_where(fx.bridge.section(Section::Outputs)["list"], "id", output)["frozen"] == true);
+    REQUIRE(act({{{"sendMessage", longest}}, {{"clearMessage", true}}}));
+    CHECK(listed()[1]["clearMessage"] == true);
+    CHECK(listed()[1]["sendMessage"] == nullptr);
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    CHECK(fx.bridge.section(Section::Show)["message"] == nullptr);
 }
 
 TEST_CASE("Bridge: a command that names a stack works it without moving any tab",
@@ -4466,7 +4533,10 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     REQUIRE(fx.run(Command::RundownSetActions,
                    {{"item", grace},
                     {"actions", {{{"clear", lower}}, {{"play", reading}}, {{"startTimer", sermon}},
-                                 {{"pauseTimer", sermon}}, {{"resetTimer", sermon}}}}}));
+                                 {{"pauseTimer", sermon}}, {{"resetTimer", sermon}}, {{"blank", false}},
+                                 {{"freeze", false}, {"stack", lower}},
+                                 {{"freeze", false}, {"output", fx.facade.library_show().session().outputs().front().id}},
+                                 {{"sendMessage", "Welcome"}}, {{"clearMessage", true}}}}}));
     const std::string main = fx.facade.library_show().session().focused_stack_id();
     REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
 

@@ -184,17 +184,24 @@ public:
     std::optional<Slot> send_service_item_to(int index,
                                              std::string_view stack_id,
                                              Land land = Land::Cue);
-    /// Whether ``item`` can have ``action``: the row or stack it names exists,
-    /// and is neither ``item`` itself nor on its stack, or the timer it names
-    /// takes actions (``TimerBoard::takes_actions``). A divider is on no stack.
+    /// Whether ``item`` can have ``action``: the row, stack or output it names
+    /// exists, and it does not change what ``item`` is about to show
+    /// (``action_changes``) or play ``item`` itself; or the timer it names takes
+    /// actions (``TimerBoard::takes_actions``). A divider is on no stack.
     [[nodiscard]] bool takes_action(const model::ServiceItem& item, const model::Action& action) const;
-    /// Run ``item``'s actions, in order, and return the items they played.
-    /// Those on ``own_stack``, where ``item`` went live, are passed over. What
-    /// an action plays goes live on its own stack, its own actions not run and
-    /// the operator's focus and the selected row left alone. Where it already
-    /// shows it carries on, but media that is paused or ended plays, unless it
-    /// waits for Play. ``land`` is how ``item`` went live. Sections and timers
-    /// are only asked for (``take_sections_asked``, ``take_timers_asked``).
+    /// Do what ``item``'s actions do before ``lands`` goes live (a divider's
+    /// first item, or ``item`` itself): they freeze, so what an output or stack
+    /// was showing is what it holds, and settle what they are about to blank, so
+    /// what lands keeps its own way in.
+    void before_landing(const model::ServiceItem& item, const model::ServiceItem& lands);
+    /// Run the rest of ``item``'s actions, in order, once it is live, and
+    /// return the items they played. Those that change ``own_stack``, where
+    /// ``item`` went live, are passed over (``action_changes``). What an action
+    /// plays goes live on its own stack, its own actions not run and the
+    /// operator's focus and the selected row left alone. Where it already shows
+    /// it carries on, but media that is paused or ended plays, unless it waits
+    /// for Play. ``land`` is how ``item`` went live. Sections and timers are only
+    /// asked for (``take_sections_asked``, ``take_timers_asked``).
     std::vector<std::int64_t> run_actions(const model::ServiceItem& item,
                                           std::string_view own_stack,
                                           Land land);
@@ -501,6 +508,10 @@ private:
     /// A blank came to or went from output ``output_id``: every stack's
     /// slide there settles (PlayerController::settle).
     void settle_for_blank(std::string_view output_id);
+    /// The same on every output a global blank going ``on`` or off changes.
+    void settle_for_global_blank(bool on);
+    /// Do a blank action once what it changes has settled (``before_landing``).
+    void set_blank(const model::DisplayAction& action);
     /// Forget which outputs are off, blank or frozen, of those that no longer
     /// exist (``sync_output_holds`` drops such an output's hold).
     void prune_display_state();
@@ -541,9 +552,13 @@ private:
                                           Land land, Actions actions);
     /// The stack ``item`` plays on by plan (its pin, else its type default).
     [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
-    /// Whether ``action`` clears stack ``stack_id``, or plays an item planned
-    /// on it, alone or in a section. The row it plays is in the service.
+    /// Whether ``action`` clears or freezes stack ``stack_id``, or plays an item
+    /// planned on it, alone or in a section. The row it plays is in the service.
     [[nodiscard]] bool action_changes(const model::Action& action, std::string_view stack_id) const;
+    /// Whether ``action`` runs as ``item`` goes live on ``own_stack``. An output
+    /// that is off is not blanked or frozen.
+    [[nodiscard]] bool action_runs(const model::ServiceItem& item, const model::Action& action,
+                                   std::string_view own_stack) const;
 
     layout::ITextMeasurer& measurer_;
     std::vector<model::OutputConfig> outputs_;

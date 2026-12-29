@@ -20,6 +20,7 @@
 #include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/library/console_store.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/machine_settings.hpp>
 #include <seventhslide/model/rich_text.hpp>
@@ -1141,6 +1142,28 @@ TEST_CASE("A stage message is one line, and closes with its library", "[app][mes
     CHECK(changed.count() == 1);
     lib.facade.close_library();
     CHECK(live->message().isEmpty());
+    CHECK(changed.count() == 2);
+}
+
+TEST_CASE("A message an item's action sends is told of once", "[app][message][actions]")
+{
+    using seventhslide::model::MessageAction;
+    MemoryFacade facade;
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    auto& show = facade.library_show();
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Welcome")));
+    REQUIRE(seventhslide::test::rundown_adds::add_song(
+        *show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));
+    REQUIRE(show.rundown()
+                ->set_item_actions(*show.session().service_items()[1].item_id, {MessageAction{"Please stand"}})
+                .isEmpty());
+    QSignalSpy changed(show.live(), &seventhslide::app::LiveController::messageChanged);
+    REQUIRE(show.live()->selectServiceItem(1));
+    CHECK(show.live()->message() == QStringLiteral("Please stand"));
+    CHECK(changed.count() == 1);
+    REQUIRE(show.live()->selectServiceItem(1));
+    CHECK(changed.count() == 1);
+    show.live()->sendMessage({});
     CHECK(changed.count() == 2);
 }
 

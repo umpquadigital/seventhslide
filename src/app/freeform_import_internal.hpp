@@ -97,6 +97,9 @@ struct FreeformImportController::Extracted {
     bool add_items = true;
     bool add_service = false;
     std::string folder_name;
+    /// The library output each of the package's goes to, by id; one that goes
+    /// to none is not here.
+    std::map<std::string, std::string, std::less<>> output_of;
     /// The service's audio fades, each output's under the library output its
     /// output goes to (``model::rekey_service_audio_fades``).
     nlohmann::json audio_fades = nlohmann::json::object();

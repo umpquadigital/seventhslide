@@ -13,6 +13,7 @@
 #include "library_tabs.hpp"
 
 #include <seventhslide/db/media_kind.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/session/session.hpp>
 
@@ -75,10 +76,13 @@ public:
     Q_INVOKABLE void clearBlankFreeze();
 
     [[nodiscard]] QString message() const;
-    [[nodiscard]] static constexpr int longestMessage() noexcept { return 500; }
+    [[nodiscard]] static constexpr int longestMessage() noexcept { return model::k_longest_message; }
     /// Put ``text`` up as the stage message, its lines run into one; one with
     /// no words takes down the message up.
     Q_INVOKABLE void sendMessage(const QString& text);
+    /// Say so when another message is up than was last said: an action sends
+    /// one through the session.
+    void announce_message();
 
     Q_INVOKABLE bool playFreeform(qint64 freeform_id,
                                   bool live = false,
@@ -155,6 +159,7 @@ private:
 
     session::Session& session_;
     LibraryTabs tabs_;
+    QString announced_message_;
 };
 
 }  // namespace seventhslide::app

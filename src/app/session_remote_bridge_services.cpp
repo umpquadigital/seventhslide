@@ -16,6 +16,7 @@
 
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/session/session.hpp>
 #include <seventhslide/util/find.hpp>
@@ -281,9 +282,56 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                     works = model::TimerAction{work, json::str_or(action, arg)};
                 }
             }
+            std::optional<model::DisplayAction> display;
+            for (const auto& [what, arg] : model::k_displays) {
+                if (sent(action, arg.data())) {
+                    ++kinds;
+                    display = model::DisplayAction{.what = what, .on = json::bool_or(action, arg, true)};
+                }
+            }
+            for (const char* arg : {"sendMessage", "clearMessage"}) {
+                kinds += sent(action, arg) ? 1 : 0;
+            }
             if (kinds != 1) {
-                return refused(
-                    tr("Each action plays an item, clears a stack, or starts, pauses or resets a timer."));
+                return refused(tr("Each action does one thing: it plays an item, clears a stack, works a timer, "
+                                  "blanks, freezes, or sends or clears the message."));
+            }
+            const bool of_output = sent(action, "output");
+            const bool of_stack = sent(action, "stack");
+            if ((of_output && of_stack) || (!display && (of_output || of_stack))) {
+                return refused(tr("Name an output or a stack only with blank or freeze, and only one of them."));
+            }
+            if (display) {
+                if (of_output) {
+                    display->of = model::DisplayAction::Of::Output;
+                    display->id = json::str_or(action, "output");
+                    if (model::find_output_by_id(session.outputs(), display->id) == nullptr) {
+                        return not_found(refusal::output_gone());
+                    }
+                } else if (of_stack) {
+                    display->of = model::DisplayAction::Of::Stack;
+                    display->id = json::str_or(action, "stack");
+                    if (session.find_stack(display->id) == nullptr) {
+                        return not_found(refusal::stack_gone());
+                    }
+                }
+                actions.emplace_back(*std::move(display));
+                continue;
+            }
+            if (sent(action, "sendMessage")) {
+                const auto text = qs(action, "sendMessage").simplified();
+                if (text.isEmpty()) {
+                    return refused(refusal::message_empty());
+                }
+                actions.emplace_back(model::MessageAction{text.toStdString()});
+                continue;
+            }
+            if (sent(action, "clearMessage")) {
+                if (!json::bool_or(action, "clearMessage", false)) {
+                    return refused(tr("Send clearMessage as true, or leave it out."));
+                }
+                actions.emplace_back(model::MessageAction{});
+                continue;
             }
             if (works) {
                 const auto* board = session.timers();

@@ -3,6 +3,7 @@
 // the test keeps.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "counting_player.hpp"
 #include "session_stacks.hpp"
@@ -12,6 +13,7 @@
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/session/advance_clock.hpp>
 #include <seventhslide/session/section_play.hpp>
@@ -418,6 +420,29 @@ TEST_CASE("A divider's actions run once, as its section begins, before its first
     // A divider cannot clear its own first item away.
     REQUIRE(show.start(7));
     CHECK(show.on(show.main) == 8);
+}
+
+TEST_CASE("A section's freezes hold what showed before its item", "[session][section][actions]")
+{
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    using Of = DisplayAction::Of;
+    Show show;
+    const DisplayAction all{.what = Display::Freeze};
+    const DisplayAction own{.what = Display::Freeze, .of = Of::Stack, .id = show.main};
+    auto before = song(1, 1);
+    before.data["lyrics"] = seventhslide::test::numbered_verse(1, "Before ");
+    show.open({before, with(divider(2), {own, all}), song(3, 1), divider(4), with(song(5, 1), {all})});
+    const bool by_divider = GENERATE(true, false);
+    CAPTURE(by_divider);
+    REQUIRE(show.session.select_service_item(0));
+    REQUIRE(show.start(by_divider ? 2 : 4));
+    REQUIRE(show.on(show.main) == (by_divider ? 3 : 5));
+    // It would never show, frozen before it came.
+    CHECK_FALSE(show.session.stack_is_frozen(show.main));
+    REQUIRE(show.session.global_freeze());
+    CHECK(seventhslide::model::plain_text(show.session.scene_frames().front().text->lines.front().runs)
+              .starts_with("Before"));
 }
 
 TEST_CASE("A divider asks for a timer once, and its item each time round", "[session][section][actions][timers]")

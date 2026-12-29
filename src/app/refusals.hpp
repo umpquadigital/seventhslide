@@ -77,6 +77,10 @@ public:
     [[nodiscard]] static QString stack_gone() { return tr("That stack is no longer there."); }
     [[nodiscard]] static QString no_preview() { return tr("That stack has no Preview."); }
 
+    /// The stage message.
+    [[nodiscard]] static QString message_empty() { return tr("Type a message."); }
+    [[nodiscard]] static QString message_too_long() { return tr("The message is too long."); }
+
     /// A book, chapter or verses the chosen Bible does not have.
     [[nodiscard]] static QString passage_not_found() { return tr("That passage is not in this Bible."); }
 

@@ -238,8 +238,43 @@ TEST_CASE("A row's actions read back as they were set", "[model][actions]")
     item.data["actions"] = nlohmann::json::parse(
         R"([7, {}, {"play": "x"}, {"clear": ""}, {"start_timer": ""}, {"stop_timer": "a"}, {"clear": "main"}])");
     CHECK(actions_of(item) == std::vector<Action>{ClearAction{"main"}});
+    // One that names what it cannot read is never one for every output.
+    item.data["actions"] = nlohmann::json::parse(
+        R"([{"blank": 1}, {"blank": true, "output": ""}, {"blank": true, "stack": 7},
+            {"freeze": true, "output": "a", "stack": "b"}, {"freeze": true, "group": "c"}, {"message": 7},
+            {"message": "Please\nstand"}, {"message": " "}])");
+    CHECK(actions_of(item).empty());
     item.data["actions"] = 7;
     CHECK(actions_of(item).empty());
+}
+
+TEST_CASE("Blank, freeze and message actions read back as they were set", "[model][actions]")
+{
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    using seventhslide::model::MessageAction;
+    using Of = DisplayAction::Of;
+    // As long as one can be typed, whatever its letters take in bytes.
+    std::string longest;
+    for (int i = 0; i < seventhslide::model::k_longest_message; ++i) {
+        longest += "\u0436";
+    }
+    const std::vector<seventhslide::model::Action> actions{
+        DisplayAction{},
+        DisplayAction{.what = Display::Blank, .on = false, .of = Of::Output, .id = "out"},
+        DisplayAction{.what = Display::Freeze, .on = true, .of = Of::Stack, .id = "main"},
+        DisplayAction{.what = Display::Freeze, .on = false},
+        MessageAction{"Please stand"},
+        MessageAction{},
+        MessageAction{longest}};
+    ServiceItem item{.item_type = "song"};
+    seventhslide::model::set_actions(item, actions);
+    CHECK(seventhslide::model::actions_of(item) == actions);
+    CHECK(item.data["actions"][0] == nlohmann::json{{"blank", true}});
+    CHECK(item.data["actions"][1] == nlohmann::json{{"blank", false}, {"output", "out"}});
+
+    seventhslide::model::set_actions(item, {MessageAction{longest + "!"}});
+    CHECK(seventhslide::model::actions_of(item).empty());
 }
 
 TEST_CASE("An unknown kind is none, and a divider paints nothing", "[model][content]")

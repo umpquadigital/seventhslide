@@ -1885,6 +1885,45 @@ TEST_CASE("A theme's background video plays from the frames the outputs are give
     CHECK(facade.library_show().playback()->background_frames().empty());
 }
 
+TEST_CASE("An output an action freezes holds the video its item replaces", "[app][video][actions]")
+{
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    InOwnFolder<DiskFacade> facade;
+    copy_video("solid_3366cc_64x36_20s.mp4", facade.media_root() / "videos" / "blue.mp4");
+    save_picture(facade.media_root() / "images" / "red.png", {64, 36}, Qt::red);
+    facade.media()->refresh();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    auto& show = facade.library_show();
+    REQUIRE(add_image(*show.rundown(), QStringLiteral("red.png")));
+    REQUIRE(show.rundown()
+                ->set_item_actions(*show.session().service_items().front().item_id,
+                                   {DisplayAction{.what = Display::Freeze}})
+                .isEmpty());
+    seventhslide::render::OutputWindowHost host;
+    auto* output = host.hold_presenter(seventhslide::test::first_output_id(facade));
+    facade.set_output_host(&host);
+    const auto shown = [&] { return centre(output->surface(QSize(160, 90), Qt::black)); };
+    REQUIRE(show.live()->playVideo(QStringLiteral("blue.mp4")));
+    REQUIRE(QTest::qWaitFor([&] {
+        output->settle();
+        return shown().blue() > 150;
+    }, 5000));
+
+    REQUIRE(show.live()->selectServiceItem(0));
+    REQUIRE(QTest::qWaitFor([&] { return output->current_frame()->is_frozen; }, 5000));
+    CHECK(shown().blue() > 150);
+    // And once the blue video has gone.
+    REQUIRE(QTest::qWaitFor([&] { return show.playback()->content_frames().empty(); }, 5000));
+    CHECK(shown().blue() > 150);
+
+    REQUIRE(show.live()->toggleOutputFreeze(QString::fromStdString(show.session().outputs().front().id)));
+    CHECK(QTest::qWaitFor([&] {
+        output->settle();
+        return shown().red() > 150;
+    }, 5000));
+}
+
 TEST_CASE("An output keeps its background video's picture for the change from it", "[app][video]")
 {
     // Or for the one it thaws with, when it is frozen as its theme changes.

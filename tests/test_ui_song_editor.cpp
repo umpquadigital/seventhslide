@@ -1051,36 +1051,147 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     REQUIRE(ui.find_component("ServicePanel") != nullptr);
     QObject* dialog = need(ui.built_component("ActionsDialog"));
     const auto open = [&] { call(dialog, "openFor", welcome); };
-    const auto choose = [&](const char* kind, const QString& target) {
-        const QVariantMap action{{QStringLiteral("kind"), QString::fromLatin1(kind)},
-                                 {QStringLiteral("target"), target}};
-        call(dialog, "change", 0, QVariant::fromValue(action));
+    // As picked in the first row's fields, from left to right.
+    const auto choose = [&](const char* type, const char* kind, const QString& target) {
+        call(dialog, "chooseType", 0, QString::fromLatin1(type));
+        call(dialog, "chooseKind", 0, QString::fromLatin1(kind));
+        call(dialog, "chooseTarget", 0, target);
     };
+    const auto can_save = [dialog] { return dialog->property("acceptEnabled").toBool(); };
+    using Actions = std::vector<seventhslide::model::Action>;
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    using seventhslide::model::MessageAction;
+    using seventhslide::model::PlayAction;
+    using seventhslide::model::TimerAction;
+    using seventhslide::model::TimerWork;
+    const auto kept = [&] { return seventhslide::model::actions_of(rows[0]); };
+
     open();
     CHECK(dialog->property("open").toBool());
     call(dialog, "add");
-    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
-    choose("play", {});
-    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
-    choose("play", music);
-    CHECK(dialog->property("acceptEnabled").toBool());
+    CHECK_FALSE(can_save());
+    // The one thing an item can do is chosen with it.
+    call(dialog, "chooseType", 0, QStringLiteral("item"));
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseTarget", 0, music);
+    call(dialog, "chooseType", 0, QStringLiteral("item"));
+    CHECK(can_save());
     call(dialog, "submit");
-    CHECK(seventhslide::model::actions_of(rows[0])
-          == std::vector<seventhslide::model::Action>{seventhslide::model::PlayAction{*rows[1].item_id}});
+    CHECK(kept() == Actions{PlayAction{*rows[1].item_id}});
 
     open();
-    choose("start_timer", {});
-    CHECK_FALSE(dialog->property("acceptEnabled").toBool());
-    choose("start_timer", timer);
+    choose("timer", "start_timer", {});
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseTarget", 0, timer);
+    // Another kind has the same timer.
+    call(dialog, "chooseKind", 0, QStringLiteral("reset_timer"));
     call(dialog, "submit");
-    CHECK(seventhslide::model::actions_of(rows[0])
-          == std::vector<seventhslide::model::Action>{seventhslide::model::TimerAction{
-              seventhslide::model::TimerWork::Start, timer.toStdString()}});
+    CHECK(kept() == Actions{TimerAction{TimerWork::Reset, timer.toStdString()}});
+
+    // Every output needs no target, and what one type and another can do stays.
+    const auto stack = show.session().stack_defs().front().id;
+    open();
+    call(dialog, "chooseType", 0, QStringLiteral("all"));
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseKind", 0, QStringLiteral("unfreeze"));
+    CHECK(can_save());
+    call(dialog, "submit");
+    CHECK(kept() == Actions{DisplayAction{.what = Display::Freeze, .on = false}});
+    open();
+    call(dialog, "chooseType", 0, QStringLiteral("stack"));
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseTarget", 0, QString::fromStdString(stack));
+    call(dialog, "submit");
+    CHECK(kept() == Actions{DisplayAction{.what = Display::Freeze, .on = false, .of = DisplayAction::Of::Stack,
+                                          .id = stack}});
+
+    // A message is typed where the others' target is; clearing it needs none.
+    open();
+    choose("message", "send", QStringLiteral("  "));
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseTarget", 0, QString());
+    auto* field = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionMessage")));
+    call(field, "focusInput");
+    for (const char key : std::string("Stand")) {
+        QTest::keyClick(ui.window(), key);
+    }
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    CHECK(kept() == Actions{MessageAction{"Stand"}});
+    open();
+    call(dialog, "chooseKind", 0, QStringLiteral("clear"));
+    CHECK(can_save());
+    call(dialog, "submit");
+    CHECK(kept() == Actions{MessageAction{}});
+
+    // An item's own stack is not one it can freeze: chosen to blank, it goes.
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));
+    const auto own = QString::fromStdString(stack);
+    const auto hymn = QVariant::fromValue<qint64>(*rows[2].item_id);
+    REQUIRE(show.rundown()->setItemsStack({hymn}, own).isEmpty());
+    call(dialog, "openFor", hymn);
+    call(dialog, "add");
+    choose("stack", "blank", own);
+    CHECK(can_save());
+    call(dialog, "chooseKind", 0, QStringLiteral("freeze"));
+    CHECK_FALSE(can_save());
+    call(dialog, "close");
 
     open();
     call(dialog, "removePicked");
     call(dialog, "submit");
-    CHECK(seventhslide::model::actions_of(rows[0]).empty());
+    CHECK(kept().empty());
+}
+
+TEST_CASE("The actions dialog's fields choose from left to right, each action its own", "[ui][actions]")
+{
+    InOwnFolder<DiskFacade> facade;
+    auto& show = facade.library_show();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Welcome")));
+    OperatorUi ui(facade);
+    REQUIRE(ui.find_component("ServicePanel") != nullptr);
+    QObject* dialog = need(ui.built_component("ActionsDialog"));
+    const auto shown = [&](const char* name) {
+        return need(visible_named(ui.window()->contentItem(), QString::fromLatin1(name)));
+    };
+    const auto pick = [&](const char* field, const QString& value) {
+        CHECK(values_of(shown(field)->property("options").toList(), "value").contains(value));
+        REQUIRE(QMetaObject::invokeMethod(shown(field), "picked", Q_ARG(QVariant, QVariant(value))));
+    };
+    const auto drafted = [dialog](int row, const char* key) {
+        return dialog->property("draft").toList().value(row).toMap().value(QString::fromLatin1(key)).toString();
+    };
+    const auto type_a = [&] { QTest::keyClick(ui.window(), 'a'); };
+    call(dialog, "openFor", QVariant::fromValue<qint64>(*show.session().service_items().front().item_id));
+    call(dialog, "add");
+
+    const auto output = first_output_id(facade);
+    pick("actionType", QStringLiteral("output"));
+    pick("actionKind", QStringLiteral("freeze"));
+    pick("actionTarget", output);
+    CHECK(drafted(0, "type") == QStringLiteral("output"));
+    CHECK(drafted(0, "kind") == QStringLiteral("freeze"));
+    CHECK(drafted(0, "target") == output);
+
+    // Typed on after its row moved, or became another type, a message's letters go nowhere.
+    pick("actionType", QStringLiteral("message"));
+    pick("actionKind", QStringLiteral("send"));
+    call(dialog, "add");
+    call(dialog, "chooseType", 1, QStringLiteral("message"));
+    call(dialog, "chooseTarget", 1, QStringLiteral("other"));
+    call(dialog, "pick", 0);
+    call(shown("actionMessage"), "focusInput");
+    type_a();
+    REQUIRE(drafted(0, "target") == QStringLiteral("a"));
+    click(ui.window(), centre_of(shown("actionMoveDown")));
+    type_a();
+    CHECK(drafted(0, "target") == QStringLiteral("other"));
+    CHECK(drafted(1, "target") == QStringLiteral("a"));
+    call(shown("actionMessage"), "focusInput");
+    call(dialog, "chooseType", 0, QStringLiteral("timer"));
+    type_a();
+    CHECK(drafted(0, "target").isEmpty());
 }
 
 // Credits load from the song into their author's field, in words, toggle as a

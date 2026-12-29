@@ -497,6 +497,26 @@ private:
         return made;
     }
 
+    /// ``display`` naming this library's output or stack; none when it has none.
+    std::optional<model::DisplayAction> display_here(const exchange::RowDisplay& display) const
+    {
+        auto action = display.action;
+        if (action.of == model::DisplayAction::Of::Output) {
+            const auto it = plan_.output_of.find(action.id);
+            if (it == plan_.output_of.end()) {
+                return std::nullopt;
+            }
+            action.id = it->second;
+        } else if (action.of == model::DisplayAction::Of::Stack) {
+            const auto* stack = stack_here(stacks_, action.id, display.stack_name);
+            if (stack == nullptr) {
+                return std::nullopt;
+            }
+            action.id = stack->id;
+        }
+        return action;
+    }
+
     TimerNames library_timers()
     {
         TimerNames out;
@@ -552,6 +572,12 @@ private:
                     if (const auto timer = timers.find(db::timer_name_key(works->name)); timer != timers.end()) {
                         actions.emplace_back(model::TimerAction{works->work, timer->second});
                     }
+                } else if (const auto* display = std::get_if<exchange::RowDisplay>(&action)) {
+                    if (auto here = display_here(*display)) {
+                        actions.emplace_back(*std::move(here));
+                    }
+                } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
+                    actions.emplace_back(*message);
                 }
             }
             if (!actions.empty()) {

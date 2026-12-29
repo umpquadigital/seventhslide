@@ -2,7 +2,8 @@
 
 // A rundown row's actions: what else happens as it is played. Each plays
 // another row of the same service (a divider: the section under it), clears a
-// stack, or starts, pauses or resets a timer.
+// stack, works a timer, blanks or freezes what outputs show, or sends the stage
+// message.
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/util/enum_names.hpp"
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -45,7 +47,46 @@ struct TimerAction {
     [[nodiscard]] bool operator==(const TimerAction&) const = default;
 };
 
-using Action = std::variant<PlayAction, ClearAction, TimerAction>;
+enum class Display : std::uint8_t { Blank, Freeze };
+
+/// What an action that blanks or freezes is called where one is stored.
+inline constexpr util::Named<Display> k_displays[] = {
+    {Display::Blank, "blank"},
+    {Display::Freeze, "freeze"},
+};
+
+/// Blanks or freezes, or lifts it.
+struct DisplayAction {
+    enum class Of : std::uint8_t {
+        All,  ///< every output on that is not exempt
+        Output,
+        Stack,
+    };
+
+    Display what = Display::Blank;
+    bool on = true;
+    Of of = Of::All;
+    /// The output's or the stack's; empty for all.
+    std::string id;
+
+    [[nodiscard]] bool operator==(const DisplayAction&) const = default;
+};
+
+/// Sends the stage message.
+struct MessageAction {
+    /// Empty takes down the one up.
+    std::string text;
+
+    [[nodiscard]] bool operator==(const MessageAction&) const = default;
+};
+
+/// The most characters a stage message has, as ``QString::size`` counts them.
+inline constexpr int k_longest_message = 500;
+/// Whether ``text`` is no longer than that, and one line as it is sent
+/// (``QString::simplified``).
+[[nodiscard]] bool message_fits(std::string_view text);
+
+using Action = std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction>;
 
 /// The most actions a row has. They all run at once as it goes live, and a
 /// list from a file or another computer can be any length.
@@ -56,8 +97,10 @@ inline constexpr std::size_t k_max_actions = 100;
 [[nodiscard]] std::vector<Action> actions_of(const ServiceItem& item);
 
 /// ``item`` keeping ``actions``, in ``data["actions"]``: ``{"play": 12}``,
-/// ``{"clear": "main"}`` and ``{"start_timer": "<uid>"}`` (``k_timer_works``).
-/// With none it keeps no list.
+/// ``{"clear": "main"}``, ``{"start_timer": "<uid>"}`` (``k_timer_works``),
+/// ``{"message": "text"}``, and ``{"blank": true}`` (``k_displays``; false lifts
+/// it) with ``"output"`` or ``"stack"`` for one alone. With none it keeps no
+/// list.
 void set_actions(ServiceItem& item, const std::vector<Action>& actions);
 
 /// Have ``edit`` change each of ``item``'s actions, or drop it by returning

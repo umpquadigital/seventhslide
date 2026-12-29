@@ -81,10 +81,18 @@ try {
         return;
     }
     session_.set_message(line.toStdString());
-    emit messageChanged();
+    announce_message();
     changed(false);
 } catch (const std::exception& ex) {
     emit errorOccurred(report_entry_error(__func__, ex));
+}
+
+void LiveController::announce_message()
+{
+    if (auto up = message(); up != announced_message_) {
+        announced_message_ = std::move(up);
+        emit messageChanged();
+    }
 }
 
 void LiveController::toggleGlobalBlank()

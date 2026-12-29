@@ -469,12 +469,20 @@ std::vector<CommandSpec> build_table()
          Scope::Rundown, "Choose the stack an item plays on."},
         {C::RundownSetActions, "rundown.setActions",
          {item,
-          {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each has one of these.", {},
+          {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each does one thing.", {},
            {{"play", A::String, false, "The id of the item to play. A divider plays its section."},
             {"clear", A::String, false, "The id of the stack to clear."},
             {"startTimer", A::String, false, "The id of the timer to start."},
             {"pauseTimer", A::String, false, "The id of the timer to pause."},
-            {"resetTimer", A::String, false, "The id of the timer to reset."}}}},
+            {"resetTimer", A::String, false, "The id of the timer to reset."},
+            {"blank", A::Bool, false,
+             "true to blank, false to lift it: the `output` or `stack` named, or every output that is on, "
+             "except those that ignore a global blank."},
+            {"freeze", A::Bool, false, "The same, to freeze."},
+            {"output", A::String, false, "The id of the output to blank or freeze."},
+            {"stack", A::String, false, "The id of the stack to blank or freeze."},
+            {"sendMessage", A::String, false, "The stage message to put up, at most 500 characters."},
+            {"clearMessage", A::Bool, false, "true to take the stage message down."}}}},
          Scope::Rundown, "Set what else happens when an item is played."},
 
         // ---- timers ----

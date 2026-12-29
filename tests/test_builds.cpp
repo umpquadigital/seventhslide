@@ -1,10 +1,12 @@
 // Builds: a slide's animations as steps, the session's
 // cursor through them, the frames each step shows, and how a build paints.
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
+#include "session_stacks.hpp"
 #include "test_wait.hpp"
 
 #include <seventhslide/freeform/builds.hpp>
@@ -13,7 +15,10 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/freeform/editor.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/action.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/render/image_painter.hpp>
 #include <seventhslide/render/scene_compositor.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
@@ -32,6 +37,7 @@
 #include <QRect>
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <set>
 #include <string>
@@ -241,6 +247,61 @@ TEST_CASE("Next walks a slide's steps; previous walks them back", "[builds][sess
     // Auto-advance waits for the step's builds.
     REQUIRE(stack.next_slide());
     CHECK(session.transition_ms_on(stack.id) >= 800);
+}
+
+TEST_CASE("What an item's actions blank or lift settles, and what lands with it builds in", "[builds][session][actions]")
+{
+    using seventhslide::model::DisplayAction;
+    using seventhslide::model::PlayAction;
+    seventhslide::session::Session session(measurer);
+    session.set_outputs({{.id = "out-main", .name = "Main"}});
+    const std::string main(seventhslide::model::k_default_stack_id);
+    const auto top = seventhslide::test::add_stack(session, "Top", "info");
+    // Its box builds in as the slide comes.
+    auto doc = deck();
+    doc.decks[0].slides[0].objects[1].animations = {anim(1, AnimationEffect::FlyIn, AnimationTrigger::AfterPrevious)};
+    const auto row = [&doc](std::int64_t id, const std::string& stack, const std::vector<seventhslide::model::Action>& actions) {
+        seventhslide::model::ServiceItem item{
+            .item_id = id, .item_type = "freeform",
+            .data = {{"name", "Builds"}, {"document", doc.to_json()}, {"stack_id", stack}}};
+        seventhslide::model::set_actions(item, actions);
+        return item;
+    };
+    const bool blank = GENERATE(true, false);
+    CAPTURE(blank);
+    const DisplayAction action{.on = blank};
+    session.open_service(1, {}, {row(1, main, {PlayAction{2}, action}), row(2, top, {}), row(3, main, {})});
+    const auto builds_in = [&session](const std::string& stack) {
+        const auto& outputs = session.find_stack(stack)->program.player().outputs();
+        return outputs.front().animate;
+    };
+    REQUIRE(session.select_service_item(2));
+    if (!blank) {
+        session.set_global_blank(true);
+    }
+
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.global_blank() == blank);
+    CHECK(builds_in(main));
+    CHECK(builds_in(top));
+
+    // What the action's item only carries on with is settled.
+    session.set_global_blank(!blank);
+    REQUIRE(session.clear_stack(top));
+    REQUIRE(session.select_service_item(1));
+    REQUIRE(builds_in(top));
+    REQUIRE(session.select_service_item(0));
+    CHECK(builds_in(main));
+    CHECK_FALSE(builds_in(top));
+
+    // At the take, by the take's own transition.
+    const Transition push{.type = TransitionType::Push, .duration_ms = 700};
+    session.set_global_blank(!blank);
+    session.set_preview_stacks({main});
+    REQUIRE(session.select_service_item(0));
+    REQUIRE(session.transition(main, push));
+    CHECK(builds_in(main));
+    CHECK(session.find_stack(main)->program.player().outputs().front().transition == push);
 }
 
 TEST_CASE("A blank goes and comes by the slide's transition, its builds as built", "[builds][session]")
