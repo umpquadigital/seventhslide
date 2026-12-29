@@ -7,6 +7,8 @@
 #include "ui_test_helpers.hpp"
 
 #include <QCursor>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QJSValue>
 #include <QPointingDevice>
 #include <QQuickItem>
@@ -74,7 +76,42 @@ void open_layout_menu(const OperatorUi& ui)
     click(ui.window(), centre_of(need(ui.window()->findChild<QQuickItem*>(QStringLiteral("layoutButton")))));
 }
 
+/// How far down ``bar`` the middle of ``item`` is: a text's by its capitals.
+qreal middle_in(const QQuickItem* bar, const QQuickItem* item)
+{
+    qreal middle = item->height() / 2;
+    if (item->inherits("QQuickText")) {
+        const QFontMetricsF metrics(item->property("font").value<QFont>());
+        middle = item->baselineOffset() - metrics.tightBoundingRect(QStringLiteral("H")).height() / 2;
+    }
+    return item->mapToItem(bar, QPointF(0, middle)).y();
+}
+
 }  // namespace
+
+TEST_CASE_METHOD(DockUi, "What stands in the bottom bar is centered in it", "[ui][dock]")
+{
+    for (const char* name : {"liveButton", "layoutButton"}) {
+        INFO(name);
+        auto* button = need(ui.window()->findChild<QQuickItem*>(QString::fromLatin1(name)));
+        const auto* bar = need(need(button->parentItem())->parentItem());
+        // Under the rule along its top.
+        const qreal middle = (1 + bar->height()) / 2;
+        CHECK(middle_in(bar, button) == middle);
+        int seen = 0;
+        for (const auto* item : need(button->childItems().value(0))->childItems()) {
+            if (!item->isVisible()) {
+                continue;
+            }
+            ++seen;
+            INFO(item->metaObject()->className());
+            // An icon or the dot to the pixel, a word as near as whole pixels allow.
+            const qreal off = qAbs(middle_in(bar, item) - middle);
+            CHECK(off <= (item->inherits("QQuickText") ? 0.5 : 0.0));
+        }
+        CHECK(seen == 2);
+    }
+}
 
 TEST_CASE_METHOD(DockUi, "Layout shows and hides panels, and resets them", "[ui][dock]")
 {

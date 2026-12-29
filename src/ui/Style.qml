@@ -697,7 +697,9 @@ QtObject {
     readonly property color dockGhostBg: "#202020"
     /// The Library's tab strip: part of its heading, a step under the title bar.
     readonly property color libraryTabsBg: "#181818"
-    readonly property int appBarH: 28
+    /// Its rule and an even height under it, so its buttons (btnCompactH) are
+    /// centered to the pixel.
+    readonly property int appBarH: 29
     readonly property color appBarBg: style.headerBg
     /// The dot on the bar's Live while it is on: the live slide's blue.
     readonly property color liveDot: style.liveThumbEdge
