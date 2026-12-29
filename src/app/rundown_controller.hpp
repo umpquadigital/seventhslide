@@ -153,11 +153,17 @@ public:
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
-    /// Row ``item_id``'s ``actions`` (``[{kind, target}]``: "play", "clear" or
-    /// one of ``model::k_timer_works``, and the row's, stack's or timer's id as
-    /// text) and what they can name: ``rows`` (``[{id, number, title,
-    /// itemType}]``), ``stacks`` (``[{id, name, icon}]``) and ``timers``
-    /// (``[{id, name, ofService}]``). Empty when there is no such row.
+    /// Row ``item_id``'s ``actions`` (``[{type, kind, target}]``) and what they
+    /// can name. Empty when there is no such row. By type, the kinds and what the
+    /// target is an ``id`` of:
+    /// - "item": "play"; ``rows`` (``[{id, number, title, itemType}]``)
+    /// - "stack": "clear", "blank", "unblank", "freeze", "unfreeze"; ``stacks``
+    ///   (``[{id, name, icon, own}]``), but one that is the row's ``own`` cannot
+    ///   be cleared or frozen
+    /// - "output": the same but "clear"; ``outputs`` (``[{id, name, icon}]``)
+    /// - "all", every output: as "output"; no target
+    /// - "timer": ``model::k_timer_works``; ``timers`` (``[{id, name, ofService}]``)
+    /// - "message": "send", the target its text, and "clear"
     Q_INVOKABLE [[nodiscard]] QVariantMap itemActions(qint64 item_id) const;
     /// Give row ``item_id`` ``actions``, as ``itemActions`` lists them.
     /// Empty return = ok.

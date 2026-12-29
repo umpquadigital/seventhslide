@@ -454,6 +454,16 @@ json to_json(const Rundown& r)
             } else if (const auto* timer = std::get_if<RowTimer>(&action)) {
                 out[std::string(util::name_of(model::k_timer_works, timer->work))] = {{"name", timer->name},
                                                                                      {"service", timer->of_service}};
+            } else if (const auto* display = std::get_if<RowDisplay>(&action)) {
+                using Of = model::DisplayAction::Of;
+                out[std::string(util::name_of(model::k_displays, display->action.what))] = display->action.on;
+                if (display->action.of == Of::Output) {
+                    out["output"] = display->action.id;
+                } else if (display->action.of == Of::Stack) {
+                    out["stack"] = {{"id", display->action.id}, {"name", display->stack_name}};
+                }
+            } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
+                out["message"] = message->text;
             }
             j["actions"].push_back(std::move(out));
         }
@@ -589,6 +599,27 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                 const RowPlay play{static_cast<std::size_t>(a.number("play", 0, static_cast<int>(rows.size()) - 1))};
                 if (play.row != r.rows.size()) {
                     row.actions.emplace_back(play);
+                }
+            } else if (v.contains("message")) {
+                // Long enough for any message in bytes.
+                if (auto text = a.label("message", true, 4 * model::k_longest_message); model::message_fits(text)) {
+                    row.actions.emplace_back(model::MessageAction{std::move(text)});
+                }
+            } else if (const auto* shown = std::ranges::find_if(
+                           model::k_displays, [&v](const auto& known) { return v.contains(known.name); });
+                       shown != std::end(model::k_displays)) {
+                using Of = model::DisplayAction::Of;
+                RowDisplay display{.action = {.what = shown->value, .on = a.flag(std::string(shown->name).c_str())}};
+                if (const json* one = a.object("stack")) {
+                    display.action.of = Of::Stack;
+                    read_stack(*one, display.action.id, display.stack_name);
+                } else if (v.contains("output")) {
+                    display.action.of = Of::Output;
+                    display.action.id = a.text("output", true, 200);
+                }
+                // One that names something else too is passed over, as where it is stored.
+                if (v.at(shown->name).is_boolean() && v.size() == (display.action.of == Of::All ? 1U : 2U)) {
+                    row.actions.push_back(std::move(display));
                 }
             } else {
                 for (const auto& [work, name] : model::k_timer_works) {

@@ -6,24 +6,44 @@ import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
-// item or section, clears a stack, or works a timer.
+// item or section, clears a stack, works a timer, blanks or freezes what the
+// outputs show, or sends the stage message.
 AppDialog {
     id: root
 
     required property ShowConsole show
     property var itemId: -1
-    /// The actions as edited: ``[{kind, target}]``, kind one of ``kinds``,
-    /// either "" until chosen.
+    /// The actions as edited: ``[{type, kind, target}]``, as
+    /// RundownController.itemActions lists them, each "" until chosen.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
+    readonly property int typeW: 130
     readonly property int kindW: 130
-    readonly property var kinds: [{ value: "play", label: qsTr("Play") },
-                                  { value: "clear", label: qsTr("Clear") },
-                                  { value: "start_timer", label: qsTr("Start timer") },
-                                  { value: "pause_timer", label: qsTr("Pause timer") },
-                                  { value: "reset_timer", label: qsTr("Reset timer") }]
-    /// What each kind can name, as OptionField lists it.
+    /// What an action works on.
+    readonly property var types: [{ value: "item", label: qsTr("Item"), icon: "list" },
+                                  { value: "stack", label: qsTr("Stack"), icon: "layers" },
+                                  { value: "output", label: qsTr("Output"), icon: "display" },
+                                  { value: "all", label: qsTr("All outputs"), icon: "display" },
+                                  { value: "message", label: qsTr("Message"), icon: "message" },
+                                  { value: "timer", label: qsTr("Timer"), icon: "timer" }]
+    readonly property var displayKinds: [{ value: "blank", label: qsTr("Blank") },
+                                         { value: "unblank", label: qsTr("Unblank") },
+                                         { value: "freeze", label: qsTr("Freeze") },
+                                         { value: "unfreeze", label: qsTr("Unfreeze") }]
+    /// What each type can do.
+    readonly property var kinds: ({
+        item: [{ value: "play", label: qsTr("Play") }],
+        stack: [{ value: "clear", label: qsTr("Clear") }].concat(root.displayKinds),
+        output: root.displayKinds,
+        all: root.displayKinds,
+        message: [{ value: "send", label: qsTr("Send") },
+                  { value: "clear", label: qsTr("Clear") }],
+        timer: [{ value: "start_timer", label: qsTr("Start") },
+                { value: "pause_timer", label: qsTr("Pause") },
+                { value: "reset_timer", label: qsTr("Reset") }]
+    })
+    /// What each type can name, as OptionField lists it.
     property var targets: ({})
 
     /// Why the actions were refused. The card has closed by then, so the
@@ -32,8 +52,8 @@ AppDialog {
 
     title: qsTr("Actions")
     acceptLabel: qsTr("Save")
-    acceptEnabled: root.draft.every(action => action.target.length > 0)
-    cardWidth: Style.modalWideW
+    acceptEnabled: root.draft.every(root.finished)
+    cardWidth: Style.modalWidestW
 
     function openFor(which) {
         const found = root.show.rundown.itemActions(which)
@@ -45,28 +65,64 @@ AppDialog {
             label: timer.ofService ? qsTr("%1 (service)").arg(timer.name) : timer.name,
             icon: "timer"
         }))
+        const named = list => list.map(one => ({ value: one.id, label: one.name, icon: one.icon, own: one.own }))
         root.targets = {
-            play: found.rows.map(row => ({
+            item: found.rows.map(row => ({
                 value: row.id,
                 label: row.number > 0 ? qsTr("%1. %2").arg(row.number).arg(row.title) : row.title,
                 icon: ContentTypes.of(row.itemType)?.icon ?? row.itemType
             })),
-            clear: found.stacks.map(stack => ({ value: stack.id, label: stack.name, icon: stack.icon })),
-            start_timer: timers,
-            pause_timer: timers,
-            reset_timer: timers
+            stack: named(found.stacks),
+            output: named(found.outputs),
+            timer: timers
         }
         root.draft = found.actions
         root.picked = root.draft.length ? 0 : -1
         root.open = true
     }
 
+    /// What ``action`` can name.
+    function targetsOf(action) {
+        const own = action.type === "stack" && ["clear", "freeze"].includes(action.kind)
+        return (root.targets[action.type] ?? []).filter(one => !own || !one.own)
+    }
+
+    function takesTarget(action) {
+        return action.type !== "all" && !(action.type === "message" && action.kind === "clear")
+    }
+
+    function finished(action) {
+        return action.kind.length > 0 && (!root.takesTarget(action) || action.target.trim().length > 0)
+    }
+
     function change(index, action) {
         root.draft = root.draft.map((kept, i) => i === index ? action : kept)
     }
 
+    /// The kind stays if ``type`` has it too, and is chosen if it has no other.
+    function chooseType(index, type) {
+        if (type === root.draft[index].type)
+            return
+        const offered = root.kinds[type]
+        const same = offered.find(one => one.value === root.draft[index].kind)
+        const kind = (same ?? (offered.length === 1 ? offered[0] : null))?.value ?? ""
+        root.change(index, { type: type, kind: kind, target: "" })
+    }
+
+    /// The target stays unless ``kind`` cannot have it.
+    function chooseKind(index, kind) {
+        const next = { type: root.draft[index].type, kind: kind, target: root.draft[index].target }
+        if (next.type !== "message" && !root.targetsOf(next).some(one => one.value === next.target))
+            next.target = ""
+        root.change(index, next)
+    }
+
+    function chooseTarget(index, target) {
+        root.change(index, { type: root.draft[index].type, kind: root.draft[index].kind, target: target })
+    }
+
     function add() {
-        root.draft = root.draft.concat([{ kind: "", target: "" }])
+        root.draft = root.draft.concat([{ type: "", kind: "", target: "" }])
         root.pick(root.draft.length - 1)
     }
 
@@ -92,12 +148,15 @@ AppDialog {
             root.failed(err)
     }
 
+    // They take the keys, so a message is not typed on into the row that comes
+    // to be where its own was.
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
         MoveButtons {
             namePrefix: "actionMove"
+            takesFocus: true
             pickedIndex: root.picked
             count: root.draft.length
             onMoved: step => root.movePicked(step)
@@ -106,12 +165,14 @@ AppDialog {
         AppButton {
             objectName: "actionDelete"
             hint: qsTr("Delete")
+            takesFocus: true
             icon: "trash"
             enabled: root.picked >= 0
             onClicked: root.removePicked()
         }
         AppButton {
             objectName: "actionNew"
+            takesFocus: true
             primary: true
             label: qsTr("New")
             icon: "plus"
@@ -120,7 +181,7 @@ AppDialog {
     }
 
     ListWell {
-        Layout.preferredHeight: 220
+        Layout.preferredHeight: 264
 
         WellPane {
             TableHeaderBar {
@@ -131,13 +192,18 @@ AppDialog {
                 }
                 TableGroove {}
                 TableColumnHead {
+                    Layout.preferredWidth: root.typeW
+                    label: qsTr("Type")
+                }
+                TableGroove {}
+                TableColumnHead {
                     Layout.preferredWidth: root.kindW
                     label: qsTr("Action")
                 }
                 TableGroove {}
                 TableColumnHead {
                     Layout.fillWidth: true
-                    label: qsTr("Item, stack or timer")
+                    label: qsTr("Target")
                 }
             }
 
@@ -150,8 +216,7 @@ AppDialog {
                 delegate: TableRow {
                     id: line
                     required property int index
-                    readonly property var action: root.draft[line.index] ?? { kind: "", target: "" }
-                    readonly property string kind: line.action.kind
+                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "" }
 
                     implicitHeight: Style.groupRowH
                     selected: root.picked === line.index
@@ -165,38 +230,70 @@ AppDialog {
                     }
                     TableGroove {}
                     OptionField {
+                        objectName: "actionType"
+                        Layout.preferredWidth: root.typeW - 2 * Layout.leftMargin
+                        Layout.leftMargin: 6
+                        Layout.rightMargin: 6
+                        accessibleName: qsTr("Type")
+                        options: root.types
+                        value: line.action.type
+                        emptyText: qsTr("Choose…")
+                        onPressed: root.picked = line.index
+                        onPicked: type => root.chooseType(line.index, type)
+                    }
+                    TableGroove {}
+                    OptionField {
                         objectName: "actionKind"
                         Layout.preferredWidth: root.kindW - 2 * Layout.leftMargin
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
                         accessibleName: qsTr("Action")
-                        options: root.kinds
-                        value: line.kind
-                        emptyText: qsTr("Choose…")
+                        options: root.kinds[line.action.type] ?? []
+                        value: line.action.kind
+                        emptyText: line.action.type ? qsTr("Choose…") : ""
                         onPressed: root.picked = line.index
-                        onPicked: function (kind) {
-                            // From one kind of timer action to another, the timer stays.
-                            const same = root.targets[kind] === root.targets[line.kind]
-                            root.change(line.index, { kind: kind, target: same ? line.action.target : "" })
-                        }
+                        onPicked: kind => root.chooseKind(line.index, kind)
                     }
                     TableGroove {}
-                    OptionField {
-                        objectName: "actionTarget"
+                    DialogField {
+                        objectName: "actionMessage"
+                        visible: line.action.type === "message" && root.takesTarget(line.action)
                         Layout.fillWidth: true
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
-                        accessibleName: qsTr("Item, stack or timer")
-                        options: root.targets[line.kind] ?? []
-                        value: line.action.target
-                        emptyText: line.kind === "play" ? qsTr("Choose an item…")
-                                 : line.kind === "clear" ? qsTr("Choose a stack…")
-                                 : line.kind === "" ? ""
-                                 : options.length ? qsTr("Choose a timer…") : qsTr("No timers to choose")
-                        onPressed: root.picked = line.index
-                        onPicked: function (target) {
-                            root.change(line.index, { kind: line.kind, target: target })
+                        accessibleName: qsTr("Message")
+                        placeholder: qsTr("Type a message")
+                        maximumLength: root.show.live.longestMessage
+                        text: visible ? line.action.target : ""
+                        // Hidden, it would still hear the keys.
+                        onVisibleChanged: {
+                            if (!visible)
+                                clearFocus()
                         }
+                        onInputFocusedChanged: {
+                            if (inputFocused)
+                                root.picked = line.index
+                        }
+                        onEdited: text => root.chooseTarget(line.index, text)
+                        onSubmitted: root.submit()
+                    }
+                    OptionField {
+                        objectName: "actionTarget"
+                        visible: line.action.type !== "message" && root.takesTarget(line.action)
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 6
+                        Layout.rightMargin: 6
+                        accessibleName: qsTr("Target")
+                        options: root.targetsOf(line.action)
+                        value: line.action.target
+                        emptyText: !line.action.type ? "" : options.length ? qsTr("Choose…") : qsTr("None to choose")
+                        onPressed: root.picked = line.index
+                        onPicked: target => root.chooseTarget(line.index, target)
+                    }
+                    // Keeps the columns' widths where there is no target.
+                    Item {
+                        visible: !root.takesTarget(line.action)
+                        Layout.fillWidth: true
                     }
                 }
             }

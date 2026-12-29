@@ -761,12 +761,18 @@ Scope: `rundown`
 | `item` of `rundown.setDivider` | string | The divider's id, in the open service. |
 | `items` | string[] | Every item's id, in the new order. |
 | `stack` | string | The stack's id. Empty for the one its type plays on. |
-| `actions` | object[] | Its actions, in order, at most 100. Each has one of these. |
+| `actions` | object[] | Its actions, in order, at most 100. Each does one thing. |
 | `actions[].play?` | string | The id of the item to play. A divider plays its section. |
 | `actions[].clear?` | string | The id of the stack to clear. |
 | `actions[].startTimer?` | string | The id of the timer to start. |
 | `actions[].pauseTimer?` | string | The id of the timer to pause. |
 | `actions[].resetTimer?` | string | The id of the timer to reset. |
+| `actions[].blank?` | bool | true to blank, false to lift it: the `output` or `stack` named, or every output that is on, except those that ignore a global blank. |
+| `actions[].freeze?` | bool | The same, to freeze. |
+| `actions[].output?` | string | The id of the output to blank or freeze. |
+| `actions[].stack?` | string | The id of the stack to blank or freeze. |
+| `actions[].sendMessage?` | string | The stage message to put up, at most 500 characters. |
+| `actions[].clearMessage?` | bool | true to take the stage message down. |
 
 <!-- end -->
 
@@ -774,11 +780,18 @@ Each `rundown.add...` returns the ids it made, as `{"items": ["<id>"]}`. A
 folder of anything but images makes one item for each thing in it.
 
 An item's actions run when it goes live, and a divider's when its section
-starts. An item's actions can't use its own stack. A divider's can use any,
-but one on the stack its first item takes is skipped. They run each time it is
-played, and a timer they start that is running already, or past its time, goes
-on as it was: to start one over, reset it and then start it. The timer is the
-library's or the open service's, and not a `countdown_to`.
+starts. An item's actions can't play an item on its own stack, or clear or
+freeze that stack. A divider's can, but one on the stack its first item takes
+is skipped. They run each time it is played, and a timer they start that is
+running already, or past its time, goes on as it was: to start one over, reset
+it and then start it. The timer is the library's or the open service's, and not
+a `countdown_to`.
+
+`blank` and `freeze` set, and never toggle. Those that freeze go before the item
+does, wherever they are in the list, so what was showing is what is held.
+Clearing a stack lifts its blank and its freeze. An output that is off is not
+blanked or frozen, nor is a stack with nothing on it: put a blank after what
+plays there.
 
 ### Timers
 
@@ -943,12 +956,18 @@ The open service and its items.
 | `items[].live` | bool | It is live on the tab. |
 | `items[].cued` | bool | It is cued on the tab. |
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
-| `items[].actions` | object[] | What else happens when it is played, in order. In each, one of these is set and the others are null. One that cannot run is left out: its stack, item or timer is gone, its stack or item is now on the item's own stack, or its timer now counts to a time of day. |
+| `items[].actions` | object[] | What else happens when it is played, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day. |
 | `items[].actions[].play` | string or null | The id of the item it plays. A divider plays its section. |
 | `items[].actions[].clear` | string or null | The id of the stack it clears. |
 | `items[].actions[].startTimer` | string or null | The id of the timer it starts. |
 | `items[].actions[].pauseTimer` | string or null | The id of the timer it pauses. |
 | `items[].actions[].resetTimer` | string or null | The id of the timer it resets. |
+| `items[].actions[].blank` | bool or null | It blanks (true) or lifts a blank (false): every output, or the one `output` or `stack` names. |
+| `items[].actions[].freeze` | bool or null | The same, for a freeze. |
+| `items[].actions[].output` | string or null | The id of the output it blanks or freezes. |
+| `items[].actions[].stack` | string or null | The id of the stack it blanks or freezes. |
+| `items[].actions[].sendMessage` | string or null | The stage message it puts up. |
+| `items[].actions[].clearMessage` | bool or null | true when it takes the stage message down. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |
 | `items[].section.playing` | bool | It is being played as a whole. |

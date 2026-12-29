@@ -376,6 +376,20 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
                 listed_action[name] =
                     timer && timer->work == work ? nlohmann::json(timer->timer_uid) : nlohmann::json();
             }
+            const auto* display = std::get_if<model::DisplayAction>(&action);
+            for (const auto& [what, name] : model::k_displays) {
+                listed_action[std::string(name)] =
+                    display && display->what == what ? nlohmann::json(display->on) : nlohmann::json();
+            }
+            using Of = model::DisplayAction::Of;
+            listed_action["output"] =
+                display && display->of == Of::Output ? nlohmann::json(display->id) : nlohmann::json();
+            listed_action["stack"] =
+                display && display->of == Of::Stack ? nlohmann::json(display->id) : nlohmann::json();
+            const auto* message = std::get_if<model::MessageAction>(&action);
+            listed_action["sendMessage"] = message ? or_null(message->text) : nlohmann::json();
+            listed_action["clearMessage"] =
+                message && message->text.empty() ? nlohmann::json(true) : nlohmann::json();
             actions.push_back(std::move(listed_action));
         }
         nlohmann::json section;
@@ -1062,10 +1076,10 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     case Command::MessageSend: {
         const QString text = qs(a, "text").simplified();
         if (text.isEmpty()) {
-            return refused(tr("Type a message."));
+            return refused(refusal::message_empty());
         }
         if (text.size() > LiveController::longestMessage()) {
-            return refused(tr("The message is too long."));
+            return refused(refusal::message_too_long());
         }
         live->sendMessage(text);
         return CommandResult::good();

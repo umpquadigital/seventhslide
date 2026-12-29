@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,6 +44,50 @@ std::optional<std::vector<std::int64_t>> rundown_ids(const session::Session& ses
     auto ids = parse_id_list(raw);
     const auto gone = [&session](std::int64_t id) { return session.service_row_of(id) < 0; };
     return ids && std::ranges::none_of(*ids, gone) ? ids : std::nullopt;
+}
+
+/// The kinds of blank and freeze, as ``itemActions`` calls them.
+struct DisplayKind {
+    std::string_view name;
+    model::Display what;
+    bool on;
+};
+constexpr DisplayKind k_display_kinds[] = {
+    {"blank", model::Display::Blank, true},
+    {"unblank", model::Display::Blank, false},
+    {"freeze", model::Display::Freeze, true},
+    {"unfreeze", model::Display::Freeze, false},
+};
+
+/// The types of action that send the message, and that blank and freeze.
+constexpr std::string_view k_message_type = "message";
+constexpr util::Named<model::DisplayAction::Of> k_display_types[] = {
+    {model::DisplayAction::Of::All, "all"},
+    {model::DisplayAction::Of::Output, "output"},
+    {model::DisplayAction::Of::Stack, "stack"},
+};
+
+std::string_view display_kind(const model::DisplayAction& action)
+{
+    const auto* kind = std::ranges::find_if(
+        k_display_kinds, [&action](const DisplayKind& k) { return k.what == action.what && k.on == action.on; });
+    return kind->name;
+}
+
+/// The action these name; none when it neither blanks nor freezes.
+std::optional<model::DisplayAction> display_action(std::string_view type, std::string_view kind,
+                                                   const QString& target)
+{
+    const auto of = util::find_value(k_display_types, type);
+    const auto* found = std::ranges::find(k_display_kinds, kind, &DisplayKind::name);
+    if (!of || found == std::end(k_display_kinds)) {
+        return std::nullopt;
+    }
+    return model::DisplayAction{
+        .what = found->what,
+        .on = found->on,
+        .of = *of,
+        .id = *of == model::DisplayAction::Of::All ? std::string() : target.toStdString()};
 }
 
 /// A divider's label as kept: trimmed, and "Section" for none.
@@ -690,11 +735,17 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
     }
     QVariantList stacks;
     for (const auto& stack : session_.stack_defs()) {
-        if (session_.takes_action(own, model::ClearAction{stack.id})) {
-            stacks.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(stack.id)},
-                                         {QStringLiteral("name"), QString::fromStdString(stack.name)},
-                                         {QStringLiteral("icon"), QString::fromStdString(stack.icon)}});
-        }
+        stacks.push_back(QVariantMap{
+            {QStringLiteral("id"), QString::fromStdString(stack.id)},
+            {QStringLiteral("name"), QString::fromStdString(stack.name)},
+            {QStringLiteral("icon"), QString::fromStdString(stack.icon)},
+            {QStringLiteral("own"), !session_.takes_action(own, model::ClearAction{stack.id})}});
+    }
+    QVariantList outputs;
+    for (const auto& oc : session_.outputs()) {
+        outputs.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(oc.id)},
+                                      {QStringLiteral("name"), QString::fromStdString(oc.name)},
+                                      {QStringLiteral("icon"), QString::fromStdString(oc.icon)}});
     }
     QVariantList timers;
     if (const auto* board = session_.timers()) {
@@ -707,8 +758,9 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
         }
     }
     QVariantList actions;
-    const auto list = [&actions](std::string_view kind, const QString& target) {
-        actions.push_back(QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)},
+    const auto list = [&actions](std::string_view type, std::string_view kind, const QString& target) {
+        actions.push_back(QVariantMap{{QStringLiteral("type"), QString::fromUtf8(type)},
+                                      {QStringLiteral("kind"), QString::fromUtf8(kind)},
                                       {QStringLiteral("target"), target}});
     };
     for (const auto& action : model::actions_of(own)) {
@@ -717,16 +769,23 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
             continue;
         }
         if (const auto* play = std::get_if<model::PlayAction>(&action)) {
-            list("play", QString::number(play->item_id));
+            list("item", "play", QString::number(play->item_id));
         } else if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
-            list("clear", QString::fromStdString(clear->stack_id));
+            list("stack", "clear", QString::fromStdString(clear->stack_id));
         } else if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
-            list(util::name_of(model::k_timer_works, timer->work), QString::fromStdString(timer->timer_uid));
+            list("timer", util::name_of(model::k_timer_works, timer->work),
+                 QString::fromStdString(timer->timer_uid));
+        } else if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+            list(util::name_of(k_display_types, display->of), display_kind(*display),
+                 QString::fromStdString(display->id));
+        } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
+            list(k_message_type, message->text.empty() ? "clear" : "send", QString::fromStdString(message->text));
         }
     }
     return {{QStringLiteral("actions"), actions},
             {QStringLiteral("rows"), rows},
             {QStringLiteral("stacks"), stacks},
+            {QStringLiteral("outputs"), outputs},
             {QStringLiteral("timers"), timers}};
 }
 
@@ -735,14 +794,27 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
     std::vector<model::Action> kept;
     for (const auto& value : actions) {
         const auto action = value.toMap();
+        const auto type = action.value(QStringLiteral("type")).toString().toStdString();
         const auto kind = action.value(QStringLiteral("kind")).toString().toStdString();
         const auto target = action.value(QStringLiteral("target")).toString();
         if (kind == "play") {
             kept.emplace_back(model::PlayAction{target.toLongLong()});
         } else if (const auto work = util::find_value(model::k_timer_works, kind)) {
             kept.emplace_back(model::TimerAction{*work, target.toStdString()});
-        } else {
+        } else if (const auto display = display_action(type, kind, target)) {
+            kept.emplace_back(*display);
+        } else if (type == k_message_type && kind == "send") {
+            const auto text = target.simplified();
+            if (text.isEmpty()) {
+                return refusal::message_empty();
+            }
+            kept.emplace_back(model::MessageAction{text.toStdString()});
+        } else if (type == k_message_type && kind == "clear") {
+            kept.emplace_back(model::MessageAction{});
+        } else if (type == "stack" && kind == "clear") {
             kept.emplace_back(model::ClearAction{target.toStdString()});
+        } else {
+            return refusal::unknown_command();
         }
     }
     return set_item_actions(item_id, kept);
@@ -769,12 +841,26 @@ try {
         if (play != nullptr && session_.service_row_of(play->item_id) < 0) {
             return refusal::items_gone();
         }
-        if (!session_.takes_action(*item, action)) {
-            return std::holds_alternative<model::TimerAction>(action)
-                       ? tr("An action can work a timer of this service or the library, but not one that counts to a "
-                            "time of day.")
-                       : tr("An item cannot play itself or another item on its stack, or clear that stack.");
+        const auto* message = std::get_if<model::MessageAction>(&action);
+        if (message != nullptr && !model::message_fits(message->text)) {
+            return refusal::message_too_long();
         }
+        if (session_.takes_action(*item, action)) {
+            continue;
+        }
+        if (std::holds_alternative<model::TimerAction>(action)) {
+            return tr("An action can work a timer of this service or the library, but not one that counts to a "
+                      "time of day.");
+        }
+        if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+            if (display->of == model::DisplayAction::Of::Output) {
+                return refusal::output_gone();
+            }
+            return session_.find_stack(display->id) == nullptr
+                       ? refusal::stack_gone()
+                       : tr("An item cannot freeze its own stack: it would not show.");
+        }
+        return tr("An item cannot play itself or another item on its stack, or clear that stack.");
     }
     model::set_actions(*item, actions);
     return persist_item_data({{item_id, std::move(item->data)}});

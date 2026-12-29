@@ -175,8 +175,17 @@ struct RowTimer {
     [[nodiscard]] bool operator==(const RowTimer&) const = default;
 };
 
+/// Blanks or freezes, or lifts it. ``action.id`` names an output of the
+/// package's (``BundleOutput::id``), or a stack, which has ``stack_name`` too.
+struct RowDisplay {
+    model::DisplayAction action;
+    std::string stack_name;
+
+    [[nodiscard]] bool operator==(const RowDisplay&) const = default;
+};
+
 /// One of a row's actions (``model::Action``).
-using RowAction = std::variant<RowPlay, RowClear, RowTimer>;
+using RowAction = std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction>;
 
 /// One row of a service's rundown.
 struct RundownRow {

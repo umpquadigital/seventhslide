@@ -227,10 +227,10 @@ std::vector<SectionSpec> build_sections()
                   {"stack", F::String, true,
                    "The stack chosen for it; null when it goes by its type."},
                   {"actions", F::ObjectArray, false,
-                   "What else happens when it is played, in order. In each, one of these is set and "
-                   "the others are null. One that cannot run is left out: its stack, item or timer is "
-                   "gone, its stack or item is now on the item's own stack, or its timer now counts to a "
-                   "time of day.",
+                   "What else happens when it is played, in order. Each does one "
+                   "thing, and what it does not do is null. One that cannot run is left out: its stack, "
+                   "item, timer or output is gone, it now plays on, clears or freezes the item's own "
+                   "stack, or its timer now counts to a time of day.",
                    {
                        {"play", F::String, true,
                         "The id of the item it plays. A divider plays its section."},
@@ -238,6 +238,14 @@ std::vector<SectionSpec> build_sections()
                        {"startTimer", F::String, true, "The id of the timer it starts."},
                        {"pauseTimer", F::String, true, "The id of the timer it pauses."},
                        {"resetTimer", F::String, true, "The id of the timer it resets."},
+                       {"blank", F::Bool, true,
+                        "It blanks (true) or lifts a blank (false): every output, or the one `output` "
+                        "or `stack` names."},
+                       {"freeze", F::Bool, true, "The same, for a freeze."},
+                       {"output", F::String, true, "The id of the output it blanks or freezes."},
+                       {"stack", F::String, true, "The id of the stack it blanks or freezes."},
+                       {"sendMessage", F::String, true, "The stage message it puts up."},
+                       {"clearMessage", F::Bool, true, "true when it takes the stage message down."},
                    }},
                   {"filename", F::String, true, "An image's file."},
                   {"section", F::Object, true,

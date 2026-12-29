@@ -370,21 +370,21 @@ try {
             return refuse_import(q(why));
         }
     }
-    // The service's fades go where the decks would: each file output's to
-    // the library output chosen for it, or suggested when none were chosen.
+    // The service's fades and actions go where the decks would: each file
+    // output's to the library output chosen for it, or suggested when none were
+    // chosen.
     if (plan->add_service) {
         const auto to_output = mapping.size() == m.outputs.size()
                                     ? mapping
                                     : exchange::suggest_mapping(m.outputs, outputs);
-        std::map<std::string, std::string, std::less<>> to;
         for (std::size_t i = 0; i < m.outputs.size(); ++i) {
             const bool known = std::ranges::any_of(
                 outputs, [&](const exchange::LibraryOutput& o) { return o.id == to_output[i]; });
             if (known) {
-                to.emplace(m.outputs[i].id, to_output[i]);
+                plan->output_of.emplace(m.outputs[i].id, to_output[i]);
             }
         }
-        plan->audio_fades = model::rekey_service_audio_fades(read_->rundown->audio_fades, to);
+        plan->audio_fades = model::rekey_service_audio_fades(read_->rundown->audio_fades, plan->output_of);
     }
 
     // Each item chosen, landed on the outputs chosen; its files stay named

@@ -565,6 +565,11 @@ private:
             if (dice_.one_in(3)) {
                 actions.emplace_back(model::TimerAction{model::TimerWork::Start, std::string(32, 'a')});
             }
+            if (dice_.one_in(3)) {
+                actions.emplace_back(
+                    model::DisplayAction{.of = model::DisplayAction::Of::Output, .id = "out-main"});
+                actions.emplace_back(model::MessageAction{"Please stand"});
+            }
             model::set_actions(row, actions);
             services.replace_item_data(*row.item_id, row.data);
             break;

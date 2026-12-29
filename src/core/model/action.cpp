@@ -2,7 +2,56 @@
 
 #include "seventhslide/json/read.hpp"
 
+#include <QString>
+
+#include <optional>
+
 namespace seventhslide::model {
+
+namespace {
+
+std::optional<Action> read_action(const nlohmann::json& entry)
+{
+    if (const auto* played = json::find(entry, "play"); played != nullptr && played->is_number_integer()) {
+        return PlayAction{played->get<std::int64_t>()};
+    }
+    if (auto stack = json::str_or(entry, "clear"); !stack.empty()) {
+        return ClearAction{std::move(stack)};
+    }
+    for (const auto& [work, name] : k_timer_works) {
+        if (auto timer = json::str_or(entry, name); !timer.empty()) {
+            return TimerAction{work, std::move(timer)};
+        }
+    }
+    for (const auto& [what, name] : k_displays) {
+        const auto* on = json::find(entry, name);
+        if (on == nullptr || !on->is_boolean()) {
+            continue;
+        }
+        DisplayAction action{.what = what, .on = on->get<bool>()};
+        // One that names something else too is for that alone, never for all.
+        if (entry.size() == 1) {
+            return action;
+        }
+        action.of = entry.contains("output") ? DisplayAction::Of::Output : DisplayAction::Of::Stack;
+        action.id = json::str_or(entry, action.of == DisplayAction::Of::Output ? "output" : "stack");
+        return entry.size() == 2 && !action.id.empty() ? std::optional<Action>(std::move(action)) : std::nullopt;
+    }
+    if (const auto* text = json::find(entry, "message"); text != nullptr && text->is_string()) {
+        if (auto message = text->get<std::string>(); message_fits(message)) {
+            return MessageAction{std::move(message)};
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+bool message_fits(std::string_view text)
+{
+    const auto line = QString::fromUtf8(text);
+    return line.size() <= k_longest_message && line == line.simplified();
+}
 
 std::vector<Action> actions_of(const ServiceItem& item)
 {
@@ -11,17 +60,8 @@ std::vector<Action> actions_of(const ServiceItem& item)
         if (out.size() == k_max_actions) {
             break;
         }
-        if (const auto* played = json::find(entry, "play"); played != nullptr && played->is_number_integer()) {
-            out.emplace_back(PlayAction{played->get<std::int64_t>()});
-        } else if (auto stack = json::str_or(entry, "clear"); !stack.empty()) {
-            out.emplace_back(ClearAction{std::move(stack)});
-        } else {
-            for (const auto& [work, name] : k_timer_works) {
-                if (auto timer = json::str_or(entry, name); !timer.empty()) {
-                    out.emplace_back(TimerAction{work, std::move(timer)});
-                    break;
-                }
-            }
+        if (auto action = read_action(entry)) {
+            out.push_back(*std::move(action));
         }
     }
     return out;
@@ -44,6 +84,14 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
             list.push_back({{"clear", clear->stack_id}});
         } else if (const auto* timer = std::get_if<TimerAction>(&action)) {
             list.push_back({{util::name_of(k_timer_works, timer->work), timer->timer_uid}});
+        } else if (const auto* display = std::get_if<DisplayAction>(&action)) {
+            nlohmann::json entry{{util::name_of(k_displays, display->what), display->on}};
+            if (display->of != DisplayAction::Of::All) {
+                entry[display->of == DisplayAction::Of::Output ? "output" : "stack"] = display->id;
+            }
+            list.push_back(std::move(entry));
+        } else if (const auto* message = std::get_if<MessageAction>(&action)) {
+            list.push_back({{"message", message->text}});
         }
     }
     item.data["actions"] = std::move(list);

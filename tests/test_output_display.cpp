@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "session_stacks.hpp"
 #include "theme_test_helpers.hpp"
@@ -6,12 +7,15 @@
 #include <seventhslide/freeform/doc_edit.hpp>
 #include <seventhslide/layout/background_fill.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/action.hpp>
+#include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/session/session.hpp>
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,10 +64,21 @@ struct Show : TwoStacks {
         OutputConfig projector{.id = k_projector, .name = "Projector"};
         OutputConfig stage{.id = k_stage, .name = "Stage"};
         session.set_outputs({projector, stage});
+        play_hymn();
+    }
 
+    void play_hymn()
+    {
         const Song song{.title = "Hymn", .lyrics = "---[Verse:1]---\nPraise\n",
                         .verse_order = "v1"};
         session.play_song(song, k_main);
+    }
+
+    /// Open a service of ``items``, which clears every stack, and play the song.
+    void open(std::vector<seventhslide::model::ServiceItem> items)
+    {
+        session.open_service(1, {}, std::move(items));
+        play_hymn();
     }
 };
 
@@ -573,4 +588,183 @@ TEST_CASE("Nothing comes up in place of a background a blank output loses",
         REQUIRE(show.session.toggle_output_blank(k_projector));
         CHECK(backgrounds(show.frame(k_projector)) == blue);
     }
+}
+
+namespace {
+
+using seventhslide::model::Display;
+using seventhslide::model::DisplayAction;
+using Of = DisplayAction::Of;
+
+/// A picture for stack ``stack_id``, with ``actions``.
+seventhslide::model::ServiceItem picture_row(std::int64_t id, const std::string& stack_id,
+                                             const std::vector<seventhslide::model::Action>& actions = {})
+{
+    seventhslide::model::ServiceItem item{
+        .item_id = id, .item_type = "image",
+        .data = {{"filename", "picture" + std::to_string(id) + ".jpg"}, {"stack_id", stack_id}}};
+    seventhslide::model::set_actions(item, actions);
+    return item;
+}
+
+}  // namespace
+
+TEST_CASE("An item's actions blank and freeze every output, one, or a stack, and lift it", "[session][display][actions]")
+{
+    Show s;
+    auto& session = s.session;
+    auto outputs = session.outputs();
+    outputs.push_back({.id = "out-lobby", .name = "Lobby", .exempt_from_global_blank = true});
+    session.set_outputs(outputs);
+    const auto what = GENERATE(Display::Blank, Display::Freeze);
+    const auto action = [what](bool on, Of of = Of::All, const std::string& id = {}) {
+        return DisplayAction{.what = what, .on = on, .of = of, .id = id};
+    };
+    const auto output_is = [&](const char* id) {
+        return what == Display::Blank ? session.output_is_blank(id) : session.output_is_frozen(id);
+    };
+    const auto stack_is = [&](const std::string& id) {
+        return what == Display::Blank ? session.stack_is_blank(id) : session.stack_is_frozen(id);
+    };
+    s.open({picture_row(1, s.top, {action(true)}), picture_row(2, s.top, {action(false)}),
+            picture_row(3, s.top, {action(true, Of::Output, k_stage)}),
+            picture_row(4, s.top, {action(false, Of::Output, k_stage)}),
+            picture_row(5, s.top, {action(true, Of::Stack, k_main)}),
+            picture_row(6, s.top, {action(false, Of::Stack, k_main)}),
+            picture_row(7, s.top, {action(true, Of::Output, "gone"), action(true, Of::Stack, "gone")})});
+    // Played twice, it is as after once.
+    const auto play = [&session](int row) {
+        REQUIRE(session.select_service_item(row));
+        REQUIRE(session.select_service_item(row));
+    };
+
+    play(0);
+    CHECK(output_is(k_projector));
+    CHECK(output_is(k_stage));
+    CHECK(output_is("out-lobby") == (what == Display::Freeze));  // it ignores a global blank
+    play(1);
+    CHECK_FALSE(output_is(k_projector));
+    CHECK_FALSE(output_is(k_stage));
+    play(2);
+    CHECK_FALSE(output_is(k_projector));
+    CHECK(output_is(k_stage));
+    play(3);
+    CHECK_FALSE(output_is(k_stage));
+    play(4);
+    CHECK(stack_is(k_main));
+    CHECK_FALSE(stack_is(s.top));
+    play(5);
+    CHECK_FALSE(stack_is(k_main));
+    play(6);
+    CHECK_FALSE(output_is(k_projector));
+    CHECK_FALSE(stack_is(k_main));
+
+    // An empty stack has nothing to hide or hold.
+    REQUIRE(session.clear_stack(k_main));
+    play(4);
+    CHECK_FALSE(stack_is(k_main));
+
+    // Cued, or sent off its plan, an item leaves them alone.
+    session.set_preview_stacks({s.top});
+    REQUIRE(session.select_service_item(0));
+    CHECK_FALSE(output_is(k_projector));
+    REQUIRE(session.transition(s.top));
+    CHECK(output_is(k_projector));
+    REQUIRE(session.send_service_item_to(1, k_main));
+    CHECK(output_is(k_projector));
+}
+
+TEST_CASE("An item can blank its own stack, but not freeze it", "[session][display][actions]")
+{
+    Show s;
+    const DisplayAction freeze{.what = Display::Freeze, .of = Of::Stack, .id = s.top};
+    const DisplayAction blank{.what = Display::Blank, .of = Of::Stack, .id = s.top};
+    auto thaw = freeze;
+    thaw.on = false;
+    const auto item = picture_row(1, s.top, {freeze, blank});
+    CHECK_FALSE(s.session.takes_action(item, freeze));
+    CHECK(s.session.takes_action(item, blank));
+    CHECK(s.session.takes_action(item, thaw));
+    s.session.open_service(1, {}, {item});
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE(s.session.select_service_item(0));
+        CHECK_FALSE(s.session.stack_is_frozen(s.top));
+        CHECK(s.session.stack_is_blank(s.top));
+    }
+}
+
+TEST_CASE("An action's freeze holds what showed before its item, wherever it is in the list",
+          "[session][display][actions]")
+{
+    using seventhslide::model::ClearAction;
+    Show s;
+    auto& session = s.session;
+    const bool cued = GENERATE(false, true);
+    CAPTURE(cued);
+    const DisplayAction freeze{.what = Display::Freeze, .of = Of::Output, .id = k_stage};
+    s.open({picture_row(1, s.top, {ClearAction{k_main}, freeze})});
+    if (cued) {
+        session.set_preview_stacks({s.top});
+    }
+    REQUIRE(session.select_service_item(0));
+    if (cued) {
+        REQUIRE(session.transition(s.top));
+    }
+    CHECK(shows_image(s.frame(k_projector)));
+    CHECK(lyrics(s.frame(k_projector)).empty());
+    CHECK_FALSE(shows_image(s.frame(k_stage)));
+    CHECK(lyrics(s.frame(k_stage)) == "Praise");
+}
+
+TEST_CASE("An action leaves an output that is off as it is", "[session][display][actions]")
+{
+    Show s;
+    const auto what = GENERATE(Display::Blank, Display::Freeze);
+    const DisplayAction on{.what = what, .of = Of::Output, .id = k_stage};
+    auto lift = on;
+    lift.on = false;
+    s.open({picture_row(1, s.top, {on}), picture_row(2, s.top, {lift})});
+    const auto is = [&] {
+        return what == Display::Blank ? s.session.output_is_blank(k_stage) : s.session.output_is_frozen(k_stage);
+    };
+    REQUIRE(s.session.set_output_on(k_stage, false));
+    REQUIRE(s.session.select_service_item(0));
+    CHECK_FALSE(is());
+
+    // One it had when it went off is lifted.
+    REQUIRE(s.session.set_output_on(k_stage, true));
+    REQUIRE(s.session.select_service_item(0));
+    REQUIRE(is());
+    REQUIRE(s.session.set_output_on(k_stage, false));
+    REQUIRE(s.session.select_service_item(1));
+    CHECK_FALSE(is());
+}
+
+TEST_CASE("Clearing a stack lifts a freeze its item's actions put on it", "[session][display][actions]")
+{
+    Show s;
+    const DisplayAction freeze{.what = Display::Freeze, .of = Of::Stack, .id = k_main};
+    s.open({picture_row(1, s.top, {freeze}),
+            picture_row(2, s.top, {seventhslide::model::ClearAction{k_main}, freeze})});
+    REQUIRE(s.session.select_service_item(0));
+    REQUIRE(s.session.stack_is_frozen(k_main));
+    REQUIRE(s.session.select_service_item(1));
+    CHECK_FALSE(s.session.stack_is_frozen(k_main));
+    CHECK(lyrics(s.frame(k_stage)).empty());
+}
+
+TEST_CASE("An item's actions send the stage message and take it down", "[session][display][actions]")
+{
+    using seventhslide::model::MessageAction;
+    Show s;
+    auto& session = s.session;
+    session.open_service(1, {},
+                         {picture_row(1, s.top, {MessageAction{"Please stand"}}), picture_row(2, s.top),
+                          picture_row(3, s.top, {MessageAction{}})});
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.message() == "Please stand");
+    REQUIRE(session.select_service_item(1));
+    CHECK(session.message() == "Please stand");
+    REQUIRE(session.select_service_item(2));
+    CHECK(session.message().empty());
 }

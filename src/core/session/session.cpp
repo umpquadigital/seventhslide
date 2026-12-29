@@ -134,7 +134,15 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
     if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
         return timers_ != nullptr && timers_->takes_actions(timer->timer_uid);
     }
-    if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+    if (std::holds_alternative<model::MessageAction>(action)) {
+        return true;
+    }
+    if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+        if ((display->of == model::DisplayAction::Of::Output && find_output(display->id) == nullptr)
+            || (display->of == model::DisplayAction::Of::Stack && find_stack(display->id) == nullptr)) {
+            return false;
+        }
+    } else if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
         if (find_stack(clear->stack_id) == nullptr) {
             return false;
         }
@@ -149,8 +157,13 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
 
 bool Session::action_changes(const model::Action& action, std::string_view stack_id) const
 {
-    if (std::holds_alternative<model::TimerAction>(action)) {
+    if (std::holds_alternative<model::TimerAction>(action)
+        || std::holds_alternative<model::MessageAction>(action)) {
         return false;
+    }
+    if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+        return display->what == model::Display::Freeze && display->on
+            && display->of == model::DisplayAction::Of::Stack && display->id == stack_id;
     }
     if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
         return clear->stack_id == stack_id;
@@ -165,12 +178,63 @@ bool Session::action_changes(const model::Action& action, std::string_view stack
     return std::any_of(first, last, [&](const auto& row) { return planned_stack_of(row) == stack_id; });
 }
 
+bool Session::action_runs(const model::ServiceItem& item, const model::Action& action,
+                          std::string_view own_stack) const
+{
+    const auto* display = std::get_if<model::DisplayAction>(&action);
+    const bool off = display != nullptr && display->on && display->of == model::DisplayAction::Of::Output
+                  && !output_is_on(display->id);
+    return !off && takes_action(item, action) && !action_changes(action, own_stack);
+}
+
+void Session::before_landing(const model::ServiceItem& item, const model::ServiceItem& lands)
+{
+    using Of = model::DisplayAction::Of;
+    const auto own_stack = planned_stack_of(lands);
+    for (const auto& action : model::actions_of(item)) {
+        const auto* display = std::get_if<model::DisplayAction>(&action);
+        if (display == nullptr || !action_runs(item, action, own_stack)) {
+            continue;
+        }
+        const auto& id = display->id;
+        const bool on = display->on;
+        if (display->what == model::Display::Freeze) {
+            if (display->of == Of::All) {
+                set_global_freeze(on);
+            } else if (display->of == Of::Output && output_is_frozen(id) != on) {
+                (void)toggle_output_freeze(id);
+            } else if (display->of == Of::Stack && stack_is_frozen(id) != on) {
+                (void)toggle_stack_freeze(id);
+            }
+        } else if (display->of == Of::All) {
+            settle_for_global_blank(on);
+        } else if (display->of == Of::Output && output_is_blank(id) != on) {
+            settle_for_blank(id);
+        } else if (display->of == Of::Stack && stack_is_blank(id) != on) {
+            find_stack(id)->program.player().settle();
+        }
+    }
+}
+
+void Session::set_blank(const model::DisplayAction& action)
+{
+    using Of = model::DisplayAction::Of;
+    if (action.of == Of::All) {
+        set_global(&model::OutputConfig::exempt_from_global_blank, &OutputToggles::blank, action.on);
+    } else if (action.of == Of::Output) {
+        output_toggles_[action.id].blank = action.on;
+    } else if (auto* stack = find_stack(action.id); stack != nullptr) {
+        // An empty stack has nothing to hide (toggle_stack_blank).
+        stack->display.blank = action.on && (stack->display.blank || stack->program.occupied());
+    }
+}
+
 std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, std::string_view own_stack,
                                                Land land)
 {
     std::vector<std::int64_t> rows;
     for (const auto& action : model::actions_of(item)) {
-        if (!takes_action(item, action) || action_changes(action, own_stack)) {
+        if (!action_runs(item, action, own_stack)) {
             continue;
         }
         if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
@@ -179,6 +243,17 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
         }
         if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
             timers_asked_.push_back(*timer);
+            continue;
+        }
+        if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
+            // Its freezes went first (before_landing).
+            if (display->what == model::Display::Blank) {
+                set_blank(*display);
+            }
+            continue;
+        }
+        if (const auto* message = std::get_if<model::MessageAction>(&action)) {
+            set_message(message->text);
             continue;
         }
         const auto id = std::get<model::PlayAction>(action).item_id;
@@ -448,6 +523,10 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
                                               bool focus_target, Land land, Actions actions)
 {
     const auto side = landing_side(stack, land);
+    const bool runs = side == StackSide::Program && actions == Actions::Run && planned_stack_of(item) == stack.id();
+    if (runs) {
+        before_landing(item, item);
+    }
     auto& landed = *stack.side(side);
     landed.apply_live_from_service_item(item, build_context());
     arrive(landed, side, land);
@@ -468,7 +547,7 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
         return Slot{stack.id(), side};
     }
     show_service_row(stack, item, true);
-    if (actions == Actions::Run) {
+    if (runs) {
         (void)run_actions(item, stack.id(), land);
     }
     return Slot{stack.id(), side};
@@ -562,6 +641,14 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // to carry on from (played in Preview, it may have reached its end).
     stack->program.sync_playback();
     stack->preview->sync_playback();
+    // Where what is cued plans to play is asked now, at the take: a row whose
+    // stack is changed while it waits is taken by its plan as it then is.
+    const auto item_id = stack->preview->service_item_id();
+    const auto* item = item_id ? find_service_item(*item_id) : nullptr;
+    const bool planned = item != nullptr && planned_stack_of(*item) == stack->id();
+    if (planned) {
+        before_landing(*item, *item);
+    }
     std::swap(stack->program, *stack->preview);
     auto& live = stack->program;
     auto& cued = *stack->preview;
@@ -584,11 +671,7 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     cued.hold_media();
 
     // The selected row is what is live, and its actions run.
-    const auto item_id = live.service_item_id();
-    const auto* item = item_id ? find_service_item(*item_id) : nullptr;
-    // Where it plans to play is asked now, at the take: a row whose stack
-    // is changed while it waits cued is taken by its plan as it then is.
-    if (item != nullptr && planned_stack_of(*item) == stack->id()) {
+    if (planned) {
         show_service_row(*stack, *item, true);
         (void)run_actions(*item, stack->id(), Land::Live);
     } else {
@@ -826,11 +909,7 @@ bool Session::global_freeze() const
 
 void Session::set_global_blank(bool on)
 {
-    for (const auto& oc : outputs_on()) {
-        if (!oc.exempt_from_global_blank && output_is_blank(oc.id) != on) {
-            settle_for_blank(oc.id);
-        }
-    }
+    settle_for_global_blank(on);
     set_global(&model::OutputConfig::exempt_from_global_blank, &OutputToggles::blank, on);
 }
 
@@ -925,6 +1004,15 @@ void Session::clear_blank_freeze()
     }
     output_toggles_.clear();
     sync_output_holds();
+}
+
+void Session::settle_for_global_blank(bool on)
+{
+    for (const auto& oc : outputs_on()) {
+        if (!oc.exempt_from_global_blank && output_is_blank(oc.id) != on) {
+            settle_for_blank(oc.id);
+        }
+    }
 }
 
 void Session::settle_for_blank(std::string_view output_id)

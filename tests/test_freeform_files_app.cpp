@@ -418,6 +418,7 @@ TEST_CASE("A viewer's library takes no import, and a file that is not one is ref
 
 TEST_CASE("A service's package carries every row, and imports as a service", "[freeform-files][app]")
 {
+    using Of = model::DisplayAction::Of;
     const seventhslide::test::TempDir out;
     MediaFacade from;
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
@@ -472,7 +473,12 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                   model::ClearAction{"lyrics"},
                                   model::TimerAction{model::TimerWork::Start, timer_uids[0]},
                                   model::TimerAction{model::TimerWork::Pause, timer_uids[3]},
-                                  model::TimerAction{model::TimerWork::Reset, timer_uids[4]}});
+                                  model::TimerAction{model::TimerWork::Reset, timer_uids[4]},
+                                  model::DisplayAction{.what = model::Display::Freeze, .of = Of::Output, .id = "src-main"},
+                                  model::DisplayAction{.of = Of::Output, .id = "gone"},
+                                  model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
+                                  model::DisplayAction{.of = Of::Stack, .id = "lyrics"},
+                                  model::MessageAction{"Please stand"}});
         services->replace_item_data(song_row, item.data);
     }
 
@@ -494,7 +500,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
         namespace ex = seventhslide::exchange;
-        REQUIRE(rows[0].actions.size() == 6);
+        REQUIRE(rows[0].actions.size() == 11);
         CHECK(rows[0].actions[0] == ex::RowAction{ex::RowPlay{4}});
         CHECK(std::get<ex::RowClear>(rows[0].actions[1]).stack_id == model::k_default_stack_id);
         CHECK(rows[0].actions[3] == ex::RowAction{ex::RowTimer{model::TimerWork::Start, "Sermon", true}});
@@ -563,7 +569,10 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                                                .value(QStringLiteral("uid"))
                                                                .toString()
                                                                .toStdString()},
-                                        model::TimerAction{model::TimerWork::Pause, doors.uid}});
+                                        model::TimerAction{model::TimerWork::Pause, doors.uid},
+                                        model::DisplayAction{.what = model::Display::Freeze, .of = Of::Output, .id = "dst-hd"},
+                                        model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
+                                        model::MessageAction{"Please stand"}});
     CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
 
     // The video is the library's, in a folder named for the service.

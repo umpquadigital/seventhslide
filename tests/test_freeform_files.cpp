@@ -161,6 +161,12 @@ TEST_CASE("Entry names are ours alone", "[freeform-files]")
 
 TEST_CASE("A rundown of every kind of row reads back as it was written", "[freeform-files]")
 {
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    std::string longest;
+    for (int i = 0; i < seventhslide::model::k_longest_message; ++i) {
+        longest += "\u3042";
+    }
     const auto m = sample_manifest();
     ex::Rundown r{
         .name = "Sunday 30 November",
@@ -180,7 +186,11 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     song.stack_name = "Lyrics";
     song.actions = {ex::RowPlay{2}, ex::RowClear{"audio", "Audio"},
                     ex::RowTimer{seventhslide::model::TimerWork::Reset, "Sermon", true},
-                    ex::RowTimer{seventhslide::model::TimerWork::Start, "Doors", false}};
+                    ex::RowTimer{seventhslide::model::TimerWork::Start, "Doors", false},
+                    ex::RowDisplay{{.what = Display::Blank, .on = false}, ""},
+                    ex::RowDisplay{{.what = Display::Freeze, .of = DisplayAction::Of::Output, .id = "9f3c"}, ""},
+                    ex::RowDisplay{{.what = Display::Blank, .of = DisplayAction::Of::Stack, .id = "audio"}, "Audio"},
+                    seventhslide::model::MessageAction{longest}, seventhslide::model::MessageAction{}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -211,9 +221,23 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     CHECK(refused("/rows/0/actions", {{{"start_timer", "Sermon"}}}));
     CHECK(refused("/rows/0/actions", {{{"start_timer", {{"service", true}}}}}));
     CHECK(refused("/rows/0/actions", {{{"start_timer", {{"name", "Sermon"}, {"service", 1}}}}}));
+    CHECK(refused("/rows/0/actions", {{{"blank", "yes"}}}));
+    CHECK(refused("/rows/0/actions", {{{"blank", true}, {"output", 7}}}));
+    CHECK(refused("/rows/0/actions", {{{"message", 7}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));
     CHECK(refused("/timers/0/length_s", 0));
+    // One that names what is not known here is passed over, not read as another's.
+    const auto newer = ex::read_rundown(
+        with(good, "/rows/0/actions",
+             {{{"blank", true}, {"group", "x"}},
+              {{"blank", true}, {"output", "9f3c"}, {"group", "x"}},
+              {{"blank", true}, {"output", "9f3c"}, {"stack", {{"id", "audio"}}}},
+              {{"freeze", true}, {"stack", nullptr}},
+              {{"freeze", nullptr}}}),
+        m.items, refusal);
+    REQUIRE(newer);
+    CHECK(newer->rows[0].actions.empty());
     // A package made before services had timers has none.
     auto j = good;
     j.erase("timers");

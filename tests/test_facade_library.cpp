@@ -1165,8 +1165,9 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     const auto column = [](const QVariantMap& found, const char* list, const char* key) {
         return values_of(found.value(QString::fromLatin1(list)).toList(), key);
     };
-    const auto action = [](const char* kind, const QString& target) {
-        return QVariantMap{{QStringLiteral("kind"), QString::fromLatin1(kind)},
+    const auto action = [](const char* type, const char* kind, const QString& target) {
+        return QVariantMap{{QStringLiteral("type"), QString::fromLatin1(type)},
+                           {QStringLiteral("kind"), QString::fromLatin1(kind)},
                            {QStringLiteral("target"), target}};
     };
 
@@ -1175,27 +1176,41 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     const auto offered = rundown.itemActions(ids[1]);
     CHECK(column(offered, "rows", "title") == QStringList{QStringLiteral("Foyer"), QStringLiteral("Notice")});
     CHECK(column(offered, "rows", "number") == QStringList{QStringLiteral("0"), QStringLiteral("3")});
-    CHECK(column(offered, "stacks", "id") == QStringList{lobby});
+    CHECK(column(offered, "stacks", "id") == QStringList{main, lobby});
+    CHECK(column(offered, "stacks", "own") == QStringList{QStringLiteral("true"), QStringLiteral("false")});
+    CHECK(column(offered, "outputs", "name").size() == static_cast<qsizetype>(show.session().outputs().size()));
     CHECK(offered.value(QStringLiteral("actions")).toList().isEmpty());
     // A divider's: anything else.
     CHECK(column(rundown.itemActions(ids[0]), "rows", "title").size() == 4);
-    CHECK(column(rundown.itemActions(ids[0]), "stacks", "id").size() == 2);
+    CHECK(column(rundown.itemActions(ids[0]), "stacks", "own")
+          == QStringList{QStringLiteral("false"), QStringLiteral("false")});
     CHECK(rundown.itemActions(-1).isEmpty());
 
-    const QVariantList actions{action("clear", lobby), action("play", QString::number(ids[4]))};
+    const auto output = QString::fromStdString(show.session().outputs().front().id);
+    const QVariantList actions{action("stack", "clear", lobby), action("item", "play", QString::number(ids[4])),
+                               action("stack", "blank", main), action("stack", "freeze", lobby),
+                               action("output", "unfreeze", output), action("all", "unblank", {}),
+                               action("message", "send", QStringLiteral("Please stand")),
+                               action("message", "clear", {})};
     REQUIRE(rundown.setItemActions(ids[1], actions).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
-    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 2);
+    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 8);
 
     // One that cannot be had is refused, and the rest with it.
-    CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("play", QString::number(ids[2]))}).isEmpty());
-    CHECK_FALSE(rundown.setItemActions(ids[1], {action("", {})}).isEmpty());
-    CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("clear", lobby))).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("item", "play", QString::number(ids[2]))}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("", "", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("message", "", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("output", "clear", lobby)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("stack", "freeze", main)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("output", "blank", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("message", "send", QStringLiteral(" "))}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("stack", "clear", lobby))).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
 
-    // Moved to the Lobby, the song can do neither any more.
+    // Moved to the Lobby, the song can no longer clear it, freeze it or play what is on it.
     REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());
-    CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList().isEmpty());
+    CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList()
+          == QVariantList{actions[2], actions[4], actions[5], actions[6], actions[7]});
 }
 
 TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][services]")
