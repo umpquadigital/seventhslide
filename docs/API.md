@@ -242,6 +242,9 @@ Scope: `control`
 | `slide.next` | `stack?`, `side?` | Go to the next slide, or the next build on it. At the end, nothing happens. |
 | `slide.previous` | `stack?`, `side?` | Go back one slide or build. At the start, nothing happens. |
 | `slide.goTo` | `line`, `step?`, `stack?`, `side?` | Go to a line, or to a picture in a picture folder, or to a build on a line. |
+| `slide.goToVerse` | `verse`, `stack?`, `side?` | Go to the first line of a verse. The library's settings say which one, when it is in the order more than once. When there is none, nothing happens. |
+| `slide.nextVerse` | `stack?`, `side?` | Go to the first line of the next verse. At the end, nothing happens. |
+| `slide.previousVerse` | `stack?`, `side?` | Go to the first line of the verse before. At the start, nothing happens. |
 | `playback.play` | `stack?`, `side?` | Play the video or sound. |
 | `playback.pause` | `stack?`, `side?` | Pause it. |
 | `playback.seek` | `positionSec`, `stack?`, `side?` | Move to a time in it. |
@@ -255,9 +258,14 @@ Scope: `control`
 | `side` | `program`, `preview` | What is live (program, the default) or what is cued (preview). |
 | `line` | int | The line, or the picture in a picture folder, counted from 0. |
 | `step` | int | The build on the line, counted from 0, gone to at once. |
+| `verse` | string | The verse, as V1, C2 or 3:16, or a type's letter alone for any of its numbers: V verse, C chorus, P pre-chorus, B bridge, I intro, E ending, O other, T title. |
 | `positionSec` | number | The time to move to, in seconds. |
 
 <!-- end -->
+
+`slide.next`, `slide.previous`, `slide.goToVerse`, `slide.nextVerse` and
+`slide.previousVerse` return the line then current, as `{"line": 4}`; `line` is
+`null` when what is showing has no lines.
 
 If "Autoplay videos when sent live" is off in Settings, a video waits for
 `playback.play`.
@@ -1052,6 +1060,7 @@ The lines of what is live.
 | `lines` | object[] | The lines, in order. |
 | `lines[].text` | string | The line's words; empty for an empty line. |
 | `lines[].label` | string or null | Its label, as v1, c2 or 3:16. |
+| `lines[].verse` | string or null | The verse that starts on this line, as v1, c2 or 3:16; null when none does. |
 | `slides` | map of int[] | For each output, by its id, the slide each line is on. |
 | `next` | (int or null)[] | For each line, the line slide.next goes to; null at the end. |
 | `previous` | (int or null)[] | For each line, the line slide.previous goes to; null at the start. |

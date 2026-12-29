@@ -48,6 +48,7 @@ qt_add_resources(seventhslide_remote "remote_web"
         web/js/panels.js
         web/js/controller.js
         web/js/well.js
+        web/js/verse-keys.js
         web/js/preview.js
         web/js/stacks.js
         web/js/service.js

@@ -261,6 +261,18 @@
   overflow-wrap: anywhere;
 }
 .line-content.is-empty { opacity: 0.5; }
+/* The key that goes to the verse, where there is likely a keyboard. */
+.verse-key {
+  align-self: center;
+  flex: none;
+  margin-right: 10px;
+  font-size: var(--font-caption);
+  opacity: 0.45;
+}
+.verse-key:empty { display: none; }
+@media not all and (hover: hover) and (pointer: fine) {
+  .verse-key { display: none; }
+}
 /* The current line is never also shown or next (well.js lineClass). */
 .lyric-line.current { background: var(--line-live); color: var(--text-strong); }
 .lyric-line.current .line-content { font-weight: 600; }

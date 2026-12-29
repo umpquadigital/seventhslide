@@ -5,6 +5,7 @@
 // operator does to each output's picture (blank / freeze), and which outputs
 // are on.
 
+#include "seventhslide/build/sections.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
 #include "seventhslide/model/action.hpp"
 #include "seventhslide/model/audio_fades.hpp"
@@ -90,6 +91,10 @@ public:
     /// Whether a video sent live starts by itself or waits for Play. Asked as
     /// it goes live: what is live already plays on, or waits, as it does.
     void set_autoplay_videos(bool on) noexcept { autoplay_videos_ = on; }
+
+    /// Which one a move to a section that plays more than once goes to.
+    void set_section_repeat(build::Repeat repeat) noexcept { section_repeat_ = repeat; }
+    [[nodiscard]] build::Repeat section_repeat() const noexcept { return section_repeat_; }
 
     void set_ccli_licence_number(std::string number);
     [[nodiscard]] const std::string& ccli_licence_number() const noexcept
@@ -545,6 +550,7 @@ private:
     std::vector<std::string> theme_priority_;
     bool blank_backgrounds_ = false;
     bool autoplay_videos_ = true;
+    build::Repeat section_repeat_ = build::Repeat::Ahead;
     std::string ccli_licence_number_;
     std::string organization_name_;
     std::string message_;

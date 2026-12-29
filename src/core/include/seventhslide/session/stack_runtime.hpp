@@ -4,6 +4,7 @@
 // defined stack (its Program, and a Preview when it has one), composites the
 // Programs per output, and applies blank / freeze on top.
 
+#include "seventhslide/build/sections.hpp"
 #include "seventhslide/build/slide_builder.hpp"
 #include "seventhslide/freeform/document.hpp"
 #include "seventhslide/layout/text_measurer.hpp"
@@ -224,6 +225,11 @@ public:
     [[nodiscard]] bool jump_to_line(int line_index);
     /// ``line_index`` at build step ``step``, shown as built.
     [[nodiscard]] bool jump_to_step(int line_index, int step);
+    /// ``build::find_section`` from the current line. False when there is none.
+    [[nodiscard]] bool jump_to_section(std::string_view code, build::Repeat repeat);
+    /// The next section, or with a negative ``direction`` the one before
+    /// (``build::adjacent_section``). False at either end.
+    [[nodiscard]] bool step_section(int direction);
 
     /// Mark its video or audio as not playing. Its player is not told: the
     /// app's next sync holds it to match.

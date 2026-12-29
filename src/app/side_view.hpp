@@ -137,6 +137,11 @@ public:
     Q_INVOKABLE bool jumpToLine(int line_index);
     /// ``session::StackRuntime::jump_to_step``.
     Q_INVOKABLE bool jumpToStep(int line_index, int step);
+    /// To the section ``code`` names (``build::find_section``), the one of a
+    /// repeated section the library's settings say. False when there is none.
+    Q_INVOKABLE bool jumpToSection(const QString& code);
+    Q_INVOKABLE bool nextSection();
+    Q_INVOKABLE bool prevSection();
 
     // --- its video or audio. False when it has none. ---
     Q_INVOKABLE bool mediaPlay();

@@ -84,6 +84,81 @@
     {
       "args": [
         {
+          "description": "The verse, as V1, C2 or 3:16, or a type's letter alone for any of its numbers: V verse, C chorus, P pre-chorus, B bridge, I intro, E ending, O other, T title.",
+          "name": "verse",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go to the first line of a verse. The library's settings say which one, when it is in the order more than once. When there is none, nothing happens.",
+      "name": "slide.goToVerse",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go to the first line of the next verse. At the end, nothing happens.",
+      "name": "slide.nextVerse",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
+          "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
+          "name": "stack",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "What is live (program, the default) or what is cued (preview).",
+          "name": "side",
+          "required": false,
+          "type": "string",
+          "values": [
+            "program",
+            "preview"
+          ]
+        }
+      ],
+      "description": "Go to the first line of the verse before. At the start, nothing happens.",
+      "name": "slide.previousVerse",
+      "scope": "control"
+    },
+    {
+      "args": [
+        {
           "description": "The stack. Without it, the connection's tab, or the console's over HTTP.",
           "name": "stack",
           "required": false,
@@ -3906,6 +3981,12 @@
               "name": "label",
               "nullable": true,
               "type": "string"
+            },
+            {
+              "description": "The verse that starts on this line, as v1, c2 or 3:16; null when none does.",
+              "name": "verse",
+              "nullable": true,
+              "type": "string"
             }
           ],
           "name": "lines",
@@ -4174,6 +4255,12 @@
             {
               "description": "Its label, as v1, c2 or 3:16.",
               "name": "label",
+              "nullable": true,
+              "type": "string"
+            },
+            {
+              "description": "The verse that starts on this line, as v1, c2 or 3:16; null when none does.",
+              "name": "verse",
               "nullable": true,
               "type": "string"
             }

@@ -332,6 +332,7 @@ qt_add_qml_module(seventhslide_ui
         js/InSight.js
         js/ListKeys.js
         js/RowLabels.js
+        js/SectionKeys.js
         js/ChordLabels.js
         js/TextKeys.js
 )

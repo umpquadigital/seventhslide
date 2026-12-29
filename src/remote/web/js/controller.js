@@ -9,8 +9,11 @@ import { renderStackTabs } from './stacks.js';
 import { wireMenu } from './menus.js';
 import { makeWell } from './well.js';
 import { preview, previewKeydown, renderPreview } from './preview.js';
+import { verseOf } from './verse-keys.js';
 
 let seekHeld = false;
+// The last move whose line is the server's to say, until it answers; or null.
+let unanswered = null;
 
 const program = makeWell($('u_lines'), 'program');
 
@@ -72,6 +75,12 @@ export function renderAdvance() {
 /* Next or previous (``dir``) through what is live. On lines, the line it
    goes to shows at once: the server sends where each line goes. */
 function step(dir) {
+  const move = () => send(dir > 0 ? 'slide.next' : 'slide.previous');
+  // Where it starts from is not known yet.
+  if (unanswered) {
+    showAnswer(move());
+    return;
+  }
   const { step: at, stepCount } = state.program;
   // A build step on the slide: the line stays, so there is nothing to guess.
   const stepping = dir > 0 ? at + 1 < stepCount : at > 0;
@@ -82,8 +91,35 @@ function step(dir) {
     state.asked.program = to;
   }
   program.navigated();
-  send(dir > 0 ? 'slide.next' : 'slide.previous');
+  move();
   if (guess) program.render();
+}
+
+/* The line a move ``sent`` came to, which only the server knows: its answer
+   shows at once. */
+function showAnswer(sent) {
+  state.asked.program = null;
+  const move = sent.then(({ data }) => {
+    if (unanswered !== move) return;
+    unanswered = null;
+    // Refused, or a line picked since.
+    if (!data || state.asked.program !== null) return;
+    if (data.line !== state.program.line) state.asked.program = data.line;
+    program.navigated();
+    program.render();
+  });
+  unanswered = move;
+}
+
+/* Alt with a letter goes to a verse, and with Left or Right to the one before
+   or after: once a press. */
+function verseKeydown(e) {
+  const verse = verseOf(e);
+  if (!verse && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (verse) showAnswer(send('slide.goToVerse', { verse }));
+  else showAnswer(send(e.key === 'ArrowRight' ? 'slide.nextVerse' : 'slide.previousVerse'));
 }
 
 /* The controller's keys: next and previous (what is live), Blank and Freeze
@@ -93,7 +129,11 @@ function step(dir) {
    later, and a key pressed just after one is meant for what was taken. */
 export function controllerKeydown(e) {
   // A browser's own shortcut.
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey) return;
+  if (e.altKey) {
+    if (!e.shiftKey) verseKeydown(e);
+    return;
+  }
   if (previewKeydown(e)) return;
   const key = e.key.toLowerCase();
   const stack = focusedStackId();

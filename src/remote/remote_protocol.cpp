@@ -161,6 +161,18 @@ std::vector<CommandSpec> build_table()
           at_stack, side},
          Scope::Control,
          "Go to a line, or to a picture in a picture folder, or to a build on a line."},
+        {C::SlideGoToVerse, "slide.goToVerse",
+         {{"verse", A::String, true,
+           "The verse, as V1, C2 or 3:16, or a type's letter alone for any of its numbers: V verse, "
+           "C chorus, P pre-chorus, B bridge, I intro, E ending, O other, T title."},
+          at_stack, side},
+         Scope::Control,
+         "Go to the first line of a verse. The library's settings say which one, when "
+         "it is in the order more than once. When there is none, nothing happens."},
+        {C::SlideNextVerse, "slide.nextVerse", {at_stack, side}, Scope::Control,
+         "Go to the first line of the next verse. At the end, nothing happens."},
+        {C::SlidePreviousVerse, "slide.previousVerse", {at_stack, side}, Scope::Control,
+         "Go to the first line of the verse before. At the start, nothing happens."},
         {C::PlaybackPlay, "playback.play", {at_stack, side}, Scope::Control,
          "Play the video or sound."},
         {C::PlaybackPause, "playback.pause", {at_stack, side}, Scope::Control, "Pause it."},

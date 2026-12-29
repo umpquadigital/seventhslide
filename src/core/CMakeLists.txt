@@ -208,6 +208,7 @@ add_library(seventhslide_core STATIC
 
     build/bible_layout.cpp
     build/even_wrap.cpp
+    build/sections.cpp
     build/slide_builder.cpp
     build/song_layout.cpp
     build/song_sheet.cpp

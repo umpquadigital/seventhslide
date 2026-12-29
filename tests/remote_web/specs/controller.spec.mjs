@@ -147,7 +147,7 @@ test('Blank and Freeze act on every output and show it', async ({ remote, observ
 test('a browser\'s own shortcuts leave the outputs alone', async ({ remote, observer }) => {
   await remote.playFromLibrary('Songs', 'Amazing Grace');
   await expect(remote.currentWords).toHaveText(GRACE[0]);
-  for (const shortcut of ['Control+f', 'Control+b', 'Meta+f', 'Meta+b', 'Alt+ArrowRight']) {
+  for (const shortcut of ['Control+f', 'Control+b', 'Meta+f', 'Meta+b', 'Control+Alt+c']) {
     await remote.page.keyboard.press(shortcut);
   }
   // The page sends in order, so once this F is done, so is all it sent before.
@@ -156,7 +156,79 @@ test('a browser\'s own shortcuts leave the outputs alone', async ({ remote, obse
     'every output frozen, none blank');
   expect(remote.commands('show.freeze')).toHaveLength(1);
   expect(remote.commands('show.blank')).toEqual([]);
-  expect(remote.commands('slide.next')).toEqual([]);
+  expect(remote.commands('slide.goToVerse')).toEqual([]);
+});
+
+test('Alt with a letter, Left or Right goes to a verse, and shows it', async ({ remote, observer }) => {
+  await remote.playFromLibrary('Songs', 'Holy Holy Holy');
+  // Verse 1, the chorus, verse 1 again.
+  const keys = remote.live.locator('.verse-key:visible');
+  await expect(keys).toHaveText(['Alt+A', 'Alt+C', 'Alt+A']);
+  const { programLines: { lines } } = await observer.waitFor(
+    (s) => s.programLines.lines.length > 0, 'its lines');
+  const [first, chorus, again] = lines.flatMap(({ verse }, line) => (verse ? [line] : []));
+  const isOn = (line) => expect(remote.lines.nth(line)).toHaveClass(/\bcurrent\b/);
+  const press = (key) => remote.page.keyboard.press(key);
+
+  await press('Alt+c');
+  await isOn(chorus);
+  await press('Alt+a');
+  await isOn(again);
+  await press('Alt+ArrowLeft');
+  await isOn(chorus);
+  await press('Alt+ArrowRight');
+  await isOn(again);
+  // The one ahead is where it is; there is no bridge, and T is no take here.
+  await press('Alt+b');
+  await press('Alt+t');
+  await press('Alt+ArrowRight');
+  expect(remote.commands('stack.take')).toEqual([]);
+  await press('Alt+ArrowLeft');
+  await isOn(chorus);
+  await press('Alt+ArrowLeft');
+  await isOn(first);
+  await observer.waitFor((s) => s.program.line === first, 'its first line live');
+});
+
+test('keys pressed right after a move to a verse work in the order pressed', async ({ remote, observer }) => {
+  await remote.playFromLibrary('Songs', 'Holy Holy Holy');
+  await expect(remote.currentWords).toHaveText('Holy holy holy');
+  const { programLines: { lines, next } } = await observer.waitFor(
+    (s) => s.programLines.lines.length > 0, 'its lines');
+  const chorus = lines.findIndex(({ verse }) => verse === 'c1');
+  const after = next[chorus];
+  await remote.page.evaluate(() => {
+    for (const init of [{ keyCode: 67, altKey: true }, { key: 'ArrowRight' }]) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    }
+  });
+  await observer.waitFor((s) => s.program.line === after, 'the slide after the chorus');
+  await expect(remote.lines.nth(after)).toHaveClass(/\bcurrent\b/);
+
+  const answers = await remote.holdAnswers('slide.goToVerse');
+  for (const key of ['Alt+c', 'ArrowRight', 'Alt+c']) await remote.page.keyboard.press(key);
+  await expect.poll(answers.held).toBe(2);
+  await answers.letGo();
+  await observer.waitFor((s) => s.program.line === chorus, 'the chorus');
+  await expect(remote.lines.nth(chorus)).toHaveClass(/\bcurrent\b/);
+  expect(remote.sent.slice(-3).map(({ name }) => name))
+    .toEqual(['slide.goToVerse', 'slide.next', 'slide.goToVerse']);
+});
+
+test('Option on a Mac goes to a verse, whatever it types', async ({ remote }) => {
+  await remote.playFromLibrary('Songs', 'Holy Holy Holy');
+  await expect(remote.currentWords).toHaveText('Holy holy holy');
+  await remote.page.evaluate(() => {
+    for (const init of [
+      { key: 'ç', code: 'KeyC', keyCode: 67 },
+      { key: 'Dead', code: 'KeyN', keyCode: 229 },
+    ]) {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { altKey: true, bubbles: true, ...init }));
+    }
+  });
+  await expect.poll(() => remote.commands('slide.goToVerse').map(({ args }) => args))
+    .toEqual([{ verse: 'c1' }, { verse: 'b2' }]);
 });
 
 test('a command while the app is away says so, and nothing moves', async ({ app, remote }) => {

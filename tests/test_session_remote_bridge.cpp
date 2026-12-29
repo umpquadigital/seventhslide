@@ -400,7 +400,8 @@ TEST_CASE("Bridge: the lines section leaves out per-row cursor flags", "[app][re
 
     const nlohmann::json body = fx.bridge.section(Section::ProgramLines);
     REQUIRE(body["lines"].size() == 4);
-    CHECK(body["lines"][0] == nlohmann::json{{"text", "Praise to the Lord"}, {"label", "v1"}});
+    CHECK(body["lines"][0] == nlohmann::json{{"text", "Praise to the Lord"}, {"label", "v1"}, {"verse", "v1"}});
+    CHECK(body["lines"][1]["verse"] == nullptr);
 
     REQUIRE(fx.bridge.run(Command::SlideNext));
     REQUIRE(fx.bridge.section(Section::ProgramLines) == body);
@@ -4011,6 +4012,69 @@ TEST_CASE("Bridge: a side names the Preview for moving through it and its media"
     fx.facade.library_show().live()->play_song(demo_song());
     REQUIRE(bridge.invoke(Command::TabSelect, {{"stack", fx.lobby}}).ok);
     CHECK(bridge.refused(Command::SlideNext, {{"side", "preview"}}) == refusal::no_preview());
+}
+
+TEST_CASE("Bridge: a verse is gone to by name, or the next or the one before",
+          "[app][remote][bridge][preview]")
+{
+    PreviewFixture fx;
+    Remote bridge{fx.facade};
+    seventhslide::model::Song song{
+        .title = "Verses",
+        .lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF",
+        .verse_order = "v1 c1 v2 c1"};
+    auto* live = fx.facade.library_show().live();
+    live->play_song(song);
+    live->play_song(song, seventhslide::session::Land::Live);
+    // The line the answer gives, which is where the side is.
+    const auto went = [&](Command command, nlohmann::json args = nlohmann::json::object()) {
+        const auto& side = args.value("side", "") == "preview" ? fx.preview() : fx.program();
+        const auto result = bridge.invoke(command, args);
+        REQUIRE(result.ok);
+        CHECK(result.data == nlohmann::json{{"line", side.player().line_cursor()}});
+        return side.player().line_cursor();
+    };
+
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "C1"}}) == 2);
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "v2"}}) == 4);
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "c"}}) == 6);
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "b1"}}) == 6);
+    CHECK(went(Command::SlideNextVerse) == 6);
+    CHECK(went(Command::SlidePreviousVerse) == 4);
+    CHECK(went(Command::SlidePrevious) < 4);
+    CHECK(went(Command::SlideNext) == 4);
+    CHECK(fx.preview().player().line_cursor() == 0);
+    CHECK(went(Command::SlideNextVerse, {{"side", "preview"}}) == 2);
+    CHECK(went(Command::SlidePreviousVerse, {{"side", "preview"}}) == 0);
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "v2"}, {"side", "preview"}}) == 4);
+
+    REQUIRE(fx.facade.updateAppSettings({{QStringLiteral("repeatsGoToFirst"), true}}).isEmpty());
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "c1"}}) == 2);
+
+    // The stack named is worked, whichever is shown.
+    fx.facade.library_show().stacks()->armSendTo(QString::fromStdString(fx.lobby));
+    CHECK(bridge.invoke(Command::SlideNext, {{"stack", fx.lobby}}).data
+          == nlohmann::json{{"line", nullptr}});
+    song.verse_order = "c1 v1";
+    live->play_song(song);
+    const auto verses = [&](const std::string& stack) {
+        std::vector<std::string> out;
+        const auto body = bridge.section_of(stack, Section::ProgramLines);
+        for (const auto& line : body["lines"]) {
+            out.push_back(line["verse"].is_null() ? "" : line["verse"].get<std::string>());
+        }
+        return out;
+    };
+    using Verses = std::vector<std::string>;
+    CHECK(verses(fx.main) == Verses{"v1", "", "c1", "", "v2", "", "c1", ""});
+    CHECK(verses(fx.lobby) == Verses{"c1", "", "v1", ""});
+    REQUIRE(bridge.invoke(Command::TabSelect, {{"stack", fx.lobby}}).ok);
+    for (const auto& [command, line] :
+         {std::pair{Command::SlideNextVerse, 4}, {Command::SlidePreviousVerse, 2}}) {
+        CHECK(went(command, {{"stack", fx.main}}) == line);
+        CHECK(bridge.refused(command, {{"side", "preview"}}) == refusal::no_preview());
+    }
+    CHECK(went(Command::SlideGoToVerse, {{"verse", "v2"}, {"stack", fx.main}}) == 4);
 }
 
 TEST_CASE("Bridge: stack.take takes what is cued, by the theme's way or the one named",

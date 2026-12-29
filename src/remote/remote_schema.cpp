@@ -75,6 +75,8 @@ std::vector<FieldSpec> line_fields()
          {
              {"text", F::String, false, "The line's words; empty for an empty line."},
              {"label", F::String, true, "Its label, as v1, c2 or 3:16."},
+             {"verse", F::String, true,
+              "The verse that starts on this line, as v1, c2 or 3:16; null when none does."},
          }},
         {"slides", F::IntArrayMap, false,
          "For each output, by its id, the slide each line is on."},

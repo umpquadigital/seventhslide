@@ -538,6 +538,18 @@ bool StackRuntime::jump_to_step(int line_index, int step)
     return player_.jump_to_step(line_index, step);
 }
 
+bool StackRuntime::jump_to_section(std::string_view code, build::Repeat repeat)
+{
+    const auto line = build::find_section(last_build_, code, player_.line_cursor(), repeat);
+    return line && player_.jump_to_line(*line);
+}
+
+bool StackRuntime::step_section(int direction)
+{
+    const auto line = build::adjacent_section(last_build_, player_.line_cursor(), direction);
+    return line && player_.jump_to_line(*line);
+}
+
 std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContext& ctx,
                                                           std::string_view only_output_id) const
 {

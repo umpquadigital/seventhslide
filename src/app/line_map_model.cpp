@@ -2,7 +2,6 @@
 
 #include "canvas_rich_edit.hpp"
 
-#include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/util/find.hpp>
 
 #include <QRegularExpression>
@@ -63,45 +62,9 @@ bool LineMapModel::line_is_visible(int line) const
     return false;
 }
 
-std::vector<bool> LineMapModel::find_section_starts() const
+const build::SectionStart* LineMapModel::section_from(int row) const
 {
-    const auto& stack = shown();
-    if (stack.image_mode_active()) {
-        return {};
-    }
-    const auto& player = stack.player();
-    const auto rows = static_cast<std::size_t>(player.total_lines());
-    // Each line's verse-order entry, alike on every output: a line split
-    // into parts keeps its verse's, and a chorus sung twice running is two.
-    // A Bible passage has none, and its verse's lines share a label.
-    const auto& outputs = stack.last_build().outputs;
-    const auto* sections = !outputs.empty() && outputs.front().verse_indices.size() >= rows
-                               ? &outputs.front() : nullptr;
-    const auto& labels = stack.last_build().player.all_line_labels;
-    const auto differs = [&](std::size_t row) {
-        if (sections != nullptr) {
-            const int a = sections->verse_indices[row - 1];
-            const int b = sections->verse_indices[row];
-            if (a == b) {
-                return false;
-            }
-            const auto* before = util::at(sections->verse_codes, a);
-            const auto* here = util::at(sections->verse_codes, b);
-            // A verse's lettered sections (v1a, v1b) are one verse, as the
-            // layout keeps them.
-            return before == nullptr || here == nullptr
-                   || !parse::same_verse_sections(*before, *here);
-        }
-        return row < labels.size() && labels[row] != labels[row - 1];
-    };
-    std::vector<bool> starts(rows, false);
-    if (rows > 0) {
-        starts[0] = true;
-    }
-    for (std::size_t row = 1; row < rows; ++row) {
-        starts[row] = differs(row);
-    }
-    return starts;
+    return util::find_by(sections_, row, &build::SectionStart::line);
 }
 
 int LineMapModel::next_change_line() const
@@ -136,6 +99,8 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
         case IsNextRole:
         case SectionStartRole:
             return false;
+        case SectionRole:
+            return QString{};
         default:
             return {};
         }
@@ -173,7 +138,11 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     case CurrentStepRole:
         return row == player.line_cursor() ? player.step() : -1;
     case SectionStartRole:
-        return urow < section_starts_.size() && section_starts_[urow];
+        return section_from(row) != nullptr;
+    case SectionRole: {
+        const auto* section = section_from(row);
+        return section != nullptr ? QString::fromStdString(section->code) : QString{};
+    }
     default:
         return {};
     }
@@ -192,6 +161,7 @@ QHash<int, QByteArray> LineMapModel::roleNames() const
         {StepsRole, "steps"},
         {CurrentStepRole, "currentStep"},
         {SectionStartRole, "sectionStart"},
+        {SectionRole, "section"},
     };
 }
 
@@ -219,7 +189,7 @@ model::RichLine LineMapModel::line_spans(std::size_t row) const
 void LineMapModel::reload()
 {
     next_line_ = shown().image_mode_active() ? -1 : next_change_line();
-    section_starts_ = find_section_starts();
+    sections_ = build::section_starts(shown().last_build());
     // The same lines (an edit elsewhere in the library, another computer's
     // sync): read again where they are, and the list stays where it is.
     const auto& stack = shown();
