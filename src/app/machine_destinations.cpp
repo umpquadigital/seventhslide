@@ -224,6 +224,7 @@ try {
         case DestinationKind::Ndi:
         case DestinationKind::Srt:
         case DestinationKind::Rtmp:
+        case DestinationKind::Record:
             there = d.target_key;
             break;
         case DestinationKind::Syphon:
@@ -414,9 +415,11 @@ QVariantList MachineDestinations::types() const
     QVariantList out;
     for (const auto kind : k_destination_menu_kinds) {
         // Its settings reach it through the library, which keeps them as
-        // text: no place for an RTMP stream's key.
+        // text: no place for an RTMP stream's key. Nor is anyone there to
+        // choose a folder or take a recording from it.
         const bool shown = kind != DestinationKind::Window && kind != DestinationKind::Vcam
-                           && kind != DestinationKind::Syphon && kind != DestinationKind::Rtmp;
+                           && kind != DestinationKind::Syphon && kind != DestinationKind::Rtmp
+                           && kind != DestinationKind::Record;
         // Why the machine cannot have one; empty when it can.
         QString lacks;
         if (kind == DestinationKind::Bmd && hardware.decklink.empty()) {

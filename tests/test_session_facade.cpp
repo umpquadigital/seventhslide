@@ -794,6 +794,38 @@ TEST_CASE("SessionFacade keeps each library's output destinations", "[app][libra
     REQUIRE(titles(host) == QStringList{sunday_main + QStringLiteral("/Sanctuary")});
 }
 
+// Nobody watches a recording, as they do a screen.
+TEST_CASE("A recording that cannot go on is told of, once each time it is started", "[app][destinations]")
+{
+    namespace stream = seventhslide::stream;
+    if (stream::usable_encoders(stream::VideoCodec::H264).empty()) {
+        SKIP("no H.264 encoder opens here");
+    }
+    const seventhslide::test::TempDir tmp;
+    seventhslide::render::OutputWindowHost host;
+    SessionFacade facade;
+    facade.set_output_host(&host);
+    REQUIRE(facade.init_libraries(tmp.path));
+    const QString id = host.add_destination(first_output_id(facade), QStringLiteral("record"));
+    REQUIRE_FALSE(id.isEmpty());
+    auto settings = host.registry().find(id)->stream;
+    settings.folder = (tmp.path / "gone").string();
+    REQUIRE(host.set_destination_stream(id, settings));
+
+    QSignalSpy errors(&facade, &SessionFacade::errorOccurred);
+    REQUIRE(host.set_destination_ignore_live(id, true));
+    for (int started = 1; started <= 2; ++started) {
+        REQUIRE(host.set_destination_enabled(id, true));
+        REQUIRE(seventhslide::test::wait_until([&] { return errors.count() == started; }, 10000));
+        CHECK(errors.back().front().toString()
+              == QStringLiteral("“Recording 1” is not recording. The folder %1 is not there.")
+                     .arg(QString::fromStdString(settings.folder)));
+        emit host.sinkStatusChanged();
+        CHECK(errors.count() == started);
+        REQUIRE(host.set_destination_enabled(id, false));
+    }
+}
+
 // A profile is the library's: its songs' play orders and theme chips, each
 // output's default themes and the theme priority (the same in both profiles
 // here). A service's items, and the service's own picks, are their own, so a

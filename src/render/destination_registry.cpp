@@ -6,10 +6,12 @@
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/util/find.hpp>
 
+#include <QDir>
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QScreen>
 #include <QSet>
+#include <QStandardPaths>
 #include <QUuid>
 
 #include <algorithm>
@@ -49,8 +51,19 @@ template <class Taken>
 
 [[nodiscard]] nlohmann::json stream_record(const stream::StreamSettings& s)
 {
-    if (s.kind == stream::StreamKind::Rtmp) {
+    switch (s.kind) {
+    case stream::StreamKind::Srt:
+        break;
+    case stream::StreamKind::Rtmp:
         return {{"server", s.server}, {"stream_key", s.stream_key}, {"bitrate_kbps", s.bitrate_kbps}};
+    case stream::StreamKind::Recording:
+        return {
+            {"folder", s.folder},
+            {"file_name", s.file_name},
+            {"format", std::string(stream::format_name(s.format))},
+            {"codec", std::string(stream::codec_name(s.codec))},
+            {"bitrate_kbps", s.bitrate_kbps},
+        };
     }
     return {
         {"mode", std::string(stream::mode_name(s.mode))},
@@ -70,6 +83,9 @@ template <class Taken>
     auto s = stream::new_stream(kind);
     s.server = json::str_or(o, "server");
     s.stream_key = json::str_or(o, "stream_key");
+    s.folder = json::str_or(o, "folder");
+    s.file_name = json::str_or(o, "file_name", s.file_name);
+    s.format = stream::format_from_name(json::str_or(o, "format")).value_or(s.format);
     s.mode = stream::mode_from_name(json::str_or(o, "mode")).value_or(s.mode);
     s.host = json::str_or(o, "host");
     s.port = json::int_or(o, "port", s.port);
@@ -321,6 +337,13 @@ void DestinationRegistry::choose_target(Destination& dest)
     case DestinationKind::Rtmp:
         // The operator's to give.
         break;
+    case DestinationKind::Record: {
+        // Where videos go, on a system that has such a folder.
+        const QString movies = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+        dest.stream.folder = (QDir(movies).exists() ? movies : QDir::homePath()).toStdString();
+        dest.target_key = QString::fromStdString(stream::address_text(dest.stream));
+        break;
+    }
     case DestinationKind::Window:
         // No target: any number of windows can be open, and the first opens
         // where the host puts a new one (its bounds empty).
@@ -400,8 +423,9 @@ QStringList DestinationRegistry::others_on_target(DestinationKind kind,
                                                   const QString& keep_id) const
 {
     QStringList out;
-    // An RTMP server takes any number of streams, each with its key.
-    if (target_key.isEmpty() || kind == DestinationKind::Rtmp) {
+    // An RTMP server takes any number of streams, each with its key, and each
+    // recording has a file of its own.
+    if (target_key.isEmpty() || kind == DestinationKind::Rtmp || kind == DestinationKind::Record) {
         return out;
     }
     for (const auto& d : destinations_) {

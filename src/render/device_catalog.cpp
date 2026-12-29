@@ -506,6 +506,7 @@ QString DeviceCatalog::target_label(const Destination& d) const
     case DestinationKind::Ndi:
     case DestinationKind::Srt:
     case DestinationKind::Rtmp:
+    case DestinationKind::Record:
     case DestinationKind::Syphon:
         return d.target_key;
     case DestinationKind::Bmd:
@@ -562,6 +563,7 @@ bool DeviceCatalog::target_missing(const Destination& d) const
     case DestinationKind::Rtmp:
         // Nothing to be plugged in: only FFmpeg's part can be missing.
         return !destination_kind_available(d.kind);
+    case DestinationKind::Record:
     case DestinationKind::Window:
         return false;
     case DestinationKind::Audio:

@@ -114,8 +114,8 @@ public:
     Q_INVOKABLE virtual QString setRotation(const QString& dest_id, int degrees) = 0;
     /// A window on the desktop: keep its output's shape as it is resized.
     Q_INVOKABLE virtual QString setKeepAspect(const QString& dest_id, bool keep) = 0;
-    /// SRT and RTMP: what changed of how it streams, by a row's ``stream``
-    /// names, "passphrase" and "streamKey".
+    /// SRT, RTMP and a recording: what changed of how it streams, by a row's
+    /// ``stream`` names, "passphrase" and "streamKey".
     Q_INVOKABLE virtual QString setStream(const QString& dest_id, const QVariantMap& changes) = 0;
     /// The video codecs a stream can use (stream_codec_rows); empty
     /// until known, then ``streamCodecsReady``.

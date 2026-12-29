@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <system_error>
 
 namespace seventhslide::util {
 
@@ -81,6 +82,21 @@ std::string unique_file_name(std::string_view stem,
         candidate = std::string(stem) + " " + std::to_string(n) + std::string(extension);
     }
     return candidate;
+}
+
+std::unordered_set<std::string> names_in_folder(const std::filesystem::path& dir)
+{
+    std::unordered_set<std::string> taken;
+    std::error_code ec;
+    for (auto it = std::filesystem::directory_iterator(dir, ec);
+         !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
+        try {
+            taken.insert(to_lower(it->path().filename().string()));
+        } catch (const std::filesystem::filesystem_error&) {
+            // On Windows, a name that is not Unicode: none this app gives.
+        }
+    }
+    return taken;
 }
 
 std::optional<std::string> place_at_free_name(

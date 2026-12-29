@@ -165,7 +165,7 @@ target_link_libraries(seventhslide_render
         # NDI and the other destinations carry their output's sound from the
         # Audio Mixer (OutputAudioSink).
         SeventhSlide::audio
-        # SRT and RTMP destinations stream through it.
+        # SRT, RTMP and recording destinations stream through it.
         SeventhSlide::stream
         Qt6::Quick
         SeventhSlide::mpv

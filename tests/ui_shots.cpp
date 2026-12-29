@@ -2580,6 +2580,57 @@ std::vector<Scene> output_scenes()
                      set(dests, "destinations", QVariantList{ndi});
                      set(dests, "selectedDestId", QStringLiteral("n1"));
                  }});
+    // An RTMP stream trying again, and a recording under way, as real rows say
+    // them.
+    const auto streaming = [](OperatorUi& ui, const char* type, const char* icon, const char* label,
+                              const QVariantMap& stream, const QVariantMap& status) {
+        QObject* dests = open_destinations(ui).dests;
+        set(dests, "shown", false);
+        QVariantMap row{{QStringLiteral("id"), QStringLiteral("s1")},
+                        {QStringLiteral("type"), QString::fromLatin1(type)},
+                        {QStringLiteral("label"), QString::fromLatin1(label)},
+                        {QStringLiteral("icon"), QString::fromLatin1(icon)},
+                        {QStringLiteral("name"), QString::fromLatin1(label)},
+                        {QStringLiteral("enabled"), true},
+                        {QStringLiteral("live"), true},
+                        {QStringLiteral("audioCapable"), true},
+                        {QStringLiteral("audio"), true},
+                        {QStringLiteral("sizable"), true},
+                        {QStringLiteral("frameRate"), 30},
+                        {QStringLiteral("video"), true},
+                        {QStringLiteral("stream"), stream}};
+        row.insert(status);
+        set(dests, "streamCodecs",
+            QVariantList{QVariantMap{{QStringLiteral("key"), QStringLiteral("h264")},
+                                     {QStringLiteral("available"), true},
+                                     {QStringLiteral("hardware"), true}}});
+        set(dests, "destinations", QVariantList{row});
+        set(dests, "selectedDestId", QStringLiteral("s1"));
+    };
+    s.push_back({"output_destinations_rtmp", [streaming](F&, OperatorUi& ui, const L&) {
+                     streaming(ui, "rtmp", "globe", "RTMP",
+                               {{QStringLiteral("server"), QStringLiteral("rtmps://a.rtmps.youtube.com/live2")},
+                                {QStringLiteral("hasKey"), true},
+                                {QStringLiteral("codec"), QStringLiteral("h264")},
+                                {QStringLiteral("bitrateKbps"), 0}},
+                               {{QStringLiteral("streamState"), QStringLiteral("retrying")},
+                                {QStringLiteral("streamError"),
+                                 QStringLiteral("rtmps://a.rtmps.youtube.com cannot be reached or refused "
+                                                "the stream. Check the server and the stream key.")}});
+                 }});
+    s.push_back({"output_destinations_recording", [streaming](F&, OperatorUi& ui, const L&) {
+                     streaming(ui, "record", "record", "Recording",
+                               {{QStringLiteral("folder"), QStringLiteral("/Users/tech/Movies")},
+                                {QStringLiteral("fileName"), QStringLiteral("Sunday service")},
+                                {QStringLiteral("format"), QStringLiteral("mp4")},
+                                {QStringLiteral("codec"), QStringLiteral("h264")},
+                                {QStringLiteral("bitrateKbps"), 0}},
+                               {{QStringLiteral("streamState"), QStringLiteral("sending")},
+                                {QStringLiteral("streamFile"), QStringLiteral("Sunday service 2.mp4")},
+                                {QStringLiteral("encoderText"),
+                                 seventhslide::app::stream_encoder_text(QStringLiteral("h264_videotoolbox"))},
+                                {QStringLiteral("bitrateKbps"), 15000}});
+                 }});
     // An SRT stream sending, as a real row says it.
     s.push_back({"output_destinations_srt", [](F&, OperatorUi& ui, const L&) {
                      QObject* dests = open_destinations(ui).dests;

@@ -1,10 +1,11 @@
 #pragma once
 
 // The newest picture, from the window's thread to a thread of a sink's own
-// (the NDI sender, the Syphon and DeckLink writers, the virtual camera's writer,
-// a stream's copier), which converts and sends it there. A newer picture replaces one not
-// yet taken, so a slow transport shows the newest frame and never a backlog; a
-// keepalive asks for the last again and never replaces a picture still waiting.
+// (the NDI sender, the Syphon and DeckLink writers, the virtual camera's
+// writer, a stream's copier), which converts and sends it there. A newer
+// picture replaces one not yet taken, so a slow transport shows the newest
+// frame and never a backlog; a keepalive asks for the last again and never
+// replaces a picture still waiting.
 
 #include <QImage>
 

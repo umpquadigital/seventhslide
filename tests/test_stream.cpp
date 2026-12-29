@@ -1,6 +1,6 @@
-// An SRT or RTMP stream: the rules its few settings follow, and the streamer
-// end to end, with a receiver or a server reading what arrives the way OBS, a
-// decoder or a service does.
+// An SRT or RTMP stream, or a recording: the rules its few settings follow, and
+// the streamer end to end, with a receiver, a server or a player reading what
+// arrives the way OBS, a decoder or a service does.
 
 extern "C" {
 #include <libavformat/avio.h>
@@ -32,17 +32,24 @@ extern "C" {
 #include <cstdint>
 #include <cmath>
 #include <condition_variable>
+#include <csignal>
 #include <cstdarg>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <numbers>
+#include <random>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 
 using namespace seventhslide::stream;
 using seventhslide::test::StreamTestReceiver;
@@ -90,6 +97,36 @@ namespace {
     s.stream_key = "abc-def?x=1";
     return s;
 }
+
+/// A recording in ``folder``. Skips the test where this computer cannot encode
+/// one.
+[[nodiscard]] StreamSettings recording_in(const std::filesystem::path& folder)
+{
+    if (usable_encoders(VideoCodec::H264).empty()) {
+        SKIP("no H.264 encoder opens here");
+    }
+    auto s = new_stream(StreamKind::Recording);
+    s.folder = folder.string();
+    s.file_name = "Sunday";
+    return s;
+}
+
+/// A folder of a test's own, removed after it.
+struct TestFolder {
+    QTemporaryDir dir;
+    std::filesystem::path path{dir.path().toStdU16String()};
+
+    /// The names of the files in it.
+    [[nodiscard]] std::vector<std::string> files() const
+    {
+        std::vector<std::string> names;
+        for (const auto& entry : std::filesystem::directory_iterator(path)) {
+            names.push_back(entry.path().filename().string());
+        }
+        std::ranges::sort(names);
+        return names;
+    }
+};
 
 /// ``key``'s own certificate as PEM, for the host "localhost" by its
 /// alternative name: OpenSSL 4 reads no other.
@@ -207,6 +244,12 @@ std::chrono::milliseconds long_enough()
     return std::chrono::milliseconds(seventhslide::test::scaled(10000));
 }
 
+/// Declared before a Streamer, waits after it for the stream it stopped, which
+/// may still read what the test gave it or be ending its file.
+struct StreamsEnded {
+    ~StreamsEnded() { (void)Streamer::finish_stopped(long_enough()); }
+};
+
 /// A tone, so the stream's sound is not silence.
 void push_tone(Streamer& streamer, std::size_t frames)
 {
@@ -218,6 +261,24 @@ void push_tone(Streamer& streamer, std::size_t frames)
         block[2 * i + 1] = v;
     }
     streamer.push_audio(block.data(), frames);
+}
+
+/// Record ``pictures`` pictures as ``settings`` say, then stop and wait for
+/// the file to be ended. Its name.
+std::string record(const StreamSettings& settings, int pictures)
+{
+    Streamer streamer;
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    const std::vector<std::uint8_t> white(320 * 180 * 4, 0xFF);
+    streamer.submit_picture(white.data(), 320, 180, 320 * 4);
+    push_tone(streamer, 4800);
+    REQUIRE(wait_until([&] { return streamer.pictures_sent() >= pictures; }, long_enough()));
+    CHECK(streamer.status().state == StreamState::Sending);
+    std::string file = streamer.status().file;
+    streamer.stop();
+    REQUIRE(Streamer::finish_stopped(long_enough()));
+    return file;
 }
 
 }  // namespace
@@ -300,6 +361,17 @@ TEST_CASE("An RTMP stream's settings are its server's address and its key", "[st
     CHECK(address_text(s) == "rtmp://live.example.com:1936");
 }
 
+TEST_CASE("A recording's settings are its folder and its files' name", "[stream]")
+{
+    auto s = new_stream(StreamKind::Recording);
+    CHECK(s.codec == VideoCodec::H264);
+    CHECK(address_text(s) == "Recording");
+    CHECK(validate(s).empty());
+    CHECK(missing_to_send(s) == "Choose the folder to record to.");
+    s.folder = "/recordings";
+    CHECK(missing_to_send(s).empty());
+}
+
 TEST_CASE("A stream's preset trades delay for reliability and bandwidth", "[stream]")
 {
     CHECK(latency_ms(StreamPreset::LowDelay) < latency_ms(StreamPreset::Reliable));
@@ -366,6 +438,7 @@ TEST_CASE("A stream waits for a receiver and sends it pictures and sound",
     // is not where it waits: it waits on every address.
     settings.host = "192.0.2.1";
     std::atomic<int> told{0};
+    const StreamsEnded ended;
     Streamer streamer;
     streamer.set_status_listener([&] { ++told; });
     std::string error;
@@ -414,6 +487,7 @@ TEST_CASE("A stream's pictures arrive at the size they are sent at", "[stream][l
         }
         for (const auto& [w, h] : {std::pair{854, 480}, std::pair{640, 360}}) {
             const auto s = on_free_port(codec);
+            const StreamsEnded ended;
             Streamer streamer;
             std::string error;
             REQUIRE(streamer.start(s, w, h, error));
@@ -441,6 +515,7 @@ TEST_CASE("A stream is sent at its destination's frame rate", "[stream][live]")
     auto settings = streamable(SrtMode::Listener);
     const double rate = GENERATE(5.0, 29.97, 60.0, 120.0);
     INFO(rate << " a second");
+    const StreamsEnded ended;
     Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error, rate));
@@ -457,6 +532,7 @@ TEST_CASE("A stream calls its receiver, and tries again until it answers",
           "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Caller);
+    const StreamsEnded ended;
     // Given up on, and tried again, sooner than a stream is: a handshake on
     // loopback takes far less than a second.
     Streamer streamer(
@@ -481,6 +557,7 @@ TEST_CASE("An encrypted stream reaches only a receiver with its passphrase",
 {
     auto settings = streamable(SrtMode::Listener);
     settings.passphrase = "a passphrase for testing";
+    const StreamsEnded ended;
     Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
@@ -504,7 +581,18 @@ TEST_CASE("An RTMP stream reaches its server's application with its key", "[stre
     INFO("a server expecting " << expected);
     const RtmpServerLog log;
 
+    std::mutex mu;
+    std::string ended_text;
+    const StreamsEnded ended;
     Streamer streamer(Streamer::Options{.retry_after_ms = 200});
+    // Kept as it is told: the next try's error follows it.
+    streamer.set_status_listener([&] {
+        const std::string told = streamer.status().error;
+        if (told.find("ended the stream") != std::string::npos) {
+            const std::lock_guard lock(mu);
+            ended_text = told;
+        }
+    });
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
     // Nobody there yet: it says so, without the key, and keeps trying.
@@ -532,10 +620,14 @@ TEST_CASE("An RTMP stream reaches its server's application with its key", "[stre
 
     // Ended by the server so soon, the key is the likely reason.
     server.reset();
-    REQUIRE(wait_until(
-        [&] { return streamer.status().error.find("ended the stream") != std::string::npos; },
+    CHECK(wait_until(
+        [&] {
+            const std::lock_guard lock(mu);
+            return !ended_text.empty();
+        },
         long_enough()));
-    CHECK(streamer.status().error.find("abc-def") == std::string::npos);
+    const std::lock_guard lock(mu);
+    CHECK(ended_text.find("abc-def") == std::string::npos);
 }
 
 TEST_CASE("An RTMP server that does not answer is given up on", "[stream][live]")
@@ -545,6 +637,7 @@ TEST_CASE("An RTMP server that does not answer is given up on", "[stream][live]"
     REQUIRE(silent.listen(QHostAddress::LocalHost));
     const auto settings =
         rtmp_to("rtmp://127.0.0.1:" + std::to_string(silent.serverPort()) + "/live");
+    const StreamsEnded ended;
     Streamer streamer(Streamer::Options{.rtmp_timeout_ms = 500});
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
@@ -593,6 +686,7 @@ TEST_CASE("An RTMPS server is sent a stream only when its certificate is trusted
         avio_closep(&io);
         return some;
     });
+    const StreamsEnded ended;
     Streamer streamer(Streamer::Options{
         .retry_after_ms = 200,
         .certificates = [&] { return trusted ? certificate : std::string(); }});
@@ -601,10 +695,143 @@ TEST_CASE("An RTMPS server is sent a stream only when its certificate is trusted
     CHECK(sent.get() == trusted);
 }
 
+TEST_CASE("Each recording is a file of its own, whole once it ends", "[stream][live]")
+{
+    const TestFolder folder;
+    auto settings = recording_in(folder.path);
+    settings.format = GENERATE(RecordingFormat::Mp4, RecordingFormat::Mkv);
+    const std::string extension = "." + std::string(format_name(settings.format));
+    INFO(extension);
+
+    CHECK(record(settings, 60) == "Sunday" + extension);
+    const auto first = std::filesystem::file_size(folder.path / ("Sunday" + extension));
+    // Numbered after what is there, in any case, and nothing of it replaced.
+    CHECK(record(settings, 1) == "Sunday 2" + extension);
+    std::filesystem::rename(folder.path / ("Sunday 2" + extension), folder.path / ("SUNDAY 2" + extension));
+    CHECK(record(settings, 1) == "Sunday 3" + extension);
+    CHECK(folder.files().size() == 3);
+    CHECK(std::filesystem::file_size(folder.path / ("Sunday" + extension)) == first);
+
+    StreamTestReceiver player;
+    REQUIRE(player.open("file:" + (folder.path / ("Sunday" + extension)).string(), {}, 15s));
+    CHECK(player.info().video_codec == "h264");
+    CHECK(player.info().width == 320);
+    CHECK(player.info().height == 180);
+    CHECK(player.info().audio_codec == "aac");
+    CHECK(player.info().channels == 2);
+    // Sixty pictures and those sent before it stopped, at 30 a second.
+    CHECK(player.info().seconds >= 1.9);
+    CHECK(player.info().seconds < 10);
+    CHECK(player.first_picture_luma(long_enough()).has_value());
+    CHECK(player.read_until(50, 80, 5s).video >= 50);
+}
+
+TEST_CASE("A recording cut off plays up to there", "[stream][live]")
+{
+    const TestFolder folder;
+    auto settings = recording_in(folder.path);
+    settings.format = GENERATE(RecordingFormat::Mp4, RecordingFormat::Mkv);
+    INFO(format_name(settings.format));
+    const StreamsEnded ended;
+    Streamer streamer;
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    // Past two keyframes, a second apart.
+    REQUIRE(wait_until([&] { return streamer.pictures_sent() >= 75; }, long_enough()));
+    const auto cut = folder.path / "cut";
+    std::filesystem::copy_file(folder.path / streamer.status().file, cut);
+
+    StreamTestReceiver player;
+    REQUIRE(player.open("file:" + cut.string(), {}, 15s));
+    CHECK(player.info().width == 320);
+    CHECK(player.read_until(30, 0, 5s).video >= 30);
+}
+
+TEST_CASE("A recording's name and folder may be written in any language", "[stream][live]")
+{
+    const TestFolder folder;
+    const auto inner = folder.path / u"Культ 礼拝";
+    std::filesystem::create_directory(inner);
+    auto settings = recording_in(inner);
+    settings.file_name = "Domingo: João 3/16";
+    settings.codec = VideoCodec::H264;
+    const std::string name = record(settings, 1);
+    CHECK(name == "Domingo. João 3-16.mp4");
+    StreamTestReceiver player;
+    CHECK(player.open("file:" + (inner / name).string(), {}, 15s));
+}
+
+TEST_CASE("A recording that cannot be made says why, once", "[stream]")
+{
+    const TestFolder folder;
+    const auto settings = recording_in(folder.path / "gone");
+    const StreamsEnded ended;
+    Streamer streamer(Streamer::Options{.retry_after_ms = 1});
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Failed; }, long_enough()));
+    CHECK(streamer.status().error == "The folder " + settings.folder + " is not there.");
+    // Not made for it: a drive that is not plugged in would be a folder there.
+    CHECK_FALSE(std::filesystem::exists(folder.path / "gone"));
+}
+
+#ifndef _WIN32
+TEST_CASE("A recording that cannot go on says why, and keeps what it has", "[stream][live]")
+{
+    const TestFolder folder;
+    const auto settings = recording_in(folder.path);
+    // No file may grow past this, as on a full disk.
+    struct SmallFiles {
+        rlimit was{};
+        SmallFiles()
+        {
+            std::signal(SIGXFSZ, SIG_IGN);
+            getrlimit(RLIMIT_FSIZE, &was);
+            rlimit small = was;
+            small.rlim_cur = 64 * 1024;
+            setrlimit(RLIMIT_FSIZE, &small);
+        }
+        ~SmallFiles() { setrlimit(RLIMIT_FSIZE, &was); }
+    } small_files;
+    const StreamsEnded ended;
+    Streamer streamer;
+    std::string error;
+    REQUIRE(streamer.start(settings, 320, 180, error));
+    // Noise, which does not compress.
+    std::vector<std::uint8_t> picture(320 * 180 * 4);
+    std::minstd_rand random;
+    REQUIRE(wait_until(
+        [&] {
+            std::ranges::generate(picture, [&] { return static_cast<std::uint8_t>(random() >> 8); });
+            streamer.submit_picture(picture.data(), 320, 180, 320 * 4);
+            return streamer.status().state == StreamState::Failed;
+        },
+        long_enough()));
+    CHECK(streamer.status().error.starts_with("The recording stopped: "));
+    CHECK(folder.files() == std::vector<std::string>{"Sunday.mp4"});
+}
+#endif
+
+TEST_CASE("A recording stopped before its first picture leaves no file", "[stream][live]")
+{
+    const TestFolder folder;
+    std::atomic<bool> released{false};
+    // Held as it is made, so the stop comes first.
+    Streamer streamer(Streamer::Options{
+        .before_blocking = [&] { (void)wait_until([&] { return released.load(); }, long_enough()); }});
+    std::string error;
+    REQUIRE(streamer.start(recording_in(folder.path), 320, 180, error));
+    streamer.stop();
+    released = true;
+    REQUIRE(Streamer::finish_stopped(long_enough()));
+    CHECK(folder.files().empty());
+}
+
 TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
 {
     const auto stopped_settings = streamable(SrtMode::Listener);
     const auto kept_settings = streamable(SrtMode::Listener);
+    const StreamsEnded ended;
     Streamer stopped;
     Streamer kept;
     StreamTestReceiver of_stopped;
@@ -627,6 +854,7 @@ TEST_CASE("Stopping a stream leaves another sending", "[stream][live]")
 TEST_CASE("A receiver that connects again gets the picture being sent at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);
+    const StreamsEnded ended;
     // Waiting again soon after the first receiver goes.
     Streamer streamer(Streamer::Options{.retry_after_ms = 200});
     std::string error;
@@ -674,6 +902,7 @@ TEST_CASE("A receiver that connects again gets the picture being sent at once", 
 TEST_CASE("A stream waiting for a receiver stops at once", "[stream][live]")
 {
     const auto settings = streamable(SrtMode::Listener);
+    const StreamsEnded ended;
     Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(settings, 320, 180, error));
@@ -694,6 +923,7 @@ TEST_CASE("Stopping a stream does not wait for a connection that will not end", 
     int steps = 0;
     bool released = false;
     std::atomic<int> told{0};
+    const StreamsEnded ended;
     Streamer streamer(Streamer::Options{.before_blocking = [&] {
         std::unique_lock lock(mu);
         ++steps;
@@ -761,6 +991,7 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
         ~PutBack() { set_encoder_trial_for_tests({}); }
     } put_back;
 
+    const StreamsEnded ended;
     Streamer streamer;
     std::string error;
     REQUIRE(streamer.start(s, 320, 180, error));
@@ -768,15 +999,17 @@ TEST_CASE("A stream tries encoders not tried yet on its own thread", "[stream]")
     CHECK(tried == static_cast<int>(encoder_candidates(VideoCodec::H264).size()));
     CHECK_FALSE(on_caller);
     CHECK(streamer.status().error == "No H.264 encoder works on this computer.");
-    // Known now: refused at once, as before any stream.
-    CHECK_FALSE(streamer.start(s, 320, 180, error));
-    CHECK(error == "No H.264 encoder works on this computer.");
+    // Known now: another start fails as this one did.
+    REQUIRE(streamer.start(s, 320, 180, error));
+    REQUIRE(wait_until([&] { return streamer.status().state == StreamState::Failed; }, 5s));
+    CHECK(streamer.status().error == "No H.264 encoder works on this computer.");
     streamer.stop();
 }
 
 TEST_CASE("A stream stopped while its encoders are being tried stops at once", "[stream]")
 {
     const auto s = on_free_port(VideoCodec::H264);
+    const StreamsEnded ended;
     HeldEncoderTrial held;
 
     Streamer streamer;

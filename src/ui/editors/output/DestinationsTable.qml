@@ -204,12 +204,13 @@ Item {
                         required property var modelData
                         readonly property bool missing: !!destRow.modelData.missing
                                                         && !!destRow.modelData.enabled
+                        readonly property bool failed: destRow.modelData.streamState === "failed"
                         title: destRow.modelData.name
                         // Its type; a problem in its place.
                         subtitle: destRow.missing
                                   ? qsTr("Not connected")
-                                  : destRow.modelData.label
-                        subtitleInk: destRow.missing ? Style.textWarning
+                                  : destRow.failed ? qsTr("Failed") : destRow.modelData.label
+                        subtitleInk: destRow.missing || destRow.failed ? Style.textWarning
                                    : (destRow.selected ? Style.textSoft : Style.textCaption)
                         iconSource: Icons.url(destRow.modelData.icon,
                                               destRow.selected ? Style.textBright : Style.textSoft, 2)
@@ -642,7 +643,7 @@ Item {
                             Note {
                                 visible: !!panel.dest?.stream && panel.dialog.streamCodecs.length > 0
                                          && panel.dialog.streamCodecOptions().length === 0
-                                text: qsTr("No H.264 or H.265 encoder works on this computer, so it cannot stream.")
+                                text: qsTr("No H.264 or H.265 encoder works on this computer, so it cannot stream or record.")
                             }
                             Note {
                                 text: panel.dialog.destConflictText(panel.dest)

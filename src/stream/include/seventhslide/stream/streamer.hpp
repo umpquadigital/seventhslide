@@ -2,11 +2,11 @@
 
 // One stream: pictures and sound encoded (H.264 or H.265, and AAC) and sent
 // over SRT, to a receiver or whichever receiver connects, or over RTMP, to a
-// service or a server.
+// service or a server, or recorded to a file, each time a new one.
 //
 // A thread of its own does everything that can wait - connecting, waiting
 // for a receiver, encoding, sending - so neither the GUI thread (which hands
-// in pictures) nor the mixer's clock (which hands in sound) ever does. It
+// in pictures) nor the mixer's clock (which hands in sound) does. It
 // keeps the frame rate given to ``start`` steady by the system clock, the
 // newest picture each time. While connected, a second thread takes the sound
 // that time holds from a DriftBuffer in 10 ms blocks, as the buffer is made
@@ -32,12 +32,13 @@ enum class StreamState {
     Stopped,
     /// An SRT listener: waiting for a receiver to connect.
     Waiting,
-    /// Connecting to the receiver or the server.
+    /// Connecting to the receiver or the server, or making the file.
     Connecting,
     Sending,
     /// The other end went or could not be reached; trying again shortly.
     Retrying,
-    /// It cannot stream at all (no encoder opens); ``error`` says why.
+    /// It cannot stream at all (no encoder opens), or its recording stopped;
+    /// ``error`` says why.
     Failed,
 };
 
@@ -48,7 +49,9 @@ struct StreamStatus {
     /// The encoder in use, once one has opened.
     EncoderInfo encoder;
     int bitrate_kbps = 0;
-    /// Why it is retrying or failed; empty otherwise.
+    /// The name of the file being recorded.
+    std::string file;
+    /// Why it is retrying or failed, kept until it sends again.
     std::string error;
 
     [[nodiscard]] bool operator==(const StreamStatus&) const = default;
@@ -74,7 +77,7 @@ public:
         /// system's. Asked on the streaming thread; empty for none.
         std::function<std::string()> certificates;
         /// Tests: called on the streaming thread before each step that may
-        /// block for long, opening a connection and closing it.
+        /// block for long, opening a connection or a file and closing it.
         std::function<void()> before_blocking;
     };
 
@@ -88,16 +91,16 @@ public:
     /// Stream at ``width`` x ``height`` (even sides) and ``frame_rate``
     /// pictures a second (``util::frame_ratio``), as ``settings`` says, in
     /// place of what was streaming. False, with ``error`` set and what was
-    /// streaming carrying on, when the settings are invalid or incomplete, or
-    /// their codec's encoders have been tried on this computer
-    /// (``known_encoders``) and none opens. When they have not been tried
-    /// yet, what was streaming stops, and the new stream tries them without
-    /// this waiting; finding none leaves it ``Failed``. ``stop`` meanwhile
-    /// does not wait for them either; ``finish_stopped`` does.
+    /// streaming carrying on, when the settings are invalid or incomplete.
+    /// The new stream tries the codec's encoders if they have not been tried
+    /// on this computer, without this waiting; finding none leaves it
+    /// ``Failed``. ``stop`` meanwhile does not wait for them either;
+    /// ``finish_stopped`` does.
     bool start(const StreamSettings& settings, int width, int height, std::string& error,
                double frame_rate = k_frame_rate);
-    /// Stop sending. One that cannot end at once (a server that does not
-    /// answer) ends by itself, unheard; ``finish_stopped`` waits for it.
+    /// Stop sending, and leave the stream to end by itself, unheard (a goodbye,
+    /// a recording's last write); ``finish_stopped`` waits for it. An SRT
+    /// stream is given a quarter of a second to free its port first.
     void stop();
 
     /// Wait, at most ``limit``, until every stream that was stopped has ended,

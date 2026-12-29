@@ -1185,6 +1185,30 @@ TEST_CASE_METHOD(HostedDestinations,
 }
 
 TEST_CASE_METHOD(HostedDestinations,
+                 "A recording destination's file settings go to its host",
+                 "[ui][output-edit][destinations][record]")
+{
+    auto* w = ui.window();
+    activate(w);
+    host.replace_destinations(nlohmann::json::array(
+        {tab.record("m1", "record", {{"stream", {{"folder", "/recordings"}, {"file_name", "Sunday"}}}})}));
+    tab.select("m1");
+    const auto stored = [this] { return host.registry().find(QStringLiteral("m1"))->stream; };
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Recording")) != nullptr);
+    CHECK(visible_text_under(tab.panel, QDir::toNativeSeparators(QStringLiteral("/recordings"))) != nullptr);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Server")) == nullptr);
+    CHECK(visible_text_under(tab.panel, QStringLiteral("Quality")) == nullptr);
+
+    click(w, centre_of(scrolled_to(control_on_row(tab.panel, "File name", "DialogField"), 12)));
+    QTest::keyClick(w, Qt::Key_A, Qt::ControlModifier);
+    type_text(w, QStringLiteral("Evening"));
+    QTest::keyClick(w, Qt::Key_Return);
+    CHECK(stored().file_name == "Evening");
+    tab.pick("File type", "MKV");
+    CHECK(stored().format == seventhslide::stream::RecordingFormat::Mkv);
+}
+
+TEST_CASE_METHOD(HostedDestinations,
                  "The Output window stays open for a passphrase or a port it refuses",
                  "[ui][output-edit][destinations][srt]")
 {

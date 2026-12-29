@@ -1,8 +1,8 @@
 #pragma once
 
 // One place an output is sent: a screen, a window on the desktop, an NDI or
-// Syphon source, a DeckLink output, a virtual camera, an SRT or RTMP stream or
-// a sound device. The record and what each kind is.
+// Syphon source, a DeckLink output, a virtual camera, an SRT or RTMP stream, a
+// recording or a sound device. The record and what each kind is.
 
 #include <seventhslide/audio/sound_layout.hpp>
 #include <seventhslide/render/frame_rate.hpp>
@@ -22,7 +22,7 @@ namespace seventhslide::render {
 /// ``Window`` is an ordinary window on the desktop, which the operator moves
 /// and resizes; ``Display`` covers a whole screen. ``Audio`` is a sound
 /// device (a sound card, an audio interface) playing the output's mix alone.
-enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Rtmp, Window, Audio, Syphon };
+enum class DestinationKind { Display, Ndi, Bmd, Vcam, Srt, Rtmp, Record, Window, Audio, Syphon };
 
 struct DestinationKindInfo {
     DestinationKind kind;
@@ -49,7 +49,7 @@ struct DestinationKindInfo {
 [[nodiscard]] const DestinationKindInfo& destination_kind_info(DestinationKind kind);
 
 /// The kind's name in stored records and in QML: "display", "ndi", "bmd",
-/// "vcam", "srt", "rtmp", "window", "audio", "syphon".
+/// "vcam", "srt", "rtmp", "record", "window", "audio", "syphon".
 [[nodiscard]] QString destination_kind_name(DestinationKind kind);
 [[nodiscard]] std::optional<DestinationKind> destination_kind_from_name(const QString& name);
 /// Its sound plays on a sound device of its own, placed and delayed as its
@@ -111,8 +111,8 @@ struct Destination {
     /// What it sends to, by kind: a screen key for a display, a /dev/video*
     /// path for a virtual camera, the source name for NDI and Syphon, a
     /// DeckLink device id for Blackmagic, for a stream where it goes or waits
-    /// (``stream::address_text`` of ``stream``), and for a sound device its
-    /// ``audio::playback_devices`` id.
+    /// or what its recordings are named (``stream::address_text`` of
+    /// ``stream``), and for a sound device its ``audio::playback_devices`` id.
     QString target_key;
     QString name;  // operator title (inspector Name)
     /// The target's own name when last seen, not the operator title: a
@@ -149,7 +149,8 @@ struct Destination {
     /// ndi: send the picture. Off sends the output's sound alone, and then
     /// ``audio`` is on. Always off for a sound device, which has none.
     bool video = true;
-    /// srt, rtmp: how it streams, and to where. Of its kind's ``StreamKind``.
+    /// srt, rtmp, record: how it streams, and to where. Of its kind's
+    /// ``StreamKind``.
     stream::StreamSettings stream;
     /// display, window: the sound device (a ``audio::playback_devices`` id) its
     /// output's mix plays on while its window is open, such as the

@@ -317,6 +317,7 @@ QtObject {
         if (!dest?.stream || !dest.enabled)
             return ""
         const s = dest.stream
+        const recording = dest.type === "record"
         const codec = s.codec === "h264" ? qsTr("H.264") : qsTr("H.265")
         switch (dest.streamState) {
         case "waiting": {
@@ -327,10 +328,11 @@ QtObject {
                     : qsTr("Waiting for a receiver on port %1.").arg(s.port)
         }
         case "connecting":
-            return qsTr("Connecting to %1…").arg(s.address)
+            return recording ? qsTr("Starting to record…") : qsTr("Connecting to %1…").arg(s.address)
         case "sending":
-            return qsTr("Sending %1 at %2 Mb/s, %3 encoder.")
-                    .arg(codec)
+            return (recording ? qsTr("Recording to %1 at %2 Mb/s, %3 encoder.")
+                              : qsTr("Sending %1 at %2 Mb/s, %3 encoder."))
+                    .arg(recording ? dest.streamFile : codec)
                     .arg((dest.bitrateKbps / 1000).toLocaleString(Qt.locale(), "f", 1))
                     .arg(dest.encoderText || "")
         case "retrying":

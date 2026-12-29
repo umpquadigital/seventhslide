@@ -350,6 +350,7 @@ bool OutputWindowHost::set_destination_target(const QString& dest_id, const QStr
     case DestinationKind::Ndi:
     case DestinationKind::Srt:
     case DestinationKind::Rtmp:
+    case DestinationKind::Record:
     case DestinationKind::Syphon:
     case DestinationKind::Window:
         return fail(QStringLiteral("Invalid destination"));
@@ -943,6 +944,7 @@ bool OutputWindowHost::start_destination(Destination& dest)
         return start_bmd_sink(dest);
     case DestinationKind::Srt:
     case DestinationKind::Rtmp:
+    case DestinationKind::Record:
         return start_stream_sink(dest);
     case DestinationKind::Syphon:
         return start_syphon_sink(dest);

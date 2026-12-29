@@ -7,13 +7,15 @@
 #include <seventhslide/audio/audio_format.hpp>
 #include <seventhslide/audio/drift_buffer.hpp>
 #include <seventhslide/audio/ffmpeg.hpp>
+#include <seventhslide/util/atomic_file.hpp>
 #include <seventhslide/util/enum_names.hpp>
+#include <seventhslide/util/file_name.hpp>
 #include <seventhslide/util/frame_ratio.hpp>
 #include <seventhslide/util/serial_worker.hpp>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
-#include <libavformat/avio.h>
+#include <libavformat/avformat.h>
 #include <libavutil/dict.h>
 }
 
@@ -23,6 +25,7 @@ extern "C" {
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
+#include <filesystem>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -81,10 +84,13 @@ using Clock = std::chrono::steady_clock;
 /// How often a stream waiting for the encoders to be tried sees whether it
 /// has been stopped.
 constexpr auto k_probe_check = std::chrono::milliseconds(20);
-/// How long a stop waits for the stream to end before leaving it to end by
-/// itself: longer than FFmpeg takes to see it is interrupted (100 ms), which
-/// frees an SRT port for a stream started next.
+/// How long an SRT stream's stop waits for it to end before leaving it to end
+/// by itself: longer than FFmpeg takes to see it is interrupted (100 ms),
+/// which frees its port for a stream started next.
 constexpr auto k_stop_wait = std::chrono::milliseconds(250);
+/// How long a connection or a recording waits for the first picture, which is
+/// on its way as a stream starts, before it begins black.
+constexpr auto k_first_picture = std::chrono::seconds(1);
 /// How long a stream that is stopped may take to say goodbye.
 constexpr auto k_goodbye = std::chrono::milliseconds(500);
 /// An RTMP server that ends the stream this soon after it began did not want
@@ -134,6 +140,20 @@ std::string no_encoder_text(VideoCodec codec)
                                      : "No H.264 encoder works on this computer.";
 }
 
+/// How a recording is written, so that one the program never ended plays, but
+/// for its last second or so. Matroska is written a cluster a second. An MP4
+/// is written as fragments, one a keyframe, and where FFmpeg can safely, made a
+/// plain MP4 as it ends, which every editor opens.
+Muxer::Container recording_container(RecordingFormat format)
+{
+    if (format == RecordingFormat::Mkv) {
+        return {"matroska", {{"cluster_time_limit", "1000"}}};
+    }
+    // Before FFmpeg 8.1, a failure as it was made plain lost all of it.
+    const bool hybrid = avformat_version() >= AV_VERSION_INT(62, 12, 100);
+    return {"mp4", {{"movflags", hybrid ? "+frag_keyframe+hybrid_fragmented" : "+frag_keyframe"}}};
+}
+
 /// Tries the encoders streams ask for (``usable_encoders``), one codec at a
 /// time and in order. A probe cannot be cut short, so a stream stopped
 /// meanwhile leaves it to finish there; see ``Streamer::finish_stopped``.
@@ -172,7 +192,7 @@ struct Streamer::Run {
     int width = 0;
     int height = 0;
     util::FrameRatio frame_rate;
-    /// Empty when they have not been tried yet: the thread finds them.
+    /// Empty when none is known to open: the thread tries them.
     std::vector<EncoderInfo> encoders;
 
     std::atomic<bool> stopping{false};
@@ -212,6 +232,8 @@ struct Streamer::Run {
     bool closing = false;
     /// When what FFmpeg is doing is given up on.
     Clock::time_point give_up = Clock::time_point::max();
+    /// The file being recorded.
+    std::filesystem::path recorded;
 
     /// From now, what FFmpeg does next may take as long as an RTMP server is
     /// given. SRT has limits of its own.
@@ -270,18 +292,22 @@ struct Streamer::Run {
     /// One connection, from opening it to losing it. Returns why it ended,
     /// which nobody reads once stopped or ``failed``.
     std::string session();
+    /// Until there is a picture to send, or none came in time.
+    void await_picture();
     /// The stream sent to ``muxer`` until stopped, or until it fails: why.
     std::string carry(Muxer& muxer);
     /// The connection, open (a listener's once a receiver has come), or null
     /// with ``why`` saying why.
     AVIOContext* open_connection(std::string& why);
+    /// ``open_connection`` for a recording: ``recorded``, a new file, open.
+    AVIOContext* open_file(std::string& why);
     /// ``open_connection``'s for each kind: the address, and what to set.
     [[nodiscard]] std::string srt_url(AVDictionary** options) const;
     [[nodiscard]] std::string rtmp_url(AVDictionary** options) const;
     /// Why a connection could not be opened, FFmpeg having said ``code``, or
     /// was lost ``after`` it began.
     [[nodiscard]] std::string unopened_text(int code) const;
-    [[nodiscard]] std::string lost_text(Clock::duration after) const;
+    [[nodiscard]] std::string lost_text(int code, Clock::duration after) const;
     /// The first of ``encoders`` that opens at ``bitrate``, and the sound
     /// encoder. False when either cannot, which no retry mends: ``fail``.
     bool open_encoders(VideoEncoder& video, AudioEncoder& sound_encoder, EncoderInfo& chosen,
@@ -304,6 +330,11 @@ void Streamer::Run::run()
     while (!stopping && !failed) {
         const std::string why = session();
         if (stopping || failed) {
+            break;
+        }
+        // Another file would hide that this one ended early.
+        if (settings.kind == StreamKind::Recording) {
+            fail(why);
             break;
         }
         update([&](StreamStatus& s) {
@@ -359,19 +390,41 @@ std::string Streamer::Run::session()
     }
     allow_time();
     std::string why;
-    AVIOContext* io = open_connection(why);
+    const bool recording = settings.kind == StreamKind::Recording;
+    AVIOContext* io = recording ? open_file(why) : open_connection(why);
     if (io == nullptr) {
         return why;
     }
-    Muxer muxer(io);
-    why = carry(muxer);
-    if (timing.before_blocking) {
-        timing.before_blocking();
+    {
+        Muxer muxer(io);
+        why = carry(muxer);
+        if (timing.before_blocking) {
+            timing.before_blocking();
+        }
+        closing = true;
+        give_up = Clock::now() + k_goodbye;
+        muxer.finish();
     }
-    closing = true;
-    give_up = Clock::now() + k_goodbye;
-    muxer.finish();
+    // Stopped, or failed, before its first picture.
+    std::error_code ec;
+    if (recording && std::filesystem::file_size(recorded, ec) == 0) {
+        util::remove_quietly(recorded);
+    }
     return why;
+}
+
+void Streamer::Run::await_picture()
+{
+    const auto until = Clock::now() + k_first_picture;
+    const auto none = [&] {
+        std::lock_guard lock(picture_mu);
+        return picture_serial == 0;
+    };
+    while (none() && Clock::now() < until) {
+        if (sleep_until(Clock::now() + std::chrono::milliseconds(5))) {
+            return;
+        }
+    }
 }
 
 std::string Streamer::Run::carry(Muxer& muxer)
@@ -384,21 +437,24 @@ std::string Streamer::Run::carry(Muxer& muxer)
     if (!open_encoders(video, sound_encoder, chosen, bitrate)) {
         return {};
     }
-    // Nor is the length of a live stream known, which FLV otherwise leaves
-    // room for.
-    const Muxer::Container container =
-        settings.kind == StreamKind::Rtmp
-            ? Muxer::Container{"flv", {{"flvflags", "no_duration_filesize"}}}
-            : Muxer::Container{"mpegts", {}};
+    Muxer::Container container{"mpegts", {}};
+    if (settings.kind == StreamKind::Rtmp) {
+        // A live stream's length is not known, which FLV leaves room for.
+        container = {"flv", {{"flvflags", "no_duration_filesize"}}};
+    } else if (settings.kind == StreamKind::Recording) {
+        container = recording_container(settings.format);
+    }
     allow_time();
     if (!muxer.open(container, *video.context(), *sound_encoder.context())) {
         return "Could not start the stream: " + audio::av_error_text(muxer.error());
     }
+    await_picture();
 
     update([&](StreamStatus& s) {
         s.state = StreamState::Sending;
         s.encoder = chosen;
         s.bitrate_kbps = bitrate;
+        s.file = recorded.filename().string();
         s.error.clear();
     });
     pictures_sent = 0;
@@ -420,7 +476,7 @@ std::string Streamer::Run::carry(Muxer& muxer)
     if (muxer.error() >= 0) {
         return "Encoding failed.";
     }
-    return lost_text(Clock::now() - began);
+    return lost_text(muxer.error(), Clock::now() - began);
 }
 
 AVIOContext* Streamer::Run::open_connection(std::string& why)
@@ -434,6 +490,38 @@ AVIOContext* Streamer::Run::open_connection(std::string& why)
     av_dict_free(&options);
     if (ret < 0) {
         why = unopened_text(ret);
+        return nullptr;
+    }
+    return io;
+}
+
+AVIOContext* Streamer::Run::open_file(std::string& why)
+{
+    const std::filesystem::path folder(settings.folder);
+    std::error_code ec;
+    if (!std::filesystem::is_directory(folder, ec)) {
+        why = "The folder " + settings.folder + " is not there.";
+        return nullptr;
+    }
+    // Made before FFmpeg opens it, in a step that takes no file already there.
+    auto taken = util::names_in_folder(folder);
+    const auto name = util::place_at_free_name(
+        taken, util::portable_file_name(settings.file_name, "Recording"),
+        "." + std::string(format_name(settings.format)), [&](const std::string& free) {
+            return util::write_new_file_atomically(folder / free, {});
+        });
+    if (!name) {
+        why = "Could not make a file in " + settings.folder + ".";
+        return nullptr;
+    }
+    recorded = folder / *name;
+    AVIOContext* io = nullptr;
+    // "file:", so nothing in the path is taken for another protocol.
+    const int ret = avio_open2(&io, ("file:" + recorded.string()).c_str(), AVIO_FLAG_WRITE, nullptr,
+                               nullptr);
+    if (ret < 0) {
+        why = "Could not write " + recorded.string() + ": " + audio::av_error_text(ret);
+        util::remove_quietly(recorded);
         return nullptr;
     }
     return io;
@@ -498,8 +586,11 @@ std::string Streamer::Run::unopened_text(int code) const
            + ": " + audio::av_error_text(code);
 }
 
-std::string Streamer::Run::lost_text(Clock::duration after) const
+std::string Streamer::Run::lost_text(int code, Clock::duration after) const
 {
+    if (settings.kind == StreamKind::Recording) {
+        return "The recording stopped: " + audio::av_error_text(code) + ".";
+    }
     if (settings.kind == StreamKind::Srt && settings.mode == SrtMode::Listener) {
         return "The receiver disconnected.";
     }
@@ -626,8 +717,7 @@ void Streamer::Run::take_sound(Clock::time_point start, SoundTaken& taken,
         block.resize(static_cast<std::size_t>(count) * audio::k_channels);
         sound.pull(block.data(), static_cast<std::size_t>(count));
         pulled += count;
-        // Builds up only while a write holds the sending loop up, which SRT
-        // bounds (a receiver silent for 5 s is gone).
+        // Builds up only while a write holds the sending loop up.
         std::lock_guard lock(taken.mu);
         taken.frames.insert(taken.frames.end(), block.begin(), block.end());
     }
@@ -676,20 +766,16 @@ bool Streamer::start(const StreamSettings& settings, int width, int height, std:
     if (!error.empty()) {
         return false;
     }
-    const bool rtmp = settings.kind == StreamKind::Rtmp;
-    if (rtmp ? !rtmp_supported() : !srt_supported()) {
-        error = rtmp ? "This build of FFmpeg cannot send RTMP."
-                     : "This build of FFmpeg cannot send SRT.";
+    if (settings.kind == StreamKind::Srt && !srt_supported()) {
+        error = "This build of FFmpeg cannot send SRT.";
+        return false;
+    }
+    if (settings.kind == StreamKind::Rtmp && !rtmp_supported()) {
+        error = "This build of FFmpeg cannot send RTMP.";
         return false;
     }
     if (width < 2 || height < 2) {
         error = "Nothing to stream: the picture has no size.";
-        return false;
-    }
-    // Those not tried yet are tried on the stream's thread (Run::run).
-    auto encoders = known_encoders(settings.codec);
-    if (encoders && encoders->empty()) {
-        error = no_encoder_text(settings.codec);
         return false;
     }
     stop();
@@ -699,7 +785,8 @@ bool Streamer::start(const StreamSettings& settings, int width, int height, std:
     run->width = width & ~1;
     run->height = height & ~1;
     run->frame_rate = util::frame_ratio(std::max(frame_rate, 1.0));
-    run->encoders = encoders ? std::move(*encoders) : std::vector<EncoderInfo>{};
+    // With none known, they are tried on the stream's thread (Run::run).
+    run->encoders = known_encoders(settings.codec).value_or(std::vector<EncoderInfo>{});
     run->listener = impl_->listener;
     {
         std::lock_guard lock(impl_->mu);
@@ -732,7 +819,9 @@ void Streamer::stop()
         run->listener = nullptr;
     }
     std::shared_future<void> ended = run->ended.get_future().share();
-    if (ended.wait_for(k_stop_wait) == std::future_status::ready) {
+    const bool srt = run->settings.kind == StreamKind::Srt;
+    if (ended.wait_for(srt ? k_stop_wait : std::chrono::milliseconds(0))
+        == std::future_status::ready) {
         impl_->thread.join();
         return;
     }

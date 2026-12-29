@@ -30,13 +30,14 @@ namespace seventhslide::app {
 
 /// A stream's settings as the editor shows them: {codec, bitrateKbps,
 /// address}, with an SRT stream's {mode, host, port, preset, encrypted, reachAt
-/// (waiting: the srt:// addresses a receiver on the network can open)} or an
-/// RTMP stream's {server, hasKey}. Not the passphrase or the stream key, only
-/// whether there is one.
+/// (waiting: the srt:// addresses a receiver on the network can open)}, an
+/// RTMP stream's {server, hasKey} or a recording's {folder, folderUrl,
+/// fileName, format}. Not the passphrase or the stream key, only whether there
+/// is one.
 [[nodiscard]] QVariantMap stream_row(const stream::StreamSettings& settings);
 /// ``base`` with what ``changes`` gives (stream_row's names, plus
-/// "passphrase" and "streamKey"); nullopt for a mode, preset or codec of no known name.
-/// Not checked otherwise: see stream::validate.
+/// "passphrase" and "streamKey"); nullopt for a mode, preset, codec or format
+/// of no known name. Not checked otherwise: see stream::validate.
 [[nodiscard]] std::optional<stream::StreamSettings>
 stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 /// The video codecs a stream can be given: {key, available,
@@ -46,11 +47,11 @@ stream_settings_from(const QVariantMap& changes, stream::StreamSettings base);
 [[nodiscard]] QVariantList stream_codec_rows();
 
 /// Every kind, in the order the "add destination" menu lists them.
-inline constexpr std::array<render::DestinationKind, 9> k_destination_menu_kinds{
+inline constexpr std::array<render::DestinationKind, 10> k_destination_menu_kinds{
     render::DestinationKind::Display, render::DestinationKind::Window, render::DestinationKind::Audio,
     render::DestinationKind::Ndi,     render::DestinationKind::Syphon, render::DestinationKind::Srt,
-    render::DestinationKind::Rtmp,
-    render::DestinationKind::Bmd,     render::DestinationKind::Vcam};
+    render::DestinationKind::Rtmp,    render::DestinationKind::Record, render::DestinationKind::Bmd,
+    render::DestinationKind::Vcam};
 
 /// How the menu and the list show ``kind``: {type, label, icon (Icons'
 /// name)}.

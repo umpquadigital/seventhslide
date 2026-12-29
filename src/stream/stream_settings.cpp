@@ -22,6 +22,10 @@ constexpr util::Named<VideoCodec> k_codecs[] = {
     {VideoCodec::H265, "h265"},
     {VideoCodec::H264, "h264"},
 };
+constexpr util::Named<RecordingFormat> k_formats[] = {
+    {RecordingFormat::Mp4, "mp4"},
+    {RecordingFormat::Mkv, "mkv"},
+};
 
 /// SRT's own limits on a passphrase.
 constexpr std::size_t k_passphrase_min = 10;
@@ -81,9 +85,11 @@ StreamSettings new_stream(StreamKind kind)
 {
     StreamSettings s;
     s.kind = kind;
+    if (kind != StreamKind::Srt) {
+        s.codec = VideoCodec::H264;
+    }
     if (kind == StreamKind::Rtmp) {
         s.preset = StreamPreset::Reliable;
-        s.codec = VideoCodec::H264;
     }
     return s;
 }
@@ -118,6 +124,16 @@ std::optional<VideoCodec> codec_from_name(std::string_view name)
     return util::find_value(k_codecs, name);
 }
 
+std::string_view format_name(RecordingFormat format)
+{
+    return util::name_of(k_formats, format);
+}
+
+std::optional<RecordingFormat> format_from_name(std::string_view name)
+{
+    return util::find_value(k_formats, name);
+}
+
 std::string validate(const StreamSettings& settings)
 {
     if (settings.bitrate_kbps != 0
@@ -125,19 +141,38 @@ std::string validate(const StreamSettings& settings)
             || settings.bitrate_kbps > k_max_bitrate_kbps)) {
         return "The bitrate must be from 0.5 to 50 Mb/s.";
     }
-    return settings.kind == StreamKind::Rtmp ? validate_rtmp(settings) : validate_srt(settings);
+    switch (settings.kind) {
+    case StreamKind::Srt:
+        return validate_srt(settings);
+    case StreamKind::Rtmp:
+        return validate_rtmp(settings);
+    case StreamKind::Recording:
+        break;
+    }
+    return {};
 }
 
 std::string missing_to_send(const StreamSettings& settings)
 {
-    if (settings.kind == StreamKind::Rtmp) {
+    switch (settings.kind) {
+    case StreamKind::Srt:
+        if (settings.mode == SrtMode::Caller && settings.host.empty()) {
+            return "Enter the address of the receiver to send to.";
+        }
+        break;
+    case StreamKind::Rtmp:
         if (settings.server.empty()) {
             return "Enter the server to stream to.";
         }
-        return settings.stream_key.empty() ? "Enter the stream key." : "";
-    }
-    if (settings.mode == SrtMode::Caller && settings.host.empty()) {
-        return "Enter the address of the receiver to send to.";
+        if (settings.stream_key.empty()) {
+            return "Enter the stream key.";
+        }
+        break;
+    case StreamKind::Recording:
+        if (settings.folder.empty()) {
+            return "Choose the folder to record to.";
+        }
+        break;
     }
     return {};
 }
@@ -187,6 +222,9 @@ int bitrate_kbps(const StreamSettings& settings, int width, int height, double f
 
 std::string address_text(const StreamSettings& settings)
 {
+    if (settings.kind == StreamKind::Recording) {
+        return settings.file_name;
+    }
     if (settings.kind == StreamKind::Rtmp) {
         const auto host = rtmp_host(settings.server);
         return host.empty() ? std::string()

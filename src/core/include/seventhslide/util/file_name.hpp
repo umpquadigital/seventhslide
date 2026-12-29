@@ -6,6 +6,7 @@
 #include "seventhslide/util/atomic_file.hpp"
 
 #include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -38,6 +39,10 @@ inline constexpr std::size_t k_portable_name_max_bytes = 160;
 [[nodiscard]] std::string unique_file_name(std::string_view stem,
                                            std::string_view extension,
                                            const std::unordered_set<std::string>& taken);
+
+/// What ``dir`` holds, by lower-case name: a first guess at the names taken in
+/// it, for ``place_at_free_name``. Empty when it cannot be read.
+[[nodiscard]] std::unordered_set<std::string> names_in_folder(const std::filesystem::path& dir);
 
 /// Put something in a folder as ``stem`` + ``extension``, or under the first
 /// free numbered name after it (``unique_file_name``), never over anything

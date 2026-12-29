@@ -12,9 +12,9 @@ keeps.
 ```text
 src/
   core/        domain library: models, parsing, layout, database, sync engine, session
-  render/      output windows, painters and output sinks (NDI, Syphon, DeckLink, virtual camera, SRT, RTMP)
+  render/      output windows, painters and output sinks (NDI, Syphon, DeckLink, virtual camera, SRT, RTMP, recordings)
   audio/       the audio mixer: FFmpeg decoding, mixing, sound devices
-  stream/      SRT and RTMP streaming
+  stream/      SRT and RTMP streaming, and recording to a file
   link/        sync connections between computers, over TLS
   remote/      the API: HTTP and WebSocket server, and its own client, the web remote
   server/      seventhslide --server
