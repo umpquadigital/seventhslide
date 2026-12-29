@@ -13,6 +13,7 @@
 #include <QSize>
 #include <QString>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -20,12 +21,61 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <IOSurface/IOSurface.h>
 #import <Syphon/SyphonClientBase.h>
+#import <Syphon/SyphonMessaging.h>
+#import <Syphon/SyphonPrivate.h>
 #import <Syphon/SyphonServerDirectory.h>
 #import <Syphon/SyphonSubclassing.h>
 
 using seventhslide::render::OutputWindowHost;
 using seventhslide::render::SyphonSink;
 using seventhslide::test::nearly_rgb;
+
+namespace {
+
+/// Whether ``signal`` came, waited for without the event loop.
+bool came(dispatch_semaphore_t signal)
+{
+    const std::int64_t longest = seventhslide::test::scaled(20000) * std::int64_t(NSEC_PER_MSEC);
+    return dispatch_semaphore_wait(signal, dispatch_time(DISPATCH_TIME_NOW, longest)) == 0;
+}
+
+dispatch_semaphore_t reading_began;
+dispatch_semaphore_t reading_may_end;
+std::atomic<bool> read_until_let{false};
+
+}  // namespace
+
+/// A message whose receiver is still reading it until ``reading_may_end``.
+@interface SlowMessage : NSString <NSSecureCoding>
+@end
+
+@implementation SlowMessage
++ (BOOL)supportsSecureCoding
+{
+    return YES;
+}
+- (Class)classForKeyedArchiver
+{
+    return [SlowMessage class];
+}
+- (NSUInteger)length
+{
+    return 1;
+}
+- (unichar)characterAtIndex:(NSUInteger)__unused index
+{
+    return 'x';
+}
+- (void)encodeWithCoder:(NSCoder*)__unused coder
+{
+}
+- (instancetype)initWithCoder:(NSCoder*)__unused coder
+{
+    dispatch_semaphore_signal(reading_began);
+    read_until_let = came(reading_may_end);
+    return [super init];
+}
+@end
 
 namespace {
 
@@ -45,8 +95,8 @@ bool comes(Done&& done)
     });
 }
 
-/// A client of the source called ``name``, once there is one.
-SyphonClientBase* connected(const QString& name)
+/// The source called ``name``, once there is one.
+NSDictionary* announced(const QString& name)
 {
     NSDictionary* server = nil;
     REQUIRE(comes([&] {
@@ -55,7 +105,13 @@ SyphonClientBase* connected(const QString& name)
                      .firstObject;
         return server != nil;
     }));
-    SyphonClientBase* client = [[SyphonClientBase alloc] initWithServerDescription:server
+    return server;
+}
+
+/// A client of the source called ``name``, once there is one.
+SyphonClientBase* connected(const QString& name)
+{
+    SyphonClientBase* client = [[SyphonClientBase alloc] initWithServerDescription:announced(name)
                                                                            options:nil
                                                                    newFrameHandler:nil];
     REQUIRE(client != nil);
@@ -187,6 +243,42 @@ TEST_CASE("A stopped Syphon source is gone for its clients, and can start again"
     REQUIRE(sink.start(name, size));
     SyphonClientBase* again = connected(name);
     CHECK(comes([&] { return over_black(seen(again)); }));
+}
+
+TEST_CASE("A Syphon source stops while a client's message is being read", "[render][syphon]")
+{
+    reading_began = dispatch_semaphore_create(0);
+    reading_may_end = dispatch_semaphore_create(0);
+    const auto sender_to = [](NSString* uuid) {
+        return [[SyphonMessageSender alloc] initForName:uuid
+                                               protocol:SyphonMessagingProtocolCFMessage
+                                    invalidationHandler:nil];
+    };
+    // Syphon reads the messages of all a process's receivers one at a time, so
+    // this one's is read once the source is done with the slow one.
+    dispatch_semaphore_t next_was_read = dispatch_semaphore_create(0);
+    NSString* next_uuid = NSUUID.UUID.UUIDString;
+    SyphonMessageReceiver* next = [[SyphonMessageReceiver alloc]
+           initForName:next_uuid
+              protocol:SyphonMessagingProtocolCFMessage
+        allowedClasses:[NSSet setWithObject:[NSString class]]
+               handler:^(id, std::uint32_t) { dispatch_semaphore_signal(next_was_read); }];
+    REQUIRE(next != nil);
+
+    const QString name = unique("Busy");
+    SyphonSink sink;
+    REQUIRE(sink.start(name, QSize(640, 360)));
+    SyphonMessageSender* client = sender_to(announced(name)[SyphonServerDescriptionUUIDKey]);
+    [client send:[SlowMessage new] ofType:SyphonMessageTypeRemoveClientForInfo];
+    REQUIRE(came(reading_began));
+    sink.stop();
+    dispatch_semaphore_signal(reading_may_end);
+
+    SyphonMessageSender* other = sender_to(next_uuid);
+    [other send:@"next" ofType:SyphonMessageTypeRemoveClientForInfo];
+    CHECK(came(next_was_read));
+    CHECK(read_until_let);
+    [next invalidate];
 }
 
 TEST_CASE("A live Syphon destination is renamed without losing its clients",

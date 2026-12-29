@@ -49,8 +49,18 @@ if(APPLE)
         SOURCE_DIR ${CMAKE_BINARY_DIR}/_deps/syphon/Syphon
     )
     FetchContent_MakeAvailable(syphon)
+    # Syphon frees a receiver that is stopped while it reads a message. In this
+    # copy its port retains it until the message is read.
+    set(_receiver ${CMAKE_CURRENT_BINARY_DIR}/SyphonCFMessageReceiver.m)
+    file(READ ${syphon_SOURCE_DIR}/SyphonCFMessageReceiver.m _receiver_code)
+    string(REPLACE "(__bridge void *)(self),NULL,NULL,NULL}" "(__bridge void *)(self),CFRetain,CFRelease,NULL}"
+        _receiver_kept "${_receiver_code}")
+    if(_receiver_kept STREQUAL _receiver_code)
+        message(FATAL_ERROR "SyphonCFMessageReceiver.m has changed: see whether its port retains it now.")
+    endif()
+    file(CONFIGURE OUTPUT ${_receiver} CONTENT "${_receiver_kept}" @ONLY)
     add_library(seventhslide_syphon STATIC
-        ${syphon_SOURCE_DIR}/SyphonCFMessageReceiver.m
+        ${_receiver}
         ${syphon_SOURCE_DIR}/SyphonCFMessageSender.m
         ${syphon_SOURCE_DIR}/SyphonDispatch.c
         ${syphon_SOURCE_DIR}/SyphonMessageQueue.m
@@ -64,7 +74,8 @@ if(APPLE)
     # Built as its Xcode project does, and not held to our warnings.
     target_compile_options(seventhslide_syphon PRIVATE -w
         "$<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc;-include;${syphon_SOURCE_DIR}/Syphon_Prefix.pch>")
-    target_include_directories(seventhslide_syphon SYSTEM PUBLIC ${syphon_SOURCE_DIR}/..)
+    target_include_directories(seventhslide_syphon SYSTEM PUBLIC ${syphon_SOURCE_DIR}/..
+                                                          PRIVATE ${syphon_SOURCE_DIR})
     target_link_libraries(seventhslide_syphon PUBLIC "-framework Cocoa" "-framework IOSurface")
     set_target_properties(seventhslide_syphon PROPERTIES AUTOMOC OFF)
 endif()
