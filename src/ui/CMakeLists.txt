@@ -167,6 +167,7 @@ qt_add_qml_module(seventhslide_ui
         editors/slide/SlideSidebar.qml
         editors/slide/SidebarLyricLinesSection.qml
         editors/slide/SidebarChordsSection.qml
+        editors/slide/SidebarConditionRow.qml
         editors/slide/SidebarCuesSection.qml
         editors/slide/SidebarVersesSection.qml
         editors/slide/SidebarFillSection.qml

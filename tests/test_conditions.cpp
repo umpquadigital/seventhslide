@@ -37,18 +37,25 @@ using seventhslide::scene::document_from_build;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::element_text;
+using seventhslide::theme::compares_with_text;
 using seventhslide::theme::Comparison;
+using seventhslide::theme::comparisons_for;
 using seventhslide::theme::Condition;
+using seventhslide::theme::condition_values;
 using seventhslide::theme::conditions_from_json;
 using seventhslide::theme::conditions_met;
 using seventhslide::theme::conditions_to_json;
 using seventhslide::theme::Element;
 using seventhslide::theme::ElementBinding;
+using seventhslide::theme::ElementContext;
 using seventhslide::theme::make_element;
+using seventhslide::theme::new_condition;
 using seventhslide::theme::set_element_property;
 using seventhslide::theme::ShowConditions;
 using seventhslide::theme::SlideRule;
+using seventhslide::theme::value_kind;
 using seventhslide::theme::value_pool;
+using seventhslide::theme::ValueKind;
 using seventhslide::theme::when_song_shows_copyright;
 
 namespace {
@@ -249,22 +256,58 @@ TEST_CASE("Damaged conditions hide their element", "[theme][conditions]")
     CHECK(element_shows(stored.get<Element>(), 0, 1, values));
 }
 
-TEST_CASE("The sidebar's Only when is over an element's conditions", "[theme][conditions][properties]")
+TEST_CASE("The condition picker lists what each design's slides can differ in", "[theme][conditions]")
 {
-    auto el = make_element(ObjectType::Text, ElementBinding::Static, "te9", {1920, 1080});
-    const auto shown = [&el] { return element_property_values(el).at("show_when"); };
-    CHECK(shown() == "always");
-    REQUIRE(set_element_property(el, "show_when", "song_copyright"));
-    CHECK(el.conditions == when_song_shows_copyright());
-    CHECK(shown() == "song_copyright");
-    REQUIRE(set_element_property(el, "conditions", conditions_to_json(when("key", Comparison::Is, "G"))));
-    CHECK(shown() == "custom");
-    // Picking what it reads changes nothing.
-    REQUIRE(set_element_property(el, "show_when", "custom"));
-    CHECK(el.conditions == when("key", Comparison::Is, "G"));
-    REQUIRE(set_element_property(el, "show_when", "always"));
-    CHECK(el.conditions == ShowConditions{});
-    CHECK_FALSE(set_element_property(el, "show_when", "sometimes"));
+    const std::vector<std::string> song{
+        "current-verse", "current-verse-num", "current-verse-type", "current-verse-plays",
+        "next-verse", "next-verse-num", "next-verse-type",
+        "slide-num", "slide-count", "last-slide",
+        "song-title", "authors", "words-by", "music-by", "key", "capo", "meter", "topics",
+        "copyright", "shows-copyright", "ccli-number",
+        "songbooks", "songbook-number:Hymnal", "tune:Hymnal",
+    };
+    CHECK(condition_values(ElementContext::Song, {"Hymnal", "Odd {book}"}) == song);
+    CHECK(condition_values(ElementContext::Titles, {"Hymnal"}) == song);
+    CHECK(condition_values(ElementContext::Bible, {"Hymnal"})
+          == std::vector<std::string>{"current-verse", "current-verse-num", "next-verse", "next-verse-num",
+                                      "slide-num", "slide-count", "last-slide", "reference", "book",
+                                      "chapter", "verse-start", "verse-end", "version"});
+    CHECK(condition_values(ElementContext::Image, {})
+          == std::vector<std::string>{"slide-num", "slide-count", "last-slide", "media-title"});
+    CHECK(condition_values(ElementContext::Video, {}) == std::vector<std::string>{"media-title"});
+}
+
+TEST_CASE("A condition is added as one that can be read and met", "[theme][conditions]")
+{
+    const auto pool = value_pool({{"songbook-number:hymnal", "108"}, {"tune:hymnal", "Aurelia"}});
+    for (const auto ctx : seventhslide::theme::k_element_contexts) {
+        for (const auto& name : condition_values(ctx, {"Hymnal"})) {
+            INFO(name);
+            // A name nothing fills would never be met.
+            CHECK(pool.contains(seventhslide::layout::token_key(name)));
+            const auto made = new_condition(name);
+            CHECK(conditions_from_json(conditions_to_json({.list = {made}})) == ShowConditions{.list = {made}});
+            CHECK(std::ranges::count(comparisons_for(value_kind(name)), made.comparison) == 1);
+            CHECK(compares_with_text(made.comparison) == !made.to.empty());
+        }
+    }
+    CHECK(new_condition("current-verse") == Condition{"current-verse", Comparison::Is, "Verse 1"});
+    CHECK(new_condition("last-slide") == Condition{"last-slide", Comparison::NotEmpty, ""});
+    CHECK(value_kind("no-such") == ValueKind::Text);
+}
+
+TEST_CASE("Verse 1 is not Chorus 1, though both are numbered 1", "[scene][conditions]")
+{
+    auto in = song_input("v1 v2 c1");
+    auto design = th::design_of(in.outputs[0]);
+    th::add_element(design.song, box("te_verse", "verse", {.list = {new_condition("current-verse")}}));
+    th::add_element(design.song, box("te_number", "number", {.list = {new_condition("current-verse-num")}}));
+    th::use_design(in.outputs[0], design);
+    const auto with = [](const char* id) {
+        return [id](const SceneFrame& frame) { return th::object(frame, id) != nullptr; };
+    };
+    CHECK(slides_showing(in, with("te_verse")) == std::vector<int>{0});
+    CHECK(slides_showing(in, with("te_number")) == std::vector<int>{0, 2});
 }
 
 TEST_CASE("An element shows on the slides whose values meet its conditions", "[scene][conditions]")
