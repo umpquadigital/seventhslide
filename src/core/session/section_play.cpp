@@ -126,11 +126,7 @@ bool SectionPlay::land(Run& run, int row, int divider_row)
     }
     const bool begins = run.divider_id != *divider.item_id;
     if (run.actions == Actions::Run) {
-        const auto stack_id = session_.planned_stack_of(item);
-        if (begins) {
-            session_.before_landing(divider, stack_id);
-        }
-        session_.before_landing(item, stack_id);
+        session_.before_landing(begins ? &divider : nullptr, item, session_.planned_stack_of(item));
     }
     const auto slot = session_.select_service_item(row, false, Land::Section, Actions::Skip);
     if (!slot || session_.service_item_index_on(slot->stack_id) != row) {

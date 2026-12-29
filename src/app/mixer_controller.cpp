@@ -275,6 +275,16 @@ QString MixerController::setListen(const QString& kind, const QString& id, bool 
     return change_strip(kind, id, [listen](library::ChannelMix& mix) { mix.listen = listen; });
 }
 
+QString MixerController::work(const model::MixerAction& action)
+{
+    using Work = model::MixerAction::Work;
+    const auto kind =
+        action.of == model::MixerAction::Of::Output ? QStringLiteral("output") : QStringLiteral("stack");
+    const auto id = QString::fromStdString(action.id);
+    return action.work == Work::Level ? setGainDb(kind, id, action.gain_db)
+                                      : setMuted(kind, id, action.work == Work::Mute);
+}
+
 double MixerController::faderDb(double position) const
 {
     return media::fader_db(position);

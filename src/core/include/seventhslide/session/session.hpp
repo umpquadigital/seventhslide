@@ -216,10 +216,22 @@ public:
     /// (``action_changes``) or play ``item`` itself; or the timer it names takes
     /// actions (``TimerBoard::takes_actions``). A divider is on no stack.
     [[nodiscard]] bool takes_action(const model::ServiceItem& item, const model::Action& action) const;
-    /// Do what ``item``'s actions do before anything goes live on ``own_stack``:
-    /// they freeze, so what an output or stack was showing is what it holds, and
-    /// settle what they are about to blank, so what lands keeps its own way in.
-    void before_landing(const model::ServiceItem& item, std::string_view own_stack);
+    /// Works the actions that change settings (``model::changes_settings``) as
+    /// the user would by hand. It must not throw. The landing it runs in holds
+    /// on to the rundown's rows and the stacks: the hook may edit a row in place
+    /// (``patch_service_item_data``), but must not replace either, open a
+    /// service, or have anything else go live.
+    using SettingsHook = std::function<void(const std::vector<model::Action>& actions)>;
+    void set_settings_hook(SettingsHook hook);
+    /// Do what ``item``'s actions do before anything goes live on ``own_stack``,
+    /// and first those of ``section``, the divider of the section it starts (null
+    /// for none), so the item's win. They freeze, so what an output or stack was
+    /// showing is what it holds, and settle what they are about to blank, so what
+    /// lands keeps its own way in. Then those that change settings go to the
+    /// hook, all in one call, or none when there are none.
+    void before_landing(const model::ServiceItem* section,
+                        const model::ServiceItem& item,
+                        std::string_view own_stack);
     /// Run the rest of ``item``'s actions, in order, once it is live, and
     /// return the items they played. Those that change ``own_stack``, where
     /// ``item`` or the one starting its section went live (empty: none did),
@@ -586,7 +598,7 @@ private:
     /// the service.
     [[nodiscard]] bool action_changes(const model::Action& action, std::string_view stack_id) const;
     /// Whether ``action`` runs as ``item`` goes live on ``own_stack``. An output
-    /// that is off is not blanked or frozen.
+    /// that is off is not blanked or frozen, and has no strip in the Audio Mixer.
     [[nodiscard]] bool action_runs(const model::ServiceItem& item, const model::Action& action,
                                    std::string_view own_stack) const;
 
@@ -613,6 +625,7 @@ private:
     std::vector<std::int64_t> sections_asked_;
     std::vector<model::TimerAction> timers_asked_;
     PlayerFor player_for_;
+    SettingsHook settings_hook_;
 
     /// By output id.
     std::map<std::string, OutputToggles, std::less<>> output_toggles_;

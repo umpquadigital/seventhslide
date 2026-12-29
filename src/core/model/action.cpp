@@ -51,6 +51,24 @@ std::optional<Action> read_action(const nlohmann::json& entry)
         }
         return MediaAction{work, std::move(stack), length};
     }
+    const auto* level = json::find(entry, "level");
+    const auto* mute = json::find(entry, "mute");
+    if (level != nullptr || mute != nullptr) {
+        const auto of = entry.contains("output") ? MixerAction::Of::Output : MixerAction::Of::Stack;
+        auto id = json::str_or(entry, of == MixerAction::Of::Output ? "output" : "stack");
+        // One thing, on one strip.
+        if (entry.size() != 2 || id.empty()) {
+            return std::nullopt;
+        }
+        if (mute != nullptr && mute->is_boolean()) {
+            return MixerAction{mute->get<bool>() ? MixerAction::Work::Mute : MixerAction::Work::Unmute, of,
+                               std::move(id)};
+        }
+        if (level != nullptr && level->is_number() && level_fits(level->get<double>())) {
+            return MixerAction{MixerAction::Work::Level, of, std::move(id), level->get<double>()};
+        }
+        return std::nullopt;
+    }
     if (const auto* text = json::find(entry, "message"); text != nullptr && text->is_string()) {
         if (auto message = text->get<std::string>(); message_fits(message)) {
             return MessageAction{std::move(message)};
@@ -65,6 +83,11 @@ bool message_fits(std::string_view text)
 {
     const auto line = QString::fromUtf8(text);
     return line.size() <= k_longest_message && line == line.simplified();
+}
+
+bool changes_settings(const Action& action)
+{
+    return std::holds_alternative<MixerAction>(action);
 }
 
 std::vector<Action> actions_of(const ServiceItem& item)
@@ -115,6 +138,14 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
             nlohmann::json entry{{util::name_of(k_media_works, media->work), media->stack_id}};
             if (takes_seconds(media->work)) {
                 entry["seconds"] = media->seconds;
+            }
+            list.push_back(std::move(entry));
+        } else if (const auto* mixer = std::get_if<MixerAction>(&action)) {
+            nlohmann::json entry{{mixer->of == MixerAction::Of::Output ? "output" : "stack", mixer->id}};
+            if (mixer->work == MixerAction::Work::Level) {
+                entry["level"] = mixer->gain_db;
+            } else {
+                entry["mute"] = mixer->work == MixerAction::Work::Mute;
             }
             list.push_back(std::move(entry));
         }
