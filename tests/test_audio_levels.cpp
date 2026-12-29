@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace media = seventhslide::media;
 using Catch::Approx;
@@ -78,4 +79,22 @@ TEST_CASE("A strip's readout", "[media][audio]")
     REQUIRE(media::format_gain_db(-k_inf) == "−∞ dB");
     REQUIRE(media::format_gain_db(-120.0) == "−∞ dB");
     REQUIRE(media::format_gain_db(5.0) == "0.0 dB");
+}
+
+TEST_CASE("A level is typed as its readout has it, and none is louder than 0 dB", "[media][audio]")
+{
+    for (const auto& [text, db] : {std::pair{"-12", -12.0}, {" -12.5 ", -12.5}, {"−12.5 dB", -12.5}, {"-6DB", -6.0},
+                                   {"0", 0.0}, {"-0.0 dB", 0.0}, {"-12.46", -12.5}, {"-96", -96.0}, {"-200", -96.0},
+                                   {"-inf", -96.0}, {"−∞ dB", -96.0}}) {
+        INFO(text);
+        const auto level = media::parse_gain_db(text);
+        REQUIRE(level);
+        CHECK(*level == db);
+        CHECK_FALSE((db == 0.0 && std::signbit(*level)));
+        CHECK(media::parse_gain_db(media::format_gain_db(*level)) == level);
+    }
+    for (const char* text : {"", "dB", "-", "6", "0.1", "nan", "inf", "∞", "loud", "-12 -6", "-12,5"}) {
+        INFO(text);
+        CHECK_FALSE(media::parse_gain_db(text));
+    }
 }

@@ -1159,6 +1159,32 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     call(dialog, "submit");
     CHECK(kept() == Actions{MediaAction{MediaWork::Pause, stack}});
 
+    // So is a level, which only one that sets it has.
+    using Strip = seventhslide::model::MixerAction;
+    const auto strip = QStringLiteral("stack:") + QString::fromStdString(stack);
+    open();
+    choose("mixer", "level", strip);
+    CHECK_FALSE(can_save());
+    auto* level = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionLevel")));
+    call(level, "focusInput");
+    type("6");
+    CHECK_FALSE(can_save());
+    call(level, "selectAll");
+    type("-12");
+    CHECK(can_save());
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    CHECK(kept() == Actions{Strip{Strip::Work::Level, Strip::Of::Stack, stack, -12.0}});
+    open();
+    CHECK(level->property("text").toString() == QStringLiteral("−12.0 dB"));
+    call(dialog, "submit");
+    CHECK(kept() == Actions{Strip{Strip::Work::Level, Strip::Of::Stack, stack, -12.0}});
+    open();
+    call(dialog, "chooseKind", 0, QStringLiteral("mute"));
+    CHECK_FALSE(level->isVisible());
+    call(dialog, "chooseTarget", 0, QStringLiteral("output:") + first_output_id(facade));
+    call(dialog, "submit");
+    CHECK(kept() == Actions{Strip{Strip::Work::Mute, Strip::Of::Output, first_output_id(facade).toStdString()}});
+
     // An item's own stack is not one it can freeze: chosen to blank, it goes.
     REQUIRE(add_song(*show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));
     const auto own = QString::fromStdString(stack);
@@ -1174,6 +1200,9 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     choose("media", "play_media", {});
     auto* targets = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionTarget")));
     CHECK_FALSE(values_of(targets->property("options").toList(), "value").contains(own));
+    // But one whose level it can set.
+    choose("mixer", "mute", {});
+    CHECK(values_of(targets->property("options").toList(), "value").contains(strip));
     call(dialog, "close");
 
     open();

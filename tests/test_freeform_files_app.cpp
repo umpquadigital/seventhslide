@@ -419,6 +419,7 @@ TEST_CASE("A viewer's library takes no import, and a file that is not one is ref
 TEST_CASE("A service's package carries every row, and imports as a service", "[freeform-files][app]")
 {
     using Of = model::DisplayAction::Of;
+    using Strip = model::MixerAction;
     const seventhslide::test::TempDir out;
     MediaFacade from;
     from.set_outputs({output(from, "src-main", "Main", 1920, 1080)});
@@ -480,7 +481,12 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                   model::DisplayAction{.of = Of::Stack, .id = "lyrics"},
                                   model::MessageAction{"Please stand"},
                                   model::MediaAction{model::MediaWork::Seek, std::string(model::k_default_stack_id), 90},
-                                  model::MediaAction{model::MediaWork::Play, "lyrics"}});
+                                  model::MediaAction{model::MediaWork::Play, "lyrics"},
+                                  model::MixerAction{Strip::Work::Level, Strip::Of::Output, "src-main", -12.5},
+                                  model::MixerAction{Strip::Work::Mute, Strip::Of::Output, "gone"},
+                                  model::MixerAction{Strip::Work::Mute, Strip::Of::Stack, "lyrics"},
+                                  model::MixerAction{Strip::Work::Unmute, Strip::Of::Stack,
+                                                     std::string(model::k_default_stack_id)}});
         services->replace_item_data(song_row, item.data);
         // The divider's are the same, for its header alone.
         auto actions = model::actions_of(item);
@@ -513,7 +519,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
         namespace ex = seventhslide::exchange;
-        REQUIRE(rows[0].actions.size() == 13);
+        REQUIRE(rows[0].actions.size() == 17);
         CHECK(rows[0].actions[0] == ex::RowAction{ex::RowPlay{4}});
         CHECK(std::get<ex::RowClear>(rows[0].actions[1]).stack_id == model::k_default_stack_id);
         CHECK(rows[0].actions[3] == ex::RowAction{ex::RowTimer{model::TimerWork::Start, "Sermon", true}});
@@ -587,7 +593,10 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                         model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
                                         model::MessageAction{"Please stand"},
                                         model::MediaAction{model::MediaWork::Seek,
-                                                           std::string(model::k_default_stack_id), 90}});
+                                                           std::string(model::k_default_stack_id), 90},
+                                        model::MixerAction{Strip::Work::Level, Strip::Of::Output, "dst-hd", -12.5},
+                                        model::MixerAction{Strip::Work::Unmute, Strip::Of::Stack,
+                                                           std::string(model::k_default_stack_id)}});
     auto header = model::actions_of(rows[0]);
     for (auto& action : header) {
         action.header_only = true;

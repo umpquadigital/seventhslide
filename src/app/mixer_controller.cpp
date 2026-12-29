@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -283,6 +284,16 @@ QString MixerController::work(const model::MixerAction& action)
     const auto id = QString::fromStdString(action.id);
     return action.work == Work::Level ? setGainDb(kind, id, action.gain_db)
                                       : setMuted(kind, id, action.work == Work::Mute);
+}
+
+QString MixerController::levelText(double db) const
+{
+    return QString::fromStdString(media::format_gain_db(db));
+}
+
+double MixerController::parseLevel(const QString& text) const
+{
+    return media::parse_gain_db(text.toStdString()).value_or(std::numeric_limits<double>::quiet_NaN());
 }
 
 double MixerController::faderDb(double position) const

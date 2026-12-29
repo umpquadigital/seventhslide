@@ -191,8 +191,17 @@ struct RowMedia {
     [[nodiscard]] bool operator==(const RowMedia&) const = default;
 };
 
+/// Works a strip of the Audio Mixer, named as ``RowDisplay`` names it.
+struct RowMixer {
+    model::MixerAction action;
+    std::string stack_name;
+
+    [[nodiscard]] bool operator==(const RowMixer&) const = default;
+};
+
 /// One of a row's actions (``model::Action``).
-struct RowAction : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction, RowMedia> {
+struct RowAction
+    : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction, RowMedia, RowMixer> {
     using variant::variant;
 
     /// As ``model::Action``'s.

@@ -1,5 +1,6 @@
 #include "seventhslide/exchange/bundle.hpp"
 
+#include "seventhslide/media/audio_levels.hpp"
 #include "seventhslide/model/audio_fades.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
@@ -69,6 +70,17 @@ public:
             return lo;
         }
         return v->get<int>();
+    }
+
+    double decimal(const char* key, double lo, double hi)
+    {
+        const json* v = find(key);
+        const double value = v != nullptr && v->is_number() ? v->get<double>() : hi + 1.0;
+        if (!(value >= lo && value <= hi)) {
+            ok_ = false;
+            return lo;
+        }
+        return value;
     }
 
     std::uint64_t size(const char* key)
@@ -471,6 +483,18 @@ json to_json(const Rundown& r)
                 if (model::takes_seconds(work)) {
                     out["seconds"] = seconds;
                 }
+            } else if (const auto* mixer = std::get_if<RowMixer>(&action)) {
+                const auto& [work, of, id, gain_db] = mixer->action;
+                if (work == model::MixerAction::Work::Level) {
+                    out["level"] = gain_db;
+                } else {
+                    out["mute"] = work == model::MixerAction::Work::Mute;
+                }
+                if (of == model::MixerAction::Of::Output) {
+                    out["output"] = id;
+                } else {
+                    out["stack"] = {{"id", id}, {"name", mixer->stack_name}};
+                }
             }
             if (action.header_only) {
                 out["header_only"] = true;
@@ -645,6 +669,25 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                 }
                 if (model::seconds_fit(works->value, media.action.seconds)) {
                     row.actions.emplace_back(std::move(media));
+                }
+            } else if (v.contains("level") || v.contains("mute")) {
+                using Work = model::MixerAction::Work;
+                RowMixer mixer;
+                if (v.contains("level")) {
+                    mixer.action.gain_db = a.decimal("level", media::k_fader_floor_db, 0.0);
+                } else {
+                    mixer.action.work = a.flag("mute") ? Work::Mute : Work::Unmute;
+                }
+                const json* one = a.object("stack");
+                if (one != nullptr) {
+                    read_stack(*one, mixer.action.id, mixer.stack_name);
+                } else {
+                    mixer.action.of = model::MixerAction::Of::Output;
+                    mixer.action.id = a.text("output", false, 200);
+                }
+                // One thing, on one strip, as where it is stored.
+                if (v.size() - v.count("header_only") == 2 && (one != nullptr || !mixer.action.id.empty())) {
+                    row.actions.emplace_back(std::move(mixer));
                 }
             } else {
                 for (const auto& [work, name] : model::k_timer_works) {

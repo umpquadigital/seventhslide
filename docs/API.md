@@ -79,7 +79,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 |---|---|---|
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service, starting timers, stage messages |
-| `rundown` | Edit services and timers | Changing services and their items, and timers |
+| `rundown` | Edit services and timers | Changing services and their items, and timers. An item's actions can change sound levels when it plays |
 | `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, renaming, moving and deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
@@ -770,8 +770,10 @@ Scope: `rundown`
 | `actions[].resetTimer?` | string | The id of the timer to reset. |
 | `actions[].blank?` | bool | true to blank, false to lift it: the `output` or `stack` named, or every output that is on, except those that ignore a global blank. |
 | `actions[].freeze?` | bool | The same, to freeze. |
-| `actions[].output?` | string | The id of the output to blank or freeze. |
-| `actions[].stack?` | string | The id of the stack to blank or freeze. |
+| `actions[].gainDb?` | number | The level to set in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence. It stays set. |
+| `actions[].mute?` | bool | true to mute the `output` or `stack` named, false to unmute it. |
+| `actions[].output?` | string | The id of the output to blank, freeze, mute or set the level of. |
+| `actions[].stack?` | string | The id of the stack to blank, freeze, mute or set the level of. |
 | `actions[].sendMessage?` | string | The stage message to put up, at most 500 characters. |
 | `actions[].clearMessage?` | bool | true to take the stage message down. |
 | `actions[].playMedia?` | string | The id of the stack whose video or audio to play. |
@@ -788,7 +790,8 @@ Each `rundown.add...` returns the ids it made, as `{"items": ["<id>"]}`. A
 folder of anything but images makes one item for each thing in it.
 
 An item's actions run each time it goes live. They can't play an item on its own
-stack, or clear or freeze that stack.
+stack, or clear or freeze that stack. A level or mute they set is set before the
+item goes live, and stays as if set by hand.
 
 A divider's actions run when its section starts: its header is double-clicked in
 the app, it is played as a whole or gone on to (`playNext`), or an item in it
@@ -980,8 +983,10 @@ The open service and its items.
 | `items[].actions[].resetTimer` | string or null | The id of the timer it resets. |
 | `items[].actions[].blank` | bool or null | It blanks (true) or lifts a blank (false): every output, or the one `output` or `stack` names. |
 | `items[].actions[].freeze` | bool or null | The same, for a freeze. |
-| `items[].actions[].output` | string or null | The id of the output it blanks or freezes. |
-| `items[].actions[].stack` | string or null | The id of the stack it blanks or freezes. |
+| `items[].actions[].gainDb` | number or null | The level it sets in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence. |
+| `items[].actions[].mute` | bool or null | It mutes (true) or unmutes (false) the `output` or `stack` named. |
+| `items[].actions[].output` | string or null | The id of the output it blanks, freezes, mutes or sets the level of. |
+| `items[].actions[].stack` | string or null | The id of the stack it blanks, freezes, mutes or sets the level of. |
 | `items[].actions[].sendMessage` | string or null | The stage message it puts up. |
 | `items[].actions[].clearMessage` | bool or null | true when it takes the stage message down. |
 | `items[].actions[].playMedia` | string or null | The id of the stack whose video or audio it plays. |

@@ -1,5 +1,8 @@
 #include "seventhslide/media/audio_levels.hpp"
 
+#include <QString>
+#include <QUtf8StringView>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -80,6 +83,22 @@ std::string format_gain_db(double db)
     char buf[24];
     std::snprintf(buf, sizeof(buf), "%.1f dB", std::abs(tenths));
     return tenths > 0.0 ? "−" + std::string(buf) : std::string(buf);
+}
+
+std::optional<double> parse_gain_db(std::string_view text)
+{
+    auto typed = QString::fromUtf8(text).trimmed();
+    if (typed.endsWith(QLatin1String("db"), Qt::CaseInsensitive)) {
+        typed.chop(2);
+    }
+    typed.replace(QChar(u'−'), QChar(u'-')).replace(QChar(u'∞'), QLatin1String("inf"));
+    bool number = false;
+    const double db = typed.trimmed().toDouble(&number);
+    if (!number || !(db <= 0.0)) {
+        return std::nullopt;
+    }
+    // Adding 0 turns -0 into 0.
+    return std::max(std::round(db * 10.0) / 10.0, k_fader_floor_db) + 0.0;
 }
 
 } // namespace seventhslide::media

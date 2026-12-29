@@ -3159,7 +3159,8 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
                               {"freeze", nullptr}, {"output", nullptr}, {"stack", nullptr},
                               {"sendMessage", nullptr}, {"clearMessage", nullptr}, {"playMedia", nullptr},
                               {"pauseMedia", nullptr}, {"restartMedia", nullptr}, {"seekMedia", nullptr},
-                              {"skipMedia", nullptr}, {"seconds", nullptr}, {"headerOnly", nullptr}};
+                              {"skipMedia", nullptr}, {"seconds", nullptr}, {"gainDb", nullptr},
+                              {"mute", nullptr}, {"headerOnly", nullptr}};
         action[kind] = id;
         return action;
     };
@@ -3335,6 +3336,69 @@ TEST_CASE("Bridge: an item's actions work a stack's media", "[app][remote][bridg
     REQUIRE(session.find_stack(lower)->program.is_playing());
     REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
     CHECK_FALSE(session.find_stack(lower)->program.is_playing());
+}
+
+TEST_CASE("Bridge: an item's actions set a level, mute and unmute", "[app][remote][bridge][actions]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    const std::string own = fx.facade.library_show().session().focused_stack_id();
+    const std::string output = fx.facade.library_show().session().outputs().front().id;
+    const auto act = [&](const nlohmann::json& action) {
+        return fx.bridge.invoke(Command::RundownSetActions,
+                                {{"item", grace}, {"actions", nlohmann::json::array({action})}});
+    };
+    const auto listed = [&] { return fx.items()[0]["actions"]; };
+
+    // Above 0 dB is 0 dB, as where a level is set at once.
+    REQUIRE(fx.run(Command::RundownSetActions,
+                   {{"item", grace},
+                    {"actions", {{{"gainDb", 6}, {"stack", lower}}, {{"gainDb", -12.5}, {"stack", own}},
+                                 {{"gainDb", -200}, {"output", output}}, {{"mute", true}, {"output", output}},
+                                 {{"mute", false}, {"stack", lower}}}}}));
+    const auto kept = listed();
+    REQUIRE(kept.size() == 5);
+    CHECK(kept[0]["gainDb"] == 0.0);
+    CHECK(kept[0]["stack"] == lower);
+    CHECK(kept[0]["output"] == nullptr);
+    CHECK(kept[0]["mute"] == nullptr);
+    CHECK(kept[1]["gainDb"] == -12.5);
+    CHECK(kept[2]["gainDb"] == -96.0);
+    CHECK(kept[2]["output"] == output);
+    CHECK(kept[3]["mute"] == true);
+    CHECK(kept[3]["gainDb"] == nullptr);
+    CHECK(kept[4]["mute"] == false);
+    // As it lists them, it takes them back.
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", kept}}));
+    CHECK(listed() == kept);
+
+    // Each for its own reason, and not as something that is gone.
+    const auto refused = [&](const nlohmann::json& action, const std::string& why) {
+        INFO(action.dump());
+        const auto result = act(action);
+        CHECK_FALSE(result.ok);
+        CHECK(result.code == ErrorCode::Refused);
+        INFO(result.error);
+        CHECK(result.error.find(why) != std::string::npos);
+    };
+    refused({{"gainDb", -6}}, "with gainDb and mute");
+    refused({{"mute", true}}, "with gainDb and mute");
+    refused({{"gainDb", "-6"}, {"stack", lower}}, "0 dB or lower");
+    refused({{"gainDb", -6}, {"stack", lower}, {"output", output}}, "only one of them");
+    refused({{"gainDb", -6}, {"mute", true}, {"stack", lower}}, "does one thing");
+    refused({{"mute", true}, {"blank", true}, {"stack", lower}}, "does one thing");
+    refused({{"mute", true}, {"stack", lower}, {"seconds", 5}}, "seekMedia");
+    for (const char* of : {"output", "stack"}) {
+        CHECK(act({{"gainDb", -6}, {of, "gone"}}).code == ErrorCode::NotFound);
+    }
+    CHECK(listed() == kept);
+
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    const auto mixer = fx.bridge.section(Section::Mixer);
+    CHECK(mixer["stacks"][own]["gainDb"] == -12.5);
+    CHECK(mixer["outputs"][output]["gainDb"] == -96.0);
+    CHECK(mixer["outputs"][output]["muted"] == true);
 }
 
 TEST_CASE("Bridge: a command that names a stack works it without moving any tab",
@@ -4605,7 +4669,8 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
                                  {{"freeze", false}, {"output", fx.facade.library_show().session().outputs().front().id}},
                                  {{"sendMessage", "Welcome"}}, {{"clearMessage", true}},
                                  {{"playMedia", lower}}, {{"pauseMedia", lower}}, {{"restartMedia", lower}},
-                                 {{"seekMedia", lower}, {"seconds", 5}}, {{"skipMedia", lower}, {"seconds", 5}}}}}));
+                                 {{"seekMedia", lower}, {"seconds", 5}}, {{"skipMedia", lower}, {"seconds", 5}},
+                                 {{"gainDb", -6}, {"stack", lower}}, {{"mute", true}, {"stack", lower}}}}}));
     const auto section = fx.bridge.answer(Command::RundownAddDivider, {{"title", "Sermon"}})["items"][0];
     REQUIRE(fx.run(Command::RundownSetActions,
                    {{"item", section}, {"actions", {{{"clearMessage", true}, {"headerOnly", true}}}}}));

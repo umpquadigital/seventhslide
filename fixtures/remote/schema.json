@@ -2696,13 +2696,25 @@
               "type": "bool"
             },
             {
-              "description": "The id of the output to blank or freeze.",
+              "description": "The level to set in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence. It stays set.",
+              "name": "gainDb",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "description": "true to mute the `output` or `stack` named, false to unmute it.",
+              "name": "mute",
+              "required": false,
+              "type": "bool"
+            },
+            {
+              "description": "The id of the output to blank, freeze, mute or set the level of.",
               "name": "output",
               "required": false,
               "type": "string"
             },
             {
-              "description": "The id of the stack to blank or freeze.",
+              "description": "The id of the stack to blank, freeze, mute or set the level of.",
               "name": "stack",
               "required": false,
               "type": "string"
@@ -3556,13 +3568,25 @@
                   "type": "bool"
                 },
                 {
-                  "description": "The id of the output it blanks or freezes.",
+                  "description": "The level it sets in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence.",
+                  "name": "gainDb",
+                  "nullable": true,
+                  "type": "number"
+                },
+                {
+                  "description": "It mutes (true) or unmutes (false) the `output` or `stack` named.",
+                  "name": "mute",
+                  "nullable": true,
+                  "type": "bool"
+                },
+                {
+                  "description": "The id of the output it blanks, freezes, mutes or sets the level of.",
                   "name": "output",
                   "nullable": true,
                   "type": "string"
                 },
                 {
-                  "description": "The id of the stack it blanks or freezes.",
+                  "description": "The id of the stack it blanks, freezes, mutes or sets the level of.",
                   "name": "stack",
                   "nullable": true,
                   "type": "string"

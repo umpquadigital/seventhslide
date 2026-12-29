@@ -168,6 +168,10 @@ public:
     /// - "media": ``model::k_media_works`` and "skip_forward" and "skip_back" for
     ///   a skip; ``stacks``, but the row's ``own``. One that goes to a time or
     ///   skips has its ``seconds`` too, 0 or more
+    /// - "mixer": "level", with its ``gainDb`` too, "mute" and "unmute";
+    ///   ``strips`` (``[{id, name, icon, ofOutput}]``), the stacks' and then the
+    ///   outputs': ids start ``stack:`` or ``output:``, as a stack and an output
+    ///   can share one
     Q_INVOKABLE [[nodiscard]] QVariantMap itemActions(qint64 item_id) const;
     /// Give row ``item_id`` ``actions``, as ``itemActions`` lists them.
     /// Empty return = ok.

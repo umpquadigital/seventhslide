@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <exception>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -90,6 +91,41 @@ std::optional<model::MediaAction> media_action(std::string_view type, std::strin
     }
     return model::MediaAction{*work, target.toStdString(),
                               !model::takes_seconds(*work) ? 0 : back ? -seconds : seconds};
+}
+
+/// The type of action that works the Audio Mixer, its kinds, and what a strip's
+/// id starts with.
+constexpr std::string_view k_mixer_type = "mixer";
+constexpr util::Named<model::MixerAction::Work> k_mixer_kinds[] = {
+    {model::MixerAction::Work::Level, "level"},
+    {model::MixerAction::Work::Mute, "mute"},
+    {model::MixerAction::Work::Unmute, "unmute"},
+};
+constexpr QLatin1StringView k_stack_strip("stack:");
+constexpr QLatin1StringView k_output_strip("output:");
+
+QString strip_id(model::MixerAction::Of of, const std::string& id)
+{
+    return (of == model::MixerAction::Of::Output ? k_output_strip : k_stack_strip) + QString::fromStdString(id);
+}
+
+/// The action these name; none when it works no strip. A ``gain`` that is no
+/// number is no level.
+std::optional<model::MixerAction> mixer_action(std::string_view type, std::string_view kind, const QString& target,
+                                               const QVariant& gain)
+{
+    using Of = model::MixerAction::Of;
+    using Work = model::MixerAction::Work;
+    const auto work = type == k_mixer_type ? util::find_value(k_mixer_kinds, kind) : std::nullopt;
+    if (!work) {
+        return std::nullopt;
+    }
+    const auto id = target.sliced(target.indexOf(u':') + 1).toStdString();
+    const bool number = gain.typeId() == QMetaType::Double || gain.typeId() == QMetaType::Int;
+    return model::MixerAction{*work, target.startsWith(k_output_strip) ? Of::Output : Of::Stack, id,
+                              *work != Work::Level ? 0.0
+                              : number             ? gain.toDouble()
+                                                   : std::numeric_limits<double>::quiet_NaN()};
 }
 
 std::string_view display_kind(const model::DisplayAction& action)
@@ -758,8 +794,16 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
                                    {QStringLiteral("title"), QString::fromStdString(item.title())},
                                    {QStringLiteral("itemType"), QString::fromStdString(item.item_type)}});
     }
+    QVariantList strips;
+    const auto add_strip = [&strips](model::MixerAction::Of of, const auto& one) {
+        strips.push_back(QVariantMap{{QStringLiteral("id"), strip_id(of, one.id)},
+                                     {QStringLiteral("name"), QString::fromStdString(one.name)},
+                                     {QStringLiteral("icon"), QString::fromStdString(one.icon)},
+                                     {QStringLiteral("ofOutput"), of == model::MixerAction::Of::Output}});
+    };
     QVariantList stacks;
     for (const auto& stack : session_.stack_defs()) {
+        add_strip(model::MixerAction::Of::Stack, stack);
         stacks.push_back(QVariantMap{
             {QStringLiteral("id"), QString::fromStdString(stack.id)},
             {QStringLiteral("name"), QString::fromStdString(stack.name)},
@@ -768,6 +812,7 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
     }
     QVariantList outputs;
     for (const auto& oc : session_.outputs()) {
+        add_strip(model::MixerAction::Of::Output, oc);
         outputs.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(oc.id)},
                                       {QStringLiteral("name"), QString::fromStdString(oc.name)},
                                       {QStringLiteral("icon"), QString::fromStdString(oc.icon)}});
@@ -818,6 +863,13 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
                 listed[QStringLiteral("seconds")] = std::abs(media->seconds);
                 actions.back() = listed;
             }
+        } else if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
+            list(k_mixer_type, util::name_of(k_mixer_kinds, mixer->work), strip_id(mixer->of, mixer->id));
+            if (mixer->work == model::MixerAction::Work::Level) {
+                auto listed = actions.back().toMap();
+                listed[QStringLiteral("gainDb")] = mixer->gain_db;
+                actions.back() = listed;
+            }
         }
     }
     return {{QStringLiteral("actions"), actions},
@@ -825,6 +877,7 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
             {QStringLiteral("rows"), rows},
             {QStringLiteral("stacks"), stacks},
             {QStringLiteral("outputs"), outputs},
+            {QStringLiteral("strips"), strips},
             {QStringLiteral("timers"), timers}};
 }
 
@@ -845,6 +898,8 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
         } else if (const auto media =
                        media_action(type, kind, target, action.value(QStringLiteral("seconds")).toInt())) {
             kept.emplace_back(*media);
+        } else if (const auto mixer = mixer_action(type, kind, target, action.value(QStringLiteral("gainDb")))) {
+            kept.emplace_back(*mixer);
         } else if (type == k_message_type && kind == "send") {
             const auto text = target.simplified();
             if (text.isEmpty()) {
@@ -896,6 +951,10 @@ try {
             return media->work == model::MediaWork::Skip ? tr("Skip by 0:01 to 99:59:59.")
                                                          : tr("Go to a time up to 99:59:59.");
         }
+        const auto* mixer = std::get_if<model::MixerAction>(&action);
+        if (mixer != nullptr && !model::level_fits(mixer->gain_db)) {
+            return tr("Set a level of 0 dB or lower, such as −12 dB.");
+        }
         if (session_.takes_action(*item, action)) {
             continue;
         }
@@ -915,6 +974,9 @@ try {
             return session_.find_stack(media->stack_id) == nullptr
                        ? refusal::stack_gone()
                        : tr("An item's actions cannot work the media on its own stack.");
+        }
+        if (mixer != nullptr) {
+            return mixer->of == model::MixerAction::Of::Output ? refusal::output_gone() : refusal::stack_gone();
         }
         return tr("An item cannot play itself or another item on its stack, or clear that stack.");
     }

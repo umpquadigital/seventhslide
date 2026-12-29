@@ -500,21 +500,32 @@ private:
     /// ``display`` naming this library's output or stack; none when it has none.
     std::optional<model::DisplayAction> display_here(const exchange::RowDisplay& display) const
     {
+        using Of = model::DisplayAction::Of;
         auto action = display.action;
-        if (action.of == model::DisplayAction::Of::Output) {
-            const auto it = plan_.output_of.find(action.id);
-            if (it == plan_.output_of.end()) {
-                return std::nullopt;
-            }
-            action.id = it->second;
-        } else if (action.of == model::DisplayAction::Of::Stack) {
-            const auto* stack = stack_here(stacks_, action.id, display.stack_name);
-            if (stack == nullptr) {
-                return std::nullopt;
-            }
-            action.id = stack->id;
+        if (action.of == Of::All || name_here(action.id, action.of == Of::Output, display.stack_name)) {
+            return action;
         }
-        return action;
+        return std::nullopt;
+    }
+
+    /// Make ``id``, an output or else a stack of the package's, this library's;
+    /// false when it has none.
+    bool name_here(std::string& id, bool output, const std::string& stack_name) const
+    {
+        if (output) {
+            const auto it = plan_.output_of.find(id);
+            if (it == plan_.output_of.end()) {
+                return false;
+            }
+            id = it->second;
+            return true;
+        }
+        const auto* stack = stack_here(stacks_, id, stack_name);
+        if (stack == nullptr) {
+            return false;
+        }
+        id = stack->id;
+        return true;
     }
 
     TimerNames library_timers()
@@ -583,6 +594,11 @@ private:
                     if (const auto* stack = stack_here(stacks_, media->action.stack_id, media->stack_name)) {
                         actions.emplace_back(
                             model::MediaAction{media->action.work, stack->id, media->action.seconds});
+                    }
+                } else if (const auto* mixer = std::get_if<exchange::RowMixer>(&action)) {
+                    auto here = mixer->action;
+                    if (name_here(here.id, here.of == model::MixerAction::Of::Output, mixer->stack_name)) {
+                        actions.emplace_back(std::move(here));
                     }
                 }
                 if (actions.size() > had) {

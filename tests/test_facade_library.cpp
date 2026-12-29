@@ -26,6 +26,7 @@
 #include <QSqlQuery>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1177,6 +1178,12 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
         return one;
     };
 
+    const auto level = [&action](const QString& strip, const QVariant& gain) {
+        auto one = action("mixer", "level", strip);
+        one[QStringLiteral("gainDb")] = gain;
+        return one;
+    };
+
     // A song's: neither itself nor an item or section on its stack, by the
     // numbers the rundown shows.
     const auto offered = rundown.itemActions(ids[1]);
@@ -1193,6 +1200,12 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     CHECK(rundown.itemActions(-1).isEmpty());
 
     const auto output = QString::fromStdString(show.session().outputs().front().id);
+    const auto stack_strip = [](const QString& id) { return QStringLiteral("stack:") + id; };
+    const auto output_strip = QStringLiteral("output:") + output;
+    // Its own stack's strip too.
+    CHECK(column(offered, "strips", "id") == QStringList{stack_strip(main), stack_strip(lobby), output_strip});
+    CHECK(column(offered, "strips", "ofOutput")
+          == QStringList{QStringLiteral("false"), QStringLiteral("false"), QStringLiteral("true")});
     const QVariantList actions{action("stack", "clear", lobby), action("item", "play", QString::number(ids[4])),
                                action("stack", "blank", main), action("stack", "freeze", lobby),
                                action("output", "unfreeze", output), action("all", "unblank", {}),
@@ -1200,10 +1213,12 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
                                action("message", "clear", {}), action("media", "pause_media", lobby),
                                at(action("media", "seek_media", lobby), 0),
                                at(action("media", "skip_forward", lobby), 90),
-                               at(action("media", "skip_back", lobby), 10)};
+                               at(action("media", "skip_back", lobby), 10),
+                               level(stack_strip(main), -12.5), action("mixer", "mute", output_strip),
+                               action("mixer", "unmute", stack_strip(lobby))};
     REQUIRE(rundown.setItemActions(ids[1], actions).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
-    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 12);
+    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 15);
 
     // One that cannot be had is refused, and the rest with it.
     CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("item", "play", QString::number(ids[2]))}).isEmpty());
@@ -1219,6 +1234,18 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("stack", "pause_media", lobby)}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], {at(action("media", "seek_media", lobby), -1)}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], {at(action("media", "skip_back", lobby), 0)}).isEmpty());
+    // A level left out or not a number is never read as 0 dB, the loudest.
+    const auto no_level = rundown.setItemActions(ids[1], {action("mixer", "level", stack_strip(main))});
+    CHECK(no_level.contains(QStringLiteral("0 dB or lower")));
+    for (const QVariant& gain : {QVariant(0.1), QVariant(-96.1), QVariant(std::nan("")), QVariant(QStringLiteral("-6")),
+                                 QVariant(QStringLiteral("loud"))}) {
+        CHECK(rundown.setItemActions(ids[1], {level(stack_strip(main), gain)}) == no_level);
+    }
+    CHECK(rundown.setItemActions(ids[1], {level(QStringLiteral("stack:gone"), -6)}).contains(QStringLiteral("stack")));
+    CHECK(rundown.setItemActions(ids[1], {level(QStringLiteral("output:") + main, -6)})
+              .contains(QStringLiteral("output")));
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("mixer", "mute", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("mixer", "louder", stack_strip(main))}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("stack", "clear", lobby))).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
 
@@ -1256,7 +1283,8 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     // Moved to the Lobby, the song can no longer clear it, freeze it, work its media or play what is on it.
     REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList()
-          == QVariantList{actions[2], actions[4], actions[5], actions[6], actions[7]});
+          == QVariantList{actions[2], actions[4], actions[5], actions[6], actions[7], actions[12], actions[13],
+                          actions[14]});
 }
 
 TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][services]")

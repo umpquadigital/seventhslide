@@ -86,6 +86,10 @@ public:
     Q_INVOKABLE [[nodiscard]] QString setListen(const QString& kind, const QString& id, bool listen);
     /// Do ``action``, as setGainDb or setMuted would: why it refused, or "".
     [[nodiscard]] QString work(const model::MixerAction& action);
+    /// A level as its strip's readout has it: "−12.5 dB".
+    Q_INVOKABLE [[nodiscard]] QString levelText(double db) const;
+    /// ``text`` as a level in dB (``media::parse_gain_db``); NaN for none.
+    Q_INVOKABLE [[nodiscard]] double parseLevel(const QString& text) const;
     /// The fader's taper, for the view: the level at a position (0 to 1).
     Q_INVOKABLE [[nodiscard]] double faderDb(double position) const;
     /// Where ``db`` sits on the fader and on the meter, 0 to 1, for the marks
