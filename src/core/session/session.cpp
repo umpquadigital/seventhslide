@@ -10,6 +10,36 @@
 #include <utility>
 
 namespace seventhslide::session {
+namespace {
+
+/// Do ``action`` to the video or audio live in ``live``, if any.
+void work_media(StackRuntime& live, const model::MediaAction& action)
+{
+    const bool ended = live.media_ended();
+    switch (action.work) {
+    case model::MediaWork::Play:
+        (void)live.media_play();
+        break;
+    case model::MediaWork::Pause:
+        (void)live.media_pause();
+        break;
+    case model::MediaWork::Restart:
+        (void)live.media_restart();
+        break;
+    case model::MediaWork::Seek:
+        (void)live.media_seek(action.seconds);
+        break;
+    case model::MediaWork::Skip:
+        (void)live.media_skip(action.seconds);
+        break;
+    }
+    if (ended && model::takes_seconds(action.work)) {
+        // Moved from its end, a video would play on.
+        (void)live.media_pause();
+    }
+}
+
+} // namespace
 
 Session::Session(layout::ITextMeasurer& measurer)
     : measurer_(measurer)
@@ -184,6 +214,10 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
         if (find_stack(clear->stack_id) == nullptr) {
             return false;
         }
+    } else if (const auto* media = std::get_if<model::MediaAction>(&action)) {
+        if (find_stack(media->stack_id) == nullptr) {
+            return false;
+        }
     } else {
         const auto* played = find_service_item(std::get<model::PlayAction>(action).item_id);
         if (played == nullptr || played->item_id == item.item_id) {
@@ -205,6 +239,9 @@ bool Session::action_changes(const model::Action& action, std::string_view stack
     }
     if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
         return clear->stack_id == stack_id;
+    }
+    if (const auto* media = std::get_if<model::MediaAction>(&action)) {
+        return media->stack_id == stack_id;
     }
     const auto& played = *find_service_item(std::get<model::PlayAction>(action).item_id);
     if (played.item_type != model::k_item_type_divider) {
@@ -334,6 +371,10 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
         }
         if (const auto* message = std::get_if<model::MessageAction>(&action)) {
             set_message(message->text);
+            continue;
+        }
+        if (const auto* media = std::get_if<model::MediaAction>(&action)) {
+            work_media(find_stack(media->stack_id)->program, *media);
             continue;
         }
         const auto id = std::get<model::PlayAction>(action).item_id;

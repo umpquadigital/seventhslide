@@ -389,6 +389,13 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             listed_action["sendMessage"] = message ? or_null(message->text) : nlohmann::json();
             listed_action["clearMessage"] =
                 message && message->text.empty() ? nlohmann::json(true) : nlohmann::json();
+            const auto* media = std::get_if<model::MediaAction>(&action);
+            for (const auto& [name, work] : k_media_works_sent) {
+                listed_action[name] =
+                    media && media->work == work ? nlohmann::json(media->stack_id) : nlohmann::json();
+            }
+            listed_action["seconds"] =
+                media && model::takes_seconds(media->work) ? nlohmann::json(media->seconds) : nlohmann::json();
             listed_action["headerOnly"] =
                 row.item_type == model::k_item_type_divider ? nlohmann::json(action.header_only) : nlohmann::json();
             actions.push_back(std::move(listed_action));

@@ -579,6 +579,11 @@ private:
                     }
                 } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
                     actions.emplace_back(*message);
+                } else if (const auto* media = std::get_if<exchange::RowMedia>(&action)) {
+                    if (const auto* stack = stack_here(stacks_, media->action.stack_id, media->stack_name)) {
+                        actions.emplace_back(
+                            model::MediaAction{media->action.work, stack->id, media->action.seconds});
+                    }
                 }
                 if (actions.size() > had) {
                     actions.back().header_only = action.header_only;

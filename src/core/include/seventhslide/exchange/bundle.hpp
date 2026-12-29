@@ -184,8 +184,15 @@ struct RowDisplay {
     [[nodiscard]] bool operator==(const RowDisplay&) const = default;
 };
 
+struct RowMedia {
+    model::MediaAction action;
+    std::string stack_name;
+
+    [[nodiscard]] bool operator==(const RowMedia&) const = default;
+};
+
 /// One of a row's actions (``model::Action``).
-struct RowAction : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction> {
+struct RowAction : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction, RowMedia> {
     using variant::variant;
 
     /// As ``model::Action``'s.

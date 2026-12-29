@@ -47,13 +47,15 @@ public:
     /// Play to the end, as a file that does not loop stops there.
     void end() { ended_ = true; }
     [[nodiscard]] double position_sec() const override { return position; }
-    [[nodiscard]] double duration_sec() const override { return 0.0; }
+    [[nodiscard]] double duration_sec() const override { return duration; }
     [[nodiscard]] bool loop() const override { return loop_; }
 
     int pauses = 0;
     int unloads = 0;
     int restarts = 0;
     double position = 0.0;
+    /// Its length; 0 while it is not known.
+    double duration = 0.0;
 
 private:
     bool do_load(std::string_view, bool loop, double start_sec) override

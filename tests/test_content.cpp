@@ -248,6 +248,31 @@ TEST_CASE("A row's actions read back as they were set", "[model][actions]")
     CHECK(actions_of(item).empty());
 }
 
+TEST_CASE("Media actions read back as they were set, a time that cannot be passed over", "[model][actions]")
+{
+    using seventhslide::model::MediaAction;
+    using seventhslide::model::MediaWork;
+    constexpr int longest = seventhslide::model::k_longest_seek_s;
+    std::vector<seventhslide::model::Action> actions{
+        MediaAction{MediaWork::Play, "main"},         MediaAction{MediaWork::Pause, "main"},
+        MediaAction{MediaWork::Restart, "music"},     MediaAction{MediaWork::Seek, "main", 0},
+        MediaAction{MediaWork::Seek, "main", longest}, MediaAction{MediaWork::Skip, "main", 10},
+        MediaAction{MediaWork::Skip, "main", -longest}};
+    actions.back().header_only = true;
+    ServiceItem item{.item_type = "song"};
+    seventhslide::model::set_actions(item, actions);
+    CHECK(seventhslide::model::actions_of(item) == actions);
+    CHECK(item.data["actions"][1] == nlohmann::json{{"pause_media", "main"}});
+    CHECK(item.data["actions"][3] == nlohmann::json{{"seek_media", "main"}, {"seconds", 0}});
+
+    item.data["actions"] = nlohmann::json::parse(
+        R"([{"seek_media": "main"}, {"seek_media": "main", "seconds": -1}, {"seek_media": "main", "seconds": "9"},
+            {"seek_media": "main", "seconds": 360000}, {"skip_media": "main", "seconds": 0},
+            {"skip_media": "main", "seconds": -360000}, {"skip_media": "main", "seconds": 1e12},
+            {"play_media": "main", "seconds": 3}, {"play_media": ""}, {"play_media": 7}])");
+    CHECK(seventhslide::model::actions_of(item).empty());
+}
+
 TEST_CASE("Blank, freeze and message actions read back as they were set", "[model][actions]")
 {
     using seventhslide::model::Display;

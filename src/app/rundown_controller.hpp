@@ -165,11 +165,19 @@ public:
     /// - "all", every output: as "output"; no target
     /// - "timer": ``model::k_timer_works``; ``timers`` (``[{id, name, ofService}]``)
     /// - "message": "send", the target its text, and "clear"
+    /// - "media": ``model::k_media_works`` and "skip_forward" and "skip_back" for
+    ///   a skip; ``stacks``, but the row's ``own``. One that goes to a time or
+    ///   skips has its ``seconds`` too, 0 or more
     Q_INVOKABLE [[nodiscard]] QVariantMap itemActions(qint64 item_id) const;
     /// Give row ``item_id`` ``actions``, as ``itemActions`` lists them.
     /// Empty return = ok.
     Q_INVOKABLE QString setItemActions(qint64 item_id, const QVariantList& actions);
     QString set_item_actions(std::int64_t item_id, const std::vector<model::Action>& actions);
+    /// ``text`` as seconds, a time in a video or audio: "90", "1:30" or
+    /// "1:15:00". -1 for anything else.
+    Q_INVOKABLE [[nodiscard]] int parseMediaTime(const QString& text) const;
+    /// ``seconds`` as that reads: "1:30".
+    Q_INVOKABLE [[nodiscard]] QString mediaTimeText(int seconds) const;
 
 signals:
     void nameChanged();

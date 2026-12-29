@@ -763,7 +763,7 @@ Scope: `rundown`
 | `items` | string[] | Every item's id, in the new order. |
 | `stack` | string | The stack's id. Empty for the one its type plays on. |
 | `actions` | object[] | Its actions, in order, at most 100. Each does one thing. |
-| `actions[].play?` | string | The id of the item to play. A divider plays its section. |
+| `actions[].play?` | string | The id of the item to play. A divider plays its section, which starts after the other actions. |
 | `actions[].clear?` | string | The id of the stack to clear. |
 | `actions[].startTimer?` | string | The id of the timer to start. |
 | `actions[].pauseTimer?` | string | The id of the timer to pause. |
@@ -774,6 +774,12 @@ Scope: `rundown`
 | `actions[].stack?` | string | The id of the stack to blank or freeze. |
 | `actions[].sendMessage?` | string | The stage message to put up, at most 500 characters. |
 | `actions[].clearMessage?` | bool | true to take the stage message down. |
+| `actions[].playMedia?` | string | The id of the stack whose video or audio to play. |
+| `actions[].pauseMedia?` | string | The id of the stack whose video or audio to pause. |
+| `actions[].restartMedia?` | string | The id of the stack whose video or audio to play from its start. |
+| `actions[].seekMedia?` | string | The id of the stack whose video or audio to move to `seconds`. |
+| `actions[].skipMedia?` | string | The id of the stack whose video or audio to move by `seconds`. |
+| `actions[].seconds?` | int | Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back. |
 | `actions[].headerOnly?` | bool | A divider's only. true to run it when the section's header is used or the section is played, and not when an item starts the section. |
 
 <!-- end -->
@@ -966,7 +972,7 @@ The open service and its items.
 | `items[].live` | bool | It is live on the tab. |
 | `items[].cued` | bool | It is cued on the tab. |
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
-| `items[].actions` | object[] | What else happens when it is played, or its section starts, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day. |
+| `items[].actions` | object[] | What else happens when it is played, or its section starts, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears, freezes or works the media of the item's own stack, or its timer now counts to a time of day. |
 | `items[].actions[].play` | string or null | The id of the item it plays. A divider plays its section. |
 | `items[].actions[].clear` | string or null | The id of the stack it clears. |
 | `items[].actions[].startTimer` | string or null | The id of the timer it starts. |
@@ -978,6 +984,12 @@ The open service and its items.
 | `items[].actions[].stack` | string or null | The id of the stack it blanks or freezes. |
 | `items[].actions[].sendMessage` | string or null | The stage message it puts up. |
 | `items[].actions[].clearMessage` | bool or null | true when it takes the stage message down. |
+| `items[].actions[].playMedia` | string or null | The id of the stack whose video or audio it plays. |
+| `items[].actions[].pauseMedia` | string or null | The id of the stack whose video or audio it pauses. |
+| `items[].actions[].restartMedia` | string or null | The id of the stack whose video or audio it plays from its start. |
+| `items[].actions[].seekMedia` | string or null | The id of the stack whose video or audio it moves to `seconds`. |
+| `items[].actions[].skipMedia` | string or null | The id of the stack whose video or audio it moves by `seconds`. |
+| `items[].actions[].seconds` | int or null | Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back. |
 | `items[].actions[].headerOnly` | bool or null | An item that starts the section does not run it; null for an item that is not a divider. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |

@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <seventhslide/layout/text_measurer.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/model/transition.hpp>
@@ -678,6 +679,23 @@ TEST_CASE("What an action plays carries on where it already shows",
 
     REQUIRE(session.select_service_item(1, true, Land::Live));
     CHECK(lobby.build_id() == shown);
+}
+
+TEST_CASE("A cued item's media actions run at the take, on what is live and not what is cued",
+          "[session][preview][actions]")
+{
+    PreviewSession t;
+    auto& session = t.session;
+    ServiceItem notice{.item_id = 1, .item_type = "song", .data = {{"title", "Notice"}, {"lyrics", "One"}}};
+    seventhslide::model::set_actions(
+        notice, {seventhslide::model::MediaAction{seventhslide::model::MediaWork::Seek, t.lobby_id, 12}});
+    session.open_service(1, {}, {notice});
+    session.play_media(video("loop.mp4"), t.lobby_id, Land::Live);
+    REQUIRE(session.select_service_item(0));
+    const auto& lobby = *session.runtime({t.lobby_id});
+    CHECK(lobby.playback().position_sec == 0.0);
+    REQUIRE(session.transition(t.main_id));
+    CHECK(lobby.playback().position_sec == 12.0);
 }
 
 TEST_CASE("A stack's Program says when its video has played to its end",

@@ -378,6 +378,8 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
                     exchange::RowDisplay{*display, of_stack ? stack_name(display->id) : std::string()});
             } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
                 actions.emplace_back(*message);
+            } else if (const auto* media = std::get_if<model::MediaAction>(&action)) {
+                actions.emplace_back(exchange::RowMedia{*media, stack_name(media->stack_id)});
             }
             if (actions.size() > had) {
                 actions.back().header_only = action.header_only;

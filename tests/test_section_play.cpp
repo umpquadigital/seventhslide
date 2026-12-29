@@ -33,6 +33,8 @@
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::ClearAction;
+using seventhslide::model::MediaAction;
+using seventhslide::model::MediaWork;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::PlayAction;
 using seventhslide::model::Section;
@@ -547,6 +549,107 @@ TEST_CASE("In a section, an action plays a paused video though videos sent live 
     CHECK(show.on(show.lobby) == 2);
     CHECK(show.on(show.main) == 5);
     CHECK(program.playback().is_playing);
+}
+
+TEST_CASE("An item's actions work the video or audio on another stack", "[session][actions]")
+{
+    Show show;
+    show.open({song(1, 1)});
+    const auto act = [&show](MediaWork work, int seconds = 0) {
+        show.session.patch_service_item_data(1, with(song(1, 1), {MediaAction{work, show.music, seconds}}).data);
+        REQUIRE(show.session.select_service_item(0));
+    };
+    auto& live = show.session.find_stack(show.music)->program;
+    show.session.play_media({.kind = seventhslide::model::ContentKind::Audio, .data = {{"filename", "bed.wav"}}},
+                            show.music);
+    show.session.attach_players();
+    auto& sound = show.players.audio_of(live);
+    REQUIRE(sound.load("bed.wav", false));
+    sound.duration = 100;
+    sound.play();
+    sound.position = 30;
+
+    act(MediaWork::Pause);
+    CHECK_FALSE(sound.is_playing());
+    CHECK(sound.position == 30);
+    // Moved while it is paused, it stays paused.
+    act(MediaWork::Seek, 75);
+    CHECK(sound.position == 75);
+    act(MediaWork::Skip, -10);
+    CHECK(sound.position == 65);
+    CHECK_FALSE(sound.is_playing());
+    CHECK(live.playback().position_sec == 65);
+    act(MediaWork::Play);
+    CHECK(sound.is_playing());
+    CHECK(sound.position == 65);
+    act(MediaWork::Restart);
+    CHECK(sound.restarts == 1);
+
+    // No further than either end, once its length is known.
+    act(MediaWork::Skip, 1000);
+    CHECK(sound.position == 100);
+    act(MediaWork::Skip, -1000);
+    CHECK(sound.position == 0);
+    sound.duration = 0;
+    act(MediaWork::Skip, 1000);
+    CHECK(sound.position == 1000);
+
+    // Played to its end, it stays stopped where it is moved to.
+    sound.end();
+    act(MediaWork::Seek, 10);
+    CHECK(sound.position == 10);
+    CHECK_FALSE(sound.is_playing());
+    sound.end();
+    act(MediaWork::Skip, -5);
+    CHECK_FALSE(sound.is_playing());
+
+    // Nothing there to work: the item goes live all the same.
+    REQUIRE(show.session.clear_stack(show.music));
+    act(MediaWork::Play);
+    CHECK_FALSE(live.occupied());
+    CHECK(show.on(show.main) == 1);
+}
+
+TEST_CASE("A media action works what the action before it played", "[session][actions]")
+{
+    Show show;
+    show.open({with(song(1, 1), {PlayAction{2}, MediaAction{MediaWork::Seek, show.music, 90},
+                                 MediaAction{MediaWork::Skip, show.music, 5},
+                                 MediaAction{MediaWork::Pause, show.music}}),
+               media(2, "audio"), media(3, "audio")});
+    REQUIRE(show.session.select_service_item(2));
+    show.session.attach_players();
+    auto& before = show.players.audio_of(show.session.find_stack(show.music)->program);
+    REQUIRE(before.load("file3", false));
+
+    // Its file opens afterwards, from what is kept here.
+    REQUIRE(show.session.select_service_item(0));
+    const auto& live = show.session.find_stack(show.music)->program;
+    CHECK(live.service_item_id() == 2);
+    CHECK(live.playback().position_sec == 95);
+    CHECK_FALSE(live.playback().is_playing);
+    CHECK(before.position == 0);
+}
+
+TEST_CASE("An item cannot work the media on its own stack", "[session][section][actions]")
+{
+    Show show;
+    const MediaAction pause{MediaWork::Pause, show.main};
+    show.open({with(divider(1), {pause, MediaAction{MediaWork::Pause, show.music}}), media(2, "video"), song(3, 1)});
+    const auto& rows = show.session.service_items();
+    CHECK(show.session.takes_action(rows[0], pause));
+    CHECK_FALSE(show.session.takes_action(rows[1], pause));
+    CHECK(show.session.takes_action(rows[1], MediaAction{MediaWork::Pause, show.music}));
+    CHECK_FALSE(show.session.takes_action(rows[0], MediaAction{MediaWork::Pause, "gone"}));
+
+    // Started by an item on it, a section leaves that stack's alone; used, its header does not.
+    show.session.play_media({.kind = seventhslide::model::ContentKind::Audio, .data = {{"filename", "bed.wav"}}},
+                            show.music);
+    REQUIRE(show.session.select_service_item(1));
+    CHECK(show.session.find_stack(show.main)->program.playback().is_playing);
+    CHECK_FALSE(show.session.find_stack(show.music)->program.playback().is_playing);
+    REQUIRE(show.session.start_section(0));
+    CHECK_FALSE(show.session.find_stack(show.main)->program.playback().is_playing);
 }
 
 TEST_CASE("A divider's action does not play a section on its first item's stack", "[session][section][actions]")

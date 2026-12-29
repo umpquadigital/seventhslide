@@ -1124,6 +1124,41 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     call(dialog, "submit");
     CHECK(kept() == Actions{MessageAction{}});
 
+    // A time is typed beside the stack; one more choice of what to do keeps both.
+    using seventhslide::model::MediaAction;
+    using seventhslide::model::MediaWork;
+    open();
+    choose("media", "seek_media", QString::fromStdString(stack));
+    CHECK_FALSE(can_save());
+    auto* time = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionTime")));
+    call(time, "focusInput");
+    const auto type = [&ui](const std::string& text) {
+        for (const char key : text) {
+            QTest::keyClick(ui.window(), key);
+        }
+    };
+    type("1:");
+    CHECK_FALSE(can_save());
+    type("30");
+    CHECK(can_save());
+    QTest::keyClick(ui.window(), Qt::Key_Return);
+    CHECK(kept() == Actions{MediaAction{MediaWork::Seek, stack, 90}});
+    open();
+    CHECK(time->property("text").toString() == QStringLiteral("1:30"));
+    call(dialog, "chooseKind", 0, QStringLiteral("skip_back"));
+    call(dialog, "submit");
+    CHECK(kept() == Actions{MediaAction{MediaWork::Skip, stack, -90}});
+    open();
+    call(time, "focusInput");
+    call(time, "selectAll");
+    type("0");
+    CHECK_FALSE(can_save());
+    call(dialog, "chooseKind", 0, QStringLiteral("pause_media"));
+    CHECK_FALSE(time->isVisible());
+    CHECK(can_save());
+    call(dialog, "submit");
+    CHECK(kept() == Actions{MediaAction{MediaWork::Pause, stack}});
+
     // An item's own stack is not one it can freeze: chosen to blank, it goes.
     REQUIRE(add_song(*show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));
     const auto own = QString::fromStdString(stack);
@@ -1135,6 +1170,10 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     CHECK(can_save());
     call(dialog, "chooseKind", 0, QStringLiteral("freeze"));
     CHECK_FALSE(can_save());
+    // Nor one whose media it can work.
+    choose("media", "play_media", {});
+    auto* targets = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionTarget")));
+    CHECK_FALSE(values_of(targets->property("options").toList(), "value").contains(own));
     call(dialog, "close");
 
     open();

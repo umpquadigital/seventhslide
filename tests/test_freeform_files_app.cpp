@@ -478,7 +478,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                   model::DisplayAction{.of = Of::Output, .id = "gone"},
                                   model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
                                   model::DisplayAction{.of = Of::Stack, .id = "lyrics"},
-                                  model::MessageAction{"Please stand"}});
+                                  model::MessageAction{"Please stand"},
+                                  model::MediaAction{model::MediaWork::Seek, std::string(model::k_default_stack_id), 90},
+                                  model::MediaAction{model::MediaWork::Play, "lyrics"}});
         services->replace_item_data(song_row, item.data);
         // The divider's are the same, for its header alone.
         auto actions = model::actions_of(item);
@@ -511,7 +513,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
         namespace ex = seventhslide::exchange;
-        REQUIRE(rows[0].actions.size() == 11);
+        REQUIRE(rows[0].actions.size() == 13);
         CHECK(rows[0].actions[0] == ex::RowAction{ex::RowPlay{4}});
         CHECK(std::get<ex::RowClear>(rows[0].actions[1]).stack_id == model::k_default_stack_id);
         CHECK(rows[0].actions[3] == ex::RowAction{ex::RowTimer{model::TimerWork::Start, "Sermon", true}});
@@ -583,7 +585,9 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                         model::TimerAction{model::TimerWork::Pause, doors.uid},
                                         model::DisplayAction{.what = model::Display::Freeze, .of = Of::Output, .id = "dst-hd"},
                                         model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
-                                        model::MessageAction{"Please stand"}});
+                                        model::MessageAction{"Please stand"},
+                                        model::MediaAction{model::MediaWork::Seek,
+                                                           std::string(model::k_default_stack_id), 90}});
     auto header = model::actions_of(rows[0]);
     for (auto& action : header) {
         action.header_only = true;

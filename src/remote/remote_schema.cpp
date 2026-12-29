@@ -229,8 +229,8 @@ std::vector<SectionSpec> build_sections()
                   {"actions", F::ObjectArray, false,
                    "What else happens when it is played, or its section starts, in order. Each does one "
                    "thing, and what it does not do is null. One that cannot run is left out: its stack, "
-                   "item, timer or output is gone, it now plays on, clears or freezes the item's own "
-                   "stack, or its timer now counts to a time of day.",
+                   "item, timer or output is gone, it now plays on, clears, freezes or works the media of the item's "
+                   "own stack, or its timer now counts to a time of day.",
                    {
                        {"play", F::String, true,
                         "The id of the item it plays. A divider plays its section."},
@@ -246,6 +246,16 @@ std::vector<SectionSpec> build_sections()
                        {"stack", F::String, true, "The id of the stack it blanks or freezes."},
                        {"sendMessage", F::String, true, "The stage message it puts up."},
                        {"clearMessage", F::Bool, true, "true when it takes the stage message down."},
+                       {"playMedia", F::String, true, "The id of the stack whose video or audio it plays."},
+                       {"pauseMedia", F::String, true, "The id of the stack whose video or audio it pauses."},
+                       {"restartMedia", F::String, true,
+                        "The id of the stack whose video or audio it plays from its start."},
+                       {"seekMedia", F::String, true,
+                        "The id of the stack whose video or audio it moves to `seconds`."},
+                       {"skipMedia", F::String, true,
+                        "The id of the stack whose video or audio it moves by `seconds`."},
+                       {"seconds", F::Int, true,
+                        "Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back."},
                        {"headerOnly", F::Bool, true,
                         "An item that starts the section does not run it; null for an item that is not "
                         "a divider."},

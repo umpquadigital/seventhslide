@@ -163,6 +163,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
 {
     using seventhslide::model::Display;
     using seventhslide::model::DisplayAction;
+    using seventhslide::model::MediaWork;
     std::string longest;
     for (int i = 0; i < seventhslide::model::k_longest_message; ++i) {
         longest += "\u3042";
@@ -190,7 +191,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
                     ex::RowDisplay{{.what = Display::Blank, .on = false}, ""},
                     ex::RowDisplay{{.what = Display::Freeze, .of = DisplayAction::Of::Output, .id = "9f3c"}, ""},
                     ex::RowDisplay{{.what = Display::Blank, .of = DisplayAction::Of::Stack, .id = "audio"}, "Audio"},
-                    seventhslide::model::MessageAction{longest}, seventhslide::model::MessageAction{}};
+                    seventhslide::model::MessageAction{longest}, seventhslide::model::MessageAction{},
+                    ex::RowMedia{{.work = MediaWork::Pause, .stack_id = "audio"}, "Audio"},
+                    ex::RowMedia{{.work = MediaWork::Skip, .stack_id = "audio", .seconds = -10}, "Audio"}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -228,6 +231,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     CHECK(refused("/rows/0/actions", {{{"blank", "yes"}}}));
     CHECK(refused("/rows/0/actions", {{{"blank", true}, {"output", 7}}}));
     CHECK(refused("/rows/0/actions", {{{"message", 7}}}));
+    CHECK(refused("/rows/0/actions", {{{"pause_media", "audio"}}}));
+    CHECK(refused("/rows/0/actions", {{{"seek_media", {{"id", "audio"}}}}}));
+    CHECK(refused("/rows/0/actions", {{{"seek_media", {{"id", "audio"}}}, {"seconds", 360000}}}));
     CHECK(refused("/rows/5/actions", {{{"message", "x"}, {"header_only", 1}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));

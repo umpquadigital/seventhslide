@@ -14,8 +14,9 @@
 #include "seventhslide/scene/chrome_text.hpp"
 #include "seventhslide/util/find.hpp"
 
-#include <limits>
+#include <algorithm>
 #include <atomic>
+#include <limits>
 #include <utility>
 
 namespace seventhslide::session {
@@ -269,6 +270,13 @@ bool StackRuntime::media_restart()
     }
     sync_playback();
     return true;
+}
+
+bool StackRuntime::media_skip(double by_sec)
+{
+    const double to = media_position_sec() + by_sec;
+    const double length = media_duration_sec();
+    return media_seek(length > 0.0 ? std::min(to, length) : to);
 }
 
 void StackRuntime::play_song(model::Song song, const StackBuildContext& ctx)
