@@ -7,6 +7,7 @@
 #include <seventhslide/util/find.hpp>
 
 #include <QGuiApplication>
+#include <QRegularExpression>
 #include <QScreen>
 #include <QSet>
 #include <QUuid>
@@ -25,6 +26,22 @@ namespace {
     for (int n = 1;; ++n) {
         const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
         if (!taken_titles.contains(candidate, Qt::CaseInsensitive)) {
+            return candidate;
+        }
+    }
+}
+
+/// ``name`` with the next number not ``taken``: "Wall 2" after "Wall" or
+/// "Wall 1".
+template <class Taken>
+[[nodiscard]] QString next_name(const QString& name, const Taken& taken)
+{
+    static const QRegularExpression numbered(QStringLiteral("^(.+) (\\d{1,4})$"));
+    const auto match = numbered.match(name);
+    const QString base = match.hasMatch() ? match.captured(1) : name;
+    for (int n = match.hasMatch() ? match.captured(2).toInt() + 1 : 2;; ++n) {
+        const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
+        if (!taken(candidate)) {
             return candidate;
         }
     }
@@ -225,6 +242,40 @@ Destination& DestinationRegistry::add(const QString& output_id, DestinationKind 
     return destinations_.back();
 }
 
+Destination* DestinationRegistry::duplicate(const QString& dest_id)
+{
+    const Destination* source = std::as_const(*this).find(dest_id);
+    if (source == nullptr) {
+        return nullptr;
+    }
+    Destination copy = *source;
+    copy.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    copy.enabled = false;
+    const QStringList shown = titles();
+    copy.name = next_name(shown[source - destinations_.constData()], [&](const QString& title) {
+        for (qsizetype i = 0; i < shown.size(); ++i) {
+            if (destinations_[i].output_id == copy.output_id
+                && shown[i].compare(title, Qt::CaseInsensitive) == 0) {
+                return true;
+            }
+        }
+        return false;
+    });
+    copy.audio_device.clear();
+    if (destination_kind_is_source(copy.kind)) {
+        copy.target_key = copy.target_key.isEmpty()
+                              ? unused_source_name(copy.kind, copy.output_id)
+                              : next_name(copy.target_key, [&](const QString& name) {
+                                    return source_name_taken(copy.kind, name, {});
+                                });
+    } else if (copy.kind == DestinationKind::Srt && copy.stream.mode == stream::SrtMode::Listener) {
+        copy.stream.port = unused_srt_port();
+        copy.target_key = QString::fromStdString(stream::address_text(copy.stream));
+    }
+    destinations_.push_back(std::move(copy));
+    return &destinations_.back();
+}
+
 void DestinationRegistry::choose_target(Destination& dest)
 {
     switch (dest.kind) {
@@ -232,7 +283,7 @@ void DestinationRegistry::choose_target(Destination& dest)
         DeviceCatalog::apply_screen(dest, unused_screen());
         break;
     case DestinationKind::Vcam:
-        dest.target_key = unused_camera_key();
+        dest.target_key = unused_camera_key(claimed_targets(dest.kind, true));
         dest.label = DeviceCatalog::camera_label(dest.target_key);
         break;
     case DestinationKind::Ndi:
@@ -242,7 +293,7 @@ void DestinationRegistry::choose_target(Destination& dest)
     case DestinationKind::Bmd:
         // mode_key stays empty: the sink picks the card's usual 1080p mode
         // until the operator chooses one.
-        dest.target_key = unused_bmd_device();
+        dest.target_key = unused_bmd_device(claimed_targets(dest.kind, true));
         dest.label = DeviceCatalog::bmd_device_label(dest.target_key);
         break;
     case DestinationKind::Srt:
@@ -265,6 +316,29 @@ void DestinationRegistry::choose_target(Destination& dest)
         // not do on the window's thread: the host picks one from those its
         // watch last saw (OutputWindowHost::add_destination).
         break;
+    }
+}
+
+void DestinationRegistry::move_to_unused(Destination& dest) const
+{
+    const QSet<QString> claimed = claimed_targets(dest.kind, false);
+    if (dest.kind == DestinationKind::Display) {
+        // With none unused, ``unused_screen`` gives one that is claimed.
+        if (const QScreen* screen = unused_screen();
+            screen != nullptr && !claimed.contains(DeviceCatalog::screen_key(screen))) {
+            DeviceCatalog::apply_screen(dest, screen);
+        }
+    } else if (dest.kind == DestinationKind::Vcam) {
+        if (const QString key = unused_camera_key(claimed); !key.isEmpty()) {
+            dest.target_key = key;
+            dest.label = DeviceCatalog::camera_label(key);
+        }
+    } else if (dest.kind == DestinationKind::Bmd) {
+        // The video mode is kept: a card without it picks its own.
+        if (const QString key = unused_bmd_device(claimed); !key.isEmpty()) {
+            dest.target_key = key;
+            dest.label = DeviceCatalog::bmd_device_label(key);
+        }
     }
 }
 
@@ -357,6 +431,9 @@ QSet<QString> DestinationRegistry::claimed_targets(DestinationKind kind, bool en
         if (d.kind == kind && !d.target_key.isEmpty() && (d.enabled || !enabled_only)) {
             claimed.insert(d.target_key);
         }
+        if (kind == DestinationKind::Audio && !d.audio_device.isEmpty()) {
+            claimed.insert(d.audio_device);
+        }
     }
     return claimed;
 }
@@ -379,9 +456,8 @@ QScreen* DestinationRegistry::unused_screen() const
     return DeviceCatalog::audience_screen();
 }
 
-QString DestinationRegistry::unused_camera_key() const
+QString DestinationRegistry::unused_camera_key(const QSet<QString>& claimed)
 {
-    const QSet<QString> claimed = claimed_targets(DestinationKind::Vcam, true);
     QString fallback;
     for (const auto& info : list_virtual_camera_devices()) {
         if (claimed.contains(info.path)) {
@@ -413,9 +489,8 @@ QString DestinationRegistry::unused_source_name(DestinationKind kind,
     return name;
 }
 
-QString DestinationRegistry::unused_bmd_device() const
+QString DestinationRegistry::unused_bmd_device(const QSet<QString>& claimed)
 {
-    const QSet<QString> claimed = claimed_targets(DestinationKind::Bmd, true);
     for (const auto& info : bmd_list_devices()) {
         if (!claimed.contains(info.id)) {
             return info.id;

@@ -180,11 +180,22 @@ QtObject {
     function addDestination(type) {
         if (!state.editor || !state.destTypeAvailable(type))
             return
+        state.make(() => state.editor.add(state.outputId, type))
+    }
+
+    /// Add a copy of destination ``id``, switched off, and select it.
+    function duplicateDestination(id) {
+        state.make(() => state.editor.duplicate(id))
+    }
+
+    /// Make a destination by ``call``, an editor call that returns {id} or
+    /// {error}, and select it.
+    function make(call) {
         state.change(() => {
-            const added = state.editor.add(state.outputId, type)
-            if (!added.error)
-                state.selectedDestId = added.id
-            return added.error || ""
+            const made = call()
+            if (!made.error)
+                state.selectedDestId = made.id
+            return made.error || ""
         })
     }
 

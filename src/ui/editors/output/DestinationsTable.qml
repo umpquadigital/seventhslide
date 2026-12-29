@@ -79,6 +79,24 @@ Item {
         destList.positionViewAtIndex(panel.dialog.destinationIndex(id), ListView.Contain)
     }
 
+    /// The last result reported was an error.
+    property bool refused: false
+    Connections {
+        target: panel.dialog
+        function onReported(error) { panel.refused = error.length > 0 }
+    }
+
+    /// Copy the destination selected, unless what is being typed is refused.
+    function duplicateSelected() {
+        panel.refused = false
+        panel.finishTyping()
+        if (panel.refused)
+            return
+        panel.dialog.duplicateDestination(panel.destId)
+        destList.positionViewAtIndex(panel.dialog.destinationIndex(panel.dialog.selectedDestId),
+                                     ListView.Contain)
+    }
+
     ConfirmDialog {
         id: removeConfirm
         objectName: "destinationRemoveConfirm"
@@ -88,7 +106,8 @@ Item {
         anchors.fill: parent
         spacing: 14
 
-        // Up and Down for the one selected, then Remove and New, over the well.
+        // Up and Down for the one selected, then Duplicate, Remove and New, over
+        // the well.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -100,6 +119,13 @@ Item {
                 onMoved: step => panel.moveSelected(step)
             }
             Item { Layout.fillWidth: true }
+            AppButton {
+                objectName: "destinationDuplicate"
+                hint: qsTr("Duplicate")
+                iconSource: Icons.url("copy", ink)
+                enabled: panel.dest !== null
+                onClicked: panel.duplicateSelected()
+            }
             AppButton {
                 objectName: "destinationRemove"
                 hint: qsTr("Remove")
@@ -575,7 +601,7 @@ Item {
                             }
                             Note {
                                 visible: (panel.destType === "bmd" || panel.isSource)
-                                         && !!panel.dest.live && !!panel.dest.solidKey
+                                         && !!panel.dest?.live && !!panel.dest?.solidKey
                                 text: qsTr("Nothing in the picture is see-through: keyed, it "
                                            + "covers the whole program.")
                             }

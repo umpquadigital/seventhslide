@@ -304,6 +304,35 @@ try {
     return refusal_map(report_entry_error(__func__, ex));
 }
 
+QVariantMap MachineDestinations::duplicate(const QString& dest_id)
+{
+    QString id;
+    const auto why = change(dest_id, [&](render::Destination&) {
+        auto& copy = *registry_.duplicate(dest_id);
+        id = copy.id;
+        const auto claimed = registry_.claimed_targets(copy.kind, false);
+        const auto move_to_unused = [&](const auto& targets, const auto& key) {
+            const auto it = std::ranges::find_if(targets, [&](const auto& target) {
+                return !claimed.contains(q(std::invoke(key, target)));
+            });
+            if (it != targets.end()) {
+                copy.target_key = q(std::invoke(key, *it));
+                copy.label = q(it->label);
+            }
+        };
+        const auto hardware = machines_.hardware(machine_.toStdString());
+        if (copy.kind == DestinationKind::Display) {
+            move_to_unused(hardware.displays, &model::MachineHardware::Display::key);
+        } else if (copy.kind == DestinationKind::Bmd) {
+            move_to_unused(hardware.decklink, &model::MachineHardware::Device::id);
+        } else if (copy.kind == DestinationKind::Audio) {
+            move_to_unused(hardware.sound, &model::MachineHardware::Device::id);
+        }
+        return QString();
+    });
+    return why.isEmpty() ? QVariantMap{{QStringLiteral("id"), id}} : refusal_map(why);
+}
+
 QString MachineDestinations::remove(const QString& dest_id)
 try {
     if (const auto why = machines_.why_not_change(); !why.isEmpty()) {

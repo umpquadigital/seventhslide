@@ -487,6 +487,48 @@ TEST_CASE_METHOD(Lobby, "A machine's sound devices play on its sound outputs, on
     CHECK(row(desk).value(QStringLiteral("missing")).toBool());
 }
 
+TEST_CASE_METHOD(Lobby, "Copies of a machine's destination are off, each on a screen of the machine's none has",
+                 "[app][signage][destinations]")
+{
+    lobby.hardware.displays = {{"serial:L1", "Left", 1920, 1080}, {"serial:L2", "Middle", 1920, 1080},
+                               {"serial:L3", "Right", 1920, 1080}};
+    lobby.hardware.sound = {{"hdmi-0", "HDMI"}, {"usb-0", "USB interface"}};
+    record_lobby();
+    const auto id_of = [](const QVariantMap& made) { return made.value(QStringLiteral("id")).toString(); };
+    const QString wall = id_of(editor.add(machine, QStringLiteral("display")));
+    const QString desk = id_of(editor.add(machine, QStringLiteral("audio")));
+    REQUIRE(editor.setSoundDevice(wall, QStringLiteral("usb-0")).isEmpty());
+    REQUIRE(editor.setRotation(wall, 90).isEmpty());
+
+    const auto before = repo.load_machine_destinations("lobby");
+
+    const QString second = id_of(editor.duplicate(wall));
+    const QString third = id_of(editor.duplicate(second));
+    // With no screen left, its source's.
+    const QString fourth = id_of(editor.duplicate(third));
+    CHECK(values_of(editor.list(machine), "id") == QStringList{wall, desk, second, third, fourth});
+    CHECK(values_of(editor.list(machine), "screenLabel")
+          == QStringList{QStringLiteral("Left"), QStringLiteral("HDMI"), QStringLiteral("Middle"),
+                         QStringLiteral("Right"), QStringLiteral("Right")});
+    // The records there already are as they were: one changed is sent to the machine again.
+    const auto after = repo.load_machine_destinations("lobby");
+    REQUIRE(after.size() == 5);
+    CHECK(std::equal(before.begin(), before.end(), after.begin()));
+    CHECK(row(wall).value(QStringLiteral("enabled")).toBool());
+    for (const auto& id : {second, third, fourth}) {
+        CHECK_FALSE(row(id).value(QStringLiteral("enabled")).toBool());
+        CHECK(row(id).value(QStringLiteral("rotation")) == 90);
+        CHECK(row(id).value(QStringLiteral("audioDevice")).toString().isEmpty());
+    }
+    // Both sound outputs are played on: one by the first screen.
+    CHECK(row(id_of(editor.duplicate(desk))).value(QStringLiteral("targetKey")) == QStringLiteral("hdmi-0"));
+
+    CHECK(editor.duplicate(QStringLiteral("nope")).contains(QStringLiteral("error")));
+    facade.set_read_only(true);
+    CHECK(editor.duplicate(wall).contains(QStringLiteral("error")));
+    CHECK(editor.list(machine).size() == 6);
+}
+
 TEST_CASE_METHOD(Lobby, "A machine's SRT streams are set as this computer's are", "[app][signage]")
 {
     record_lobby();

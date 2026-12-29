@@ -120,6 +120,10 @@ public:
     /// Returns the new id, or empty when it cannot be added (always, on a
     /// preview-only host).
     QString add_destination(const QString& output_id, const QString& type);
+    /// Add a disabled copy of ``dest_id`` (``DestinationRegistry::duplicate``),
+    /// on a screen or device no destination has where there is one. Returns
+    /// the new id, or empty when ``dest_id`` is gone.
+    QString duplicate_destination(const QString& dest_id);
     bool remove_destination(const QString& dest_id);
     /// Move a destination up (``step`` < 0) or down its output's list.
     bool move_destination(const QString& dest_id, int step);
