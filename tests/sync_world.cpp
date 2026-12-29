@@ -8,6 +8,7 @@
 #include <seventhslide/library/library.hpp>
 #include <seventhslide/link/link.hpp>
 #include <seventhslide/link/peer.hpp>
+#include <seventhslide/sync/admin_key.hpp>
 #include <seventhslide/sync/envelope.hpp>
 #include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
@@ -15,6 +16,7 @@
 #include <seventhslide/sync/state_storage.hpp>
 #include <seventhslide/sync/store_labels.hpp>
 
+#include "../src/server/commands.hpp"
 #include "random_edits.hpp"
 #include "test_qt_app.hpp"
 #include "test_temp_dir.hpp"
@@ -22,6 +24,7 @@
 
 #include <QLoggingCategory>
 #include <QObject>
+#include <QSqlQuery>
 
 #include <algorithm>
 #include <array>
@@ -29,8 +32,10 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <fstream>
 #include <functional>
 #include <iomanip>
+#include <iterator>
 #include <chrono>
 #include <mutex>
 #include <random>
@@ -61,7 +66,7 @@ struct Weighted {
     bool fault;
 };
 
-constexpr std::array<Weighted, 14> k_weights{{
+constexpr std::array<Weighted, 17> k_weights{{
     {EventKind::Edit, "Edit", 30, false},
     {EventKind::Join, "Join", 6, false},
     {EventKind::EarlyJoin, "EarlyJoin", 3, false},
@@ -76,8 +81,11 @@ constexpr std::array<Weighted, 14> k_weights{{
     {EventKind::Heal, "Heal", 6, true},
     {EventKind::ClockJump, "ClockJump", 4, false},
     {EventKind::SyncNow, "SyncNow", 2, false},
+    {EventKind::Role, "Role", 5, false},
+    {EventKind::PutBack, "PutBack", 2, false},
+    {EventKind::Split, "Split", 3, false},
 }};
-static_assert(in_order(k_weights, EventKind::SyncNow));
+static_assert(in_order(k_weights, EventKind::Split));
 
 constexpr std::array<int, 4> k_gaps{0, 30, 200, 1000};
 
@@ -93,8 +101,15 @@ constexpr util::Named<FaultKind> k_fault_kinds[] = {
     {FaultKind::Slow, "Slow"},
     {FaultKind::Held, "Held"},
     {FaultKind::LandedThenFails, "LandedThenFails"},
+    {FaultKind::StopsAtCall, "StopsAtCall"},
 };
-static_assert(in_order(k_fault_kinds, FaultKind::LandedThenFails));
+static_assert(in_order(k_fault_kinds, FaultKind::StopsAtCall));
+
+/// Whether the computer such a fault is on is started again as soon as it fires.
+bool stops_it(FaultKind kind)
+{
+    return kind == FaultKind::LandedThenFails || kind == FaultKind::StopsAtCall;
+}
 
 /// A library's own retry of a member list it could not read: first after
 /// this long, then twice as long each time, at most ``k_list_retry_most_ms``.
@@ -102,6 +117,8 @@ static_assert(in_order(k_fault_kinds, FaultKind::LandedThenFails));
 /// which it keeps to itself: mirrored here, and kept the same by hand.
 constexpr int k_list_retry_first_ms = 2000;
 constexpr int k_list_retry_most_ms = 60 * 1000;
+/// How long a computer may say that it is up to date while it waits.
+constexpr int k_silence_ms = 3000;
 
 }  // namespace
 
@@ -126,6 +143,7 @@ Script make_script(unsigned seed, const WorldConfig& config)
     s.nodes = config.nodes > 0 ? config.nodes : 3 + below(3);
     s.snapshot_after = 2 + below(5);
     s.prune_every_sync = below(2) == 0;
+    s.signage = below(3) == 0;
     int total = 0;
     for (const auto& w : k_weights) {
         total += !w.fault || config.faults ? w.weight : 0;
@@ -169,6 +187,9 @@ Script make_script(unsigned seed, const WorldConfig& config)
             case FaultKind::Held:
                 e.lasting = 1 + below(3);  // how many reads it holds
                 break;
+            case FaultKind::StopsAtCall:
+                e.calls = below(40);
+                break;
             default:
                 break;
             }
@@ -176,9 +197,12 @@ Script make_script(unsigned seed, const WorldConfig& config)
         if (kind == EventKind::ClockJump) {
             e.other = below(2);
         }
+        if (kind == EventKind::Split) {
+            e.lasting = 3 + below(8);
+        }
         s.events.push_back(e);
-        if (kind == EventKind::Fault && e.fault == FaultKind::LandedThenFails) {
-            // The process stopped as the write landed: it starts again.
+        if (kind == EventKind::Fault && stops_it(e.fault)) {
+            // The process stopped: it starts again.
             Event restart;
             restart.kind = EventKind::Restart;
             restart.target = -1;  // the computer the fault was on
@@ -214,13 +238,20 @@ std::string to_string(const Event& e)
         if (e.fault == FaultKind::Slow) {
             out << " " << e.slow_ms << " ms";
         }
+        if (e.fault == FaultKind::StopsAtCall) {
+            out << " after " << e.calls << " calls";
+        }
     }
     out << " #" << e.target;
-    if (e.kind == EventKind::Fault || e.kind == EventKind::Pause || e.kind == EventKind::EarlyJoin) {
+    if (e.kind == EventKind::Fault || e.kind == EventKind::Pause || e.kind == EventKind::EarlyJoin
+        || e.kind == EventKind::Split) {
         out << " for " << e.lasting;
     }
     if (e.kind == EventKind::Drop) {
         out << " connection " << e.other;
+    }
+    if (e.kind == EventKind::PutBack) {
+        out << (e.other % 2 == 0 ? " the folder" : " the database");
     }
     if (e.kind == EventKind::ClockJump) {
         out << (e.other == 0 ? " unanswered" : " join wait");
@@ -237,7 +268,7 @@ std::string to_string(const Script& script)
     std::ostringstream out;
     out << "seed " << script.seed << ": " << script.nodes << " computers, a snapshot after "
         << script.snapshot_after << " files, old files go " << (script.prune_every_sync ? "after every sync" : "never")
-        << (script.config.faults ? "" : ", no faults") << "\n";
+        << (script.signage ? ", a signage machine" : "") << (script.config.faults ? "" : ", no faults") << "\n";
     for (std::size_t i = 0; i < script.events.size(); ++i) {
         out << "  " << i << ": " << to_string(script.events[i]) << "\n";
     }
@@ -285,8 +316,12 @@ constexpr auto k_causes = std::to_array<CauseRow>({
     {Cause::RefusedHonest, "RefusedHonest", "L2 / gate"},
     {Cause::ClosedOnStore, "ClosedOnStore", "L1"},
     {Cause::FounderListUnreadable, "FounderListUnreadable", "L1"},
+    {Cause::Lost, "Lost", "engine: what an editor held"},
+    {Cause::Waits, "Waits", "the words of a wait"},
+    {Cause::NeverStill, "NeverStill", "a sync that asks for another"},
+    {Cause::ListWrong, "ListWrong", "a signage machine's list"},
 });
-static_assert(in_order(k_causes, Cause::FounderListUnreadable));
+static_assert(in_order(k_causes, Cause::ListWrong));
 
 }  // namespace
 
@@ -348,7 +383,7 @@ public:
     {
         for (std::size_t i = 0; i < s.nodes.size(); ++i) {
             const auto& n = s.nodes[i];
-            if (n.live && !n.still_waiting_on_list) {
+            if (n.live && !n.still_waiting_on_list && !n.list_only) {
                 live_.push_back(i);
                 live_machines_.insert(n.machine);
             }
@@ -403,7 +438,7 @@ public:
     {
         const auto editor = [&](const std::string& m) {
             const auto it = s_.listed.find(m);
-            return it != s_.listed.end() && !it->second.removed;
+            return it != s_.listed.end() && !it->second.removed && it->second.editor;
         };
         if (editor(machine)) {
             return true;
@@ -413,11 +448,15 @@ public:
                && std::ranges::any_of(s_.lives[life->second].machines, editor);
     }
 
-    /// Whether ``n`` is to hold what counts of ``folder``: the newest snapshot only where
-    /// those there leave out a file it holds. One counts there as it does for the engine:
-    /// with all its parts, and while its writer may write.
+    /// Whether ``n`` is to hold what counts of ``folder``: an admin key only where an editor
+    /// is, and the newest snapshot only where those there leave out a file it holds. One
+    /// counts there as it does for the engine: with all its parts, and while its writer may
+    /// write.
     [[nodiscard]] bool wanted(const NodeRead& n, const std::string& folder) const
     {
+        if (folder == "admin_keys") {
+            return writes(n.machine);
+        }
         if (folder != "snapshot_index" && folder != "snapshot_parts") {
             return true;
         }
@@ -731,9 +770,22 @@ std::vector<Finding> judge(const WorldState& state)
     for (const auto& [node, why] : state.never_quiet) {
         add(Cause::NeverQuiet, node, "", why);
     }
-    // With no list to go by, nobody is live: said, not passed.
+    // With no list to go by, nobody is live: said, not passed. But where its disk
+    // lost an entry that no other computer holds, none can bring it back.
     if (!state.list_unreadable.empty()) {
         add(Cause::FounderListUnreadable, "founder", "", state.list_unreadable);
+        const bool gone = std::ranges::any_of(state.lives.front().touched, [&](const Touched& t) {
+            return (t.fault == Fault::Damaged || t.fault == Fault::Vanished) && t.path.starts_with("members/")
+                   && std::ranges::none_of(state.nodes, [&](const NodeRead& n) {
+                          const auto it = n.store.files.find(t.path);
+                          // Another that cannot be read may have it.
+                          return (!n.store.unreadable.empty() && &n != &state.nodes.front())
+                                 || (it != n.store.files.end() && it->second);
+                      });
+        });
+        for (auto& f : out) {
+            f.explained = f.explained || (gone && f.cause != Cause::ThrownOutOfLoop);
+        }
     }
     const auto lost = j.lost();
     std::set<std::string> lost_paths;
@@ -760,9 +812,30 @@ std::vector<Finding> judge(const WorldState& state)
             if (!j.wanted(n, p.folder)) {
                 continue;
             }
+            // Damaged on its own disk after it was taken in: nothing reads it there again but
+            // to send it, and whoever asks for it takes it from another (``notes``). A locked
+            // admin key is read to unlock it too, which is to say that it is damaged.
+            if (it != n.store.files.end()
+                && (p.folder == "log" || (p.folder == "admin_keys" && n.store.says_key_damaged)
+                    || (p.folder == "changes" && n.applied.contains(p.machine) && n.applied.at(p.machine) >= p.number))
+                && std::ranges::any_of(state.lives[i].touched, [&](const Touched& t) {
+                       return t.fault == Fault::Damaged && t.path == path;
+                   })) {
+                continue;
+            }
             stores_differ = true;
             add(Cause::StoresDiffer, n.name, path,
                 it != n.store.files.end() ? "held, not whole" : (n.store.unreadable.empty() ? "" : n.store.unreadable));
+        }
+    }
+
+    // With no whole copy of the admin's key left, nobody can do the admin's work.
+    for (const auto i : j.live()) {
+        const auto& n = state.nodes[i];
+        for (const auto& [path, whole] : n.store.files) {
+            if (n.store.says_key_damaged && !whole && parts_of(path).folder == "admin_keys" && !j.held_live(path)) {
+                add(Cause::StoresDiffer, n.name, path, "held, and whole nowhere");
+            }
         }
     }
 
@@ -845,6 +918,24 @@ std::vector<Finding> judge(const WorldState& state)
             add(Cause::NotJoined, n.name, "", n.problem);
         }
     }
+    for (const auto& n : state.nodes) {
+        if (n.unlisted) {
+            // Where a disk lost the entry it joined by, it takes another invite.
+            const auto own = "members/" + n.machine + "/";
+            const bool lost_entry = std::ranges::any_of(state.lives, [&](const Life& life) {
+                return std::ranges::any_of(life.touched, [&](const Touched& t) {
+                    return (t.fault == Fault::Damaged || t.fault == Fault::Vanished) && t.path.starts_with(own);
+                });
+            });
+            out.push_back({Cause::NotJoined, n.name, "not on the founder's list", "", lost_entry});
+            // Until then no member lets it in.
+            for (auto& f : out) {
+                f.explained = f.explained
+                              || (lost_entry && f.cause == Cause::NeverQuiet && f.node == n.name
+                                  && f.detail == "no ready connection to a live member");
+            }
+        }
+    }
 
     // Records, between each two members that applied the same.
     for (std::size_t a = 0; a < joined.size(); ++a) {
@@ -875,6 +966,69 @@ std::vector<Finding> judge(const WorldState& state)
         }
     }
 
+    // What an editor held, and what still waits.
+    for (const auto i : joined) {
+        const auto& n = state.nodes[i];
+        for (const auto& [machine, kept] : state.kept) {
+            const auto listed = state.listed.find(machine);
+            const auto counts = listed == state.listed.end() ? 0 : std::min(kept, listed->second.files_kept);
+            const auto had = n.applied.contains(machine) ? n.applied.at(machine) : 0;
+            if (had < counts) {
+                const auto path = "changes/" + machine + "/" + std::to_string(had + 1);
+                out.push_back({Cause::Lost, n.name, machine,
+                               "holds " + std::to_string(had) + " of " + std::to_string(counts),
+                               lost_paths.contains(path)});
+            }
+        }
+        for (const auto& [uid, song] : state.songs) {
+            const auto here = n.songs.find(uid);
+            if (here != n.songs.end() && (song.title.empty() || here->second == song.title)) {
+                continue;
+            }
+            // It has none of that computer's files from a lost one on.
+            const bool file_lost = std::ranges::any_of(song.machines, [&](const auto& machine) {
+                const auto had = n.applied.contains(machine) ? n.applied.at(machine) : 0;
+                return lost_paths.contains("changes/" + machine + "/" + std::to_string(had + 1));
+            });
+            out.push_back({Cause::Lost, n.name, song.edit,
+                           here == n.songs.end() ? "" : "called " + here->second + ", not " + song.title, file_lost});
+        }
+        for (const auto& path : n.missing) {
+            if (std::ranges::any_of(joined, [&](const auto other) { return state.nodes[other].media.contains(path); })) {
+                add(Cause::Waits, n.name, path, "another computer has it");
+            }
+        }
+        // Some of the media files its edits name are on no computer.
+        if (n.words != "Up to date." && !(n.words.starts_with("Waiting for ") && n.words.ends_with(" media file(s)."))) {
+            add(Cause::Waits, n.name, "", n.words);
+        }
+        if (!n.snapshot_problem.empty()) {
+            add(Cause::Waits, n.name, "no snapshot", n.snapshot_problem);
+        }
+    }
+    for (const auto& [node, why] : state.told_wrongly) {
+        add(Cause::Waits, node, "told to join again", why);
+    }
+    for (const auto& [node, why] : state.silent) {
+        add(Cause::Waits, node, "said nothing", why);
+    }
+    for (const auto& [node, why] : state.never_still) {
+        add(Cause::NeverStill, node, "", why);
+    }
+    for (const auto& n : state.nodes) {
+        if (!n.list_only || !n.live) {
+            continue;
+        }
+        if (n.more_than_the_list) {
+            add(Cause::ListWrong, n.name, "more than the list", "");
+        }
+        if (n.store.entries != state.nodes.front().store.entries) {
+            add(Cause::ListWrong, n.name, "another list",
+                std::to_string(n.store.entries.size()) + " entries of "
+                    + std::to_string(state.nodes.front().store.entries.size()));
+        }
+    }
+
     // What is left, after the heal.
     for (const auto& n : state.nodes) {
         if (n.still_waiting_on_list) {
@@ -895,12 +1049,19 @@ std::vector<Finding> judge(const WorldState& state)
             const auto p = parts_of(path);
             const bool written_by = p.folder == "changes" || p.folder == "members" || p.folder == "log"
                                     || p.folder == "snapshot_index";
-            if (!written_by || !j.live_machine(p.machine)) {
+            if (!written_by || !j.live_machine(p.machine)
+                || ((p.folder == "log" || p.folder == "snapshot_index") && !j.writes(p.machine, false))) {
                 continue;
             }
             const auto listed = state.listed.find(p.machine);
             if (listed == state.listed.end()
                 || (p.folder == "changes" && p.number > listed->second.files_kept)) {
+                continue;
+            }
+            // Its log and snapshots can come before the list that says it is an editor
+            // now: they are asked for again with that list.
+            if (state.made_editors.contains(p.machine)
+                && r.why.find("it is from a computer that may not write ") != std::string::npos) {
                 continue;
             }
             const auto sender = std::ranges::find_if(state.lives, [&](const Life& l) { return l.hello == r.sender; });
@@ -1097,7 +1258,7 @@ private:
         const std::lock_guard lock(mutex_);
         std::smatch m;
         if (line.category == "seventhslide.link" && std::regex_search(line.text, m, k_bad)) {
-            refusals_[m[1].str()].push_back({line.at, m[2].str(), m[4].str()});
+            refusals_[m[1].str()].push_back({line.at, m[2].str(), m[4].str(), m.suffix().str()});
         }
         lines_.push_back(std::move(line));
         if (lines_.size() > k_most_lines) {
@@ -1120,14 +1281,31 @@ struct World::Impl {
         std::unique_ptr<NodeHost> host;
         enum class State : std::uint8_t { Fresh, Member, Gone } state = State::Fresh;
         bool founder = false;
+        bool signage = false;
+        /// Its library folder as it was when it was last started again.
+        std::filesystem::path copy;
+        /// The song each edit here added, by uid: which edit, and the title given it here
+        /// last, empty where that may not have been sent. All are to hold them at the end.
+        struct Song {
+            int edit = 0;
+            std::string title;
+        };
+        std::map<std::string, Song> songs;
+        /// Its library folder was put back since it joined.
+        bool was_put_back = false;
+        /// The syncs of its library since it was last looked at.
+        int syncs = 0;
+        Time words_looked;
+        /// Since when it has said that it is up to date, though it waits.
+        std::optional<Time> silent_since;
         /// The window's connection to its library now.
         std::optional<Database> window;
         int folders = 0;
         /// The library whose signals are followed.
         LibrarySync* followed = nullptr;
         /// How many syncs in a row its library found its member list could
-        /// not be read (its problem says so, ``list_unreadable_problem``), and
-        /// when the last did: its own retry is due a while after.
+        /// not be read (its problem says so, ``list_unreadable_problem``), or a
+        /// file (``Report::unread``), and when the last did: its own retry is due a while after.
         int list_tries = 0;
         Time list_tried;
         int join_looks_moved = 0;
@@ -1136,7 +1314,7 @@ struct World::Impl {
         std::vector<std::string> machines;
         std::vector<std::string> closes;
         std::vector<Time> closed_at;
-        /// Its LandedThenFails rule, armed; -1 for none. Once it fires, the
+        /// The rule of a fault that stops it (``stops_it``), armed; -1 for none. Once it fires, the
         /// computer is started again (``tick``).
         int landed_rule = -1;
         /// It was started again so since the last Restart event.
@@ -1148,6 +1326,8 @@ struct World::Impl {
         std::vector<std::pair<Time, bool>> ready;
         /// The Held rules on its plan, removed at a restart.
         std::vector<int> held_rules;
+        /// Its list said last that what it edits counts.
+        bool may_write = false;
         bool not_held = false;
     };
 
@@ -1169,8 +1349,19 @@ struct World::Impl {
     Time start = std::chrono::steady_clock::now();
     std::vector<Time> round_ends;
     /// The computer the last fault was on: a Restart that follows a
-    /// LandedThenFails is of it.
+    /// fault that stops it is of it.
     int last_fault = 0;
+    /// The computers on one side of a split; none when there is none.
+    std::set<std::string> split;
+    std::map<std::string, std::int64_t> kept;
+    std::map<std::string, std::string> silent;
+    std::map<std::string, std::string> told_wrongly;
+    /// How many events of each kind were done.
+    std::map<std::string, int> events_done;
+    /// The machine ids of those made an editor on the way.
+    std::set<std::string> made_editors;
+    /// What computers did at the heal because their words said so.
+    std::vector<std::string> followed_words;
     bool healed = false;
     /// When the world's deadline ends (``WorldConfig::deadline_ms``), and
     /// the part of it the events leave for ``finish``.
@@ -1189,10 +1380,14 @@ struct World::Impl {
         times.now_and_then_ms =
             script.prune_every_sync ? 0 : std::chrono::milliseconds(std::chrono::hours(24 * 365)).count();
         times.join_wait_ms = script.config.join_wait_ms;
-        for (int i = 0; i < script.nodes; ++i) {
+        for (int i = 0; i < script.nodes + (script.signage ? 1 : 0); ++i) {
             Slot slot;
             slot.founder = i == 0;
-            const auto name = i == 0 ? std::string("founder") : "node" + std::to_string(i);
+            slot.signage = i == script.nodes;
+            times.signage = slot.signage;
+            const auto name = slot.founder   ? std::string("founder")
+                              : slot.signage ? std::string("signage")
+                                             : "node" + std::to_string(i);
             times.fault_seed = splitmix((static_cast<std::uint64_t>(script.seed) << 8) | static_cast<std::uint64_t>(i));
             slot.host = std::make_unique<NodeHost>(name, dir.path / name, times);
             nodes.push_back(std::move(slot));
@@ -1256,7 +1451,25 @@ struct World::Impl {
                              nodes[i].closes.push_back(why.toStdString());
                              nodes[i].closed_at.push_back(std::chrono::steady_clock::now());
                          });
+        QObject::connect(
+            &node.link(), &seventhslide::link::Link::peer_ready, &node, [this, i] { keep_apart(i); },
+            Qt::QueuedConnection);
         nodes[i].followed = nullptr;
+    }
+
+    /// Computer ``i``'s connections across the split are closed.
+    void keep_apart(std::size_t i)
+    {
+        if (split.empty() || !nodes[i].host->running()) {
+            return;
+        }
+        const bool side = split.contains(nodes[i].host->hello());
+        const auto peers = nodes[i].host->node().link().peers();
+        for (auto* p : peers) {
+            if (p->ready() && split.contains(p->machine()) != side) {
+                p->close(QStringLiteral("split"));
+            }
+        }
     }
 
     /// The library held now is followed: each sync that found its list
@@ -1273,8 +1486,16 @@ struct World::Impl {
         s.followed = l;
         s.list_tries = 0;
         QObject::connect(l, &LibrarySync::listReadable, l, [&s] { s.list_tries = 0; });
+        // Found between two syncs: its retry is due as after a first one that failed.
+        QObject::connect(&l->files(), &seventhslide::link::LibraryStore::not_all_read, l, [&s] {
+            if (s.list_tries == 0) {
+                s.list_tries = 1;
+                s.list_tried = std::chrono::steady_clock::now();
+            }
+        });
+        QObject::connect(l, &LibrarySync::turn_ended, l, [&s] { ++s.syncs; });
         QObject::connect(l, &LibrarySync::reportChanged, l, [&s, l] {
-            if (list_unreadable_problem(l->report().problem)) {
+            if (l->report().unread || list_unreadable_problem(l->report().problem)) {
                 ++s.list_tries;
                 s.list_tried = std::chrono::steady_clock::now();
             } else {
@@ -1300,7 +1521,7 @@ struct World::Impl {
     Database* window(Slot& s)
     {
         auto* l = lib(s);
-        if (l == nullptr) {
+        if (l == nullptr || s.signage) {
             return nullptr;
         }
         if (!s.window) {
@@ -1320,25 +1541,104 @@ struct World::Impl {
         auto& window = f.window.emplace(Database::open_file(seventhslide::library::database_file(root)));
         seventhslide::db::ensure_schema(window);
         RandomEdits(script.seed).fill(window);
+        for (int i = 0; i < 4; ++i) {
+            const auto name = "p" + std::to_string(i) + ".png";
+            const auto images = seventhslide::library::media_root(root) / "images";
+            std::filesystem::create_directories(images);
+            std::ofstream(images / name, std::ios::binary) << "image " << name;  // as ``add_image`` writes one
+        }
         uid = seventhslide::db::library_uid(window);
-        auto* l = f.host->hold_new(uid, root);
-        REQUIRE(l != nullptr);
-        auto founded = std::make_shared<std::optional<MemberLog::Founded>>();
-        const auto reply = node_fixture::run_on(
-            *l,
-            [uid = uid, founded](seventhslide::sync::SyncStore& store, const Identity& me) {
-                *founded = MemberLog(store, me, uid).found(link_fixture::k_passphrase, link_fixture::k_quick);
-                return nlohmann::json{{"ok", true}, {"wrote", true}};
-            },
-            within(ms(20000)));
-        REQUIRE(reply.has_value());
-        REQUIRE(reply->value("ok", false));
-        REQUIRE(founded->has_value());
-        admin = (*founded)->admin;
+        const auto founded = node_fixture::put_online(*f.host, uid, root, within(ms(20000)));
+        REQUIRE(founded.has_value());
+        admin = founded->admin;
         f.state = Slot::State::Member;
-        f.machines.push_back(l->machine());
+        f.machines.push_back(lib(f)->machine());
         follow_library(f);
         REQUIRE(f.host->says_address(within(ms(20000))));
+        if (script.signage) {
+            const auto what = join(nodes.back(), seventhslide::sync::Role::Signage);
+            INFO(what);
+            REQUIRE(nodes.back().state == Slot::State::Member);
+        }
+    }
+
+    /// ``s`` joins as ``role`` by an invite of the founder's, in a folder of its own.
+    std::string join(Slot& s, seventhslide::sync::Role role)
+    {
+        release(s);
+        const auto root = s.host->dir() / ("library-" + std::to_string(++s.folders));
+        const auto joined = node_fixture::join_by_invite(*nodes[0].host, uid, *admin, *s.host, root, within(ms(10000)), role);
+        if (joined.library == nullptr) {
+            return s.host->name() + " did not join: " + joined.problem;
+        }
+        s.window.reset();
+        s.copy.clear();
+        s.state = Slot::State::Member;
+        s.not_held = false;
+        s.was_put_back = false;
+        s.machines.push_back(joined.library->machine());
+        follow_library(s);
+        return s.host->name() + (role == seventhslide::sync::Role::Viewer ? " as a viewer" : "");
+    }
+
+    /// The founder does admin ``request`` as its window does: why not; empty when it did.
+    std::string admin_work(nlohmann::json request)
+    {
+        auto* f = lib(nodes[0]);
+        if (f == nullptr) {
+            return "the founder does not hold the library";
+        }
+        release(nodes[0]);
+        request["password"] = link_fixture::k_passphrase;
+        std::optional<nlohmann::json> reply;
+        f->admin(std::move(request), [&reply](nlohmann::json r) { reply = std::move(r); });
+        // Waited for to its end: it is answered here.
+        if (!seventhslide::test::wait_until([&] { return reply.has_value(); }, ms(60000))) {
+            throw std::runtime_error("The founder's admin work was never answered");
+        }
+        return reply->value("ok", false) ? "" : "the founder did not: " + reply->value("error", std::string());
+    }
+
+    /// What the server's status would say of ``s``'s library.
+    /// What the server's status has of the library at ``s``.
+    nlohmann::json status_of(const Slot& s) const
+    {
+        const auto status = s.host->node().status();
+        for (const auto& one : status["libraries"]) {
+            if (one["uid"] == uid) {
+                return one;
+            }
+        }
+        return nlohmann::json::object();
+    }
+    std::string words(const Slot& s) const { return seventhslide::server::describe_library_state(status_of(s)); }
+
+    /// ``s`` waits for the others and says that it is up to date: noted.
+    void look_for_silence(Slot& s, Time now)
+    {
+        const auto* l = lib(s);
+        if (s.signage || l == nullptr || l->busy() || now - s.words_looked < std::chrono::milliseconds(500)) {
+            return;
+        }
+        s.words_looked = now;
+        const auto report = l->report();
+        const bool synced = !report.end || *report.end == seventhslide::sync::Outcome::End::Synced;
+        // While more is on its way, nothing is said of a wait.
+        const auto status = status_of(s);
+        if ((synced && report.waits.empty()) || status.value("more_comes", false)
+            || seventhslide::server::describe_library_state(status) != "Up to date.") {
+            s.silent_since.reset();
+            return;
+        }
+        s.silent_since = s.silent_since.value_or(now);
+        if (now - *s.silent_since >= std::chrono::milliseconds(ms(k_silence_ms))) {
+            silent[s.host->name()] = "end " + std::to_string(report.end ? static_cast<int>(*report.end) : -1) + ", "
+                                     + std::to_string(report.waits.size()) + " waits, for "
+                                     + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                          now - *s.silent_since)
+                                                          .count())
+                                     + " ms";
+        }
     }
 
     /// The computers ``fits`` lets the event be done to; the event's target
@@ -1368,22 +1668,27 @@ struct World::Impl {
                 continue;
             }
             if (s.landed_rule >= 0 && s.host->faults().fired(s.landed_rule) > 0) {
-                s.landed_rule = -1;
+                s.held_rules.push_back(std::exchange(s.landed_rule, -1));
                 s.landed_restarted = true;
+                ++events_done["stopped"];
                 const auto what = restart(s);
                 std::ostringstream line;
                 line << "+" << std::fixed << std::setprecision(3)
                      << std::chrono::duration<double>(now - start).count() << "s " << s.host->name()
-                     << "'s change file landed as it stopped: started again" << what;
+                     << " stopped at its store: started again" << what;
                 outcomes.push_back(line.str());
             }
             follow_library(s);
             auto* l = lib(s);
+            if (l != nullptr && !s.machines.empty() && s.machines.back() != l->machine()) {
+                s.machines.push_back(l->machine());
+            }
             if (script.config.move_join_clocks && l != nullptr && !l->report().arrived
                 && s.host->join_looks() > s.join_looks_moved) {
                 s.join_looks_moved = s.host->join_looks();
                 s.host->clock().advance(ms(script.config.join_wait_ms));
             }
+            look_for_silence(s, now);
             const auto& peers = s.host->node().link().peers();
             s.ready.emplace_back(now, std::ranges::any_of(peers, [](const auto* p) { return p->ready(); }));
         }
@@ -1431,11 +1736,16 @@ struct World::Impl {
     {
         const auto& e = script.events[i];
         const auto member = [&](const Slot& s) { return s.state == Slot::State::Member && lib(s) != nullptr; };
+        const auto joined_one = [&](const Slot& s) { return !s.founder && !s.signage && member(s); };
         switch (e.kind) {
         case EventKind::Edit: {
+            for (auto& s : nodes) {
+                // Known until its list says otherwise: not that it cannot be read now.
+                const auto list = member(s) ? lib(s)->members() : std::nullopt;
+                s.may_write = list ? list->may_write(lib(s)->machine()) : s.may_write;
+            }
             const auto at = pick(e.target, [&](const Slot& s) {
-                auto* l = lib(s);
-                return member(s) && l->report().shared;
+                return member(s) && lib(s)->report().shared && s.may_write;
             });
             if (!at) {
                 return "skipped: no computer has the library to edit";
@@ -1448,7 +1758,36 @@ struct World::Impl {
             RandomEdits edits(edit_seed(script.seed, i));
             edits.deletes = false;
             edits.edit(*db, seventhslide::library::media_root(root_of(s)));
-            return s.host->name();
+            if (edits.below(3) == 0) {
+                edits.add_image(*db, seventhslide::library::media_root(root_of(s)));
+            }
+            // Nothing deletes it.
+            const auto song = edits.uid();
+            db->exec("INSERT INTO songs (title, lyrics, uid) VALUES ('Edit " + std::to_string(i) + "', 'x', '" + song
+                     + "')");
+            // What one that does not know yet that it is a viewer edits is not kept.
+            const auto list = lib(nodes[0]) != nullptr ? lib(nodes[0])->members() : std::nullopt;
+            // Nor what one does that has not heard yet that it was a viewer for a while: it may
+            // learn that first, and that it is an editor again after.
+            const auto again = [&](const auto& of) {
+                const auto* one = of ? of->find(lib(s)->machine()) : nullptr;
+                return one != nullptr && one->to_move();
+            };
+            const bool counts =
+                list && list->may_write(lib(s)->machine()) && (!again(list) || again(lib(s)->members()));
+            if (counts) {
+                // One it added before gets another title: what is changed is not lost either.
+                if (!s.songs.empty()) {
+                    auto& [uid_of, had] = *std::next(s.songs.begin(), edits.below(static_cast<int>(s.songs.size())));
+                    const auto title = "Edit " + std::to_string(had.edit) + ", changed by " + std::to_string(i);
+                    if (!had.title.empty() && title_of(*db, uid_of) == had.title) {
+                        db->exec("UPDATE songs SET title = '" + title + "' WHERE uid = '" + uid_of + "'");
+                        had.title = title;
+                    }
+                }
+                s.songs[song] = {static_cast<int>(i), "Edit " + std::to_string(i)};
+            }
+            return s.host->name() + (counts ? "" : ", not to be kept");
         }
         case EventKind::Join:
         case EventKind::EarlyJoin:
@@ -1469,17 +1808,10 @@ struct World::Impl {
                 held += hold_snapshot(i, e.lasting);
             }
             auto& s = nodes[static_cast<std::size_t>(*at)];
-            const auto root = s.host->dir() / ("library-" + std::to_string(++s.folders));
-            const auto joined =
-                node_fixture::join_by_invite(*nodes[0].host, uid, *admin, *s.host, root, within(ms(10000)));
-            if (joined.library == nullptr) {
-                return s.host->name() + " did not join: " + joined.problem + held;
+            held = join(s, e.other % 3 == 1 ? seventhslide::sync::Role::Viewer : seventhslide::sync::Role::Editor) + held;
+            if (s.state != Slot::State::Member) {
+                return held;
             }
-            s.window.reset();
-            s.state = Slot::State::Member;
-            s.not_held = false;
-            s.machines.push_back(joined.library->machine());
-            follow_library(s);
             if (e.wait && !wait_for(
                               [&] {
                                   const auto* l = lib(s);
@@ -1488,24 +1820,51 @@ struct World::Impl {
                               within(ms(30000)))) {
                 held += ", not arrived in time";
             }
-            return s.host->name() + held;
+            return held;
         }
-        case EventKind::Leave:
-            return leave(e);
-        case EventKind::Remove:
-            return remove(e);
+        case EventKind::Leave: {
+            const auto at = pick(e.target, joined_one);
+            return at ? leave(nodes[static_cast<std::size_t>(*at)]) : "skipped: no member to leave";
+        }
+        case EventKind::Remove: {
+            const auto at = pick(e.target, joined_one);
+            return at ? remove(nodes[static_cast<std::size_t>(*at)]) : "skipped: no member to remove";
+        }
+        case EventKind::Role: {
+            const auto at = pick(e.target, joined_one);
+            return at ? change_role(nodes[static_cast<std::size_t>(*at)]) : "skipped: no member";
+        }
+        case EventKind::PutBack: {
+            const auto at = pick(e.target, [&](const Slot& s) { return joined_one(s) && !s.copy.empty(); });
+            return at ? put_back(nodes[static_cast<std::size_t>(*at)], e.other % 2 == 0) : "skipped: no copy";
+        }
+        case EventKind::Split: {
+            split.clear();
+            std::string names;
+            for (std::size_t k = 0; k < nodes.size(); ++k) {
+                if (((static_cast<unsigned>(e.target) >> (k % 4)) & 1U) != 0) {
+                    split.insert(nodes[k].host->hello());
+                    names += " " + nodes[k].host->name();
+                }
+            }
+            for (std::size_t k = 0; k < nodes.size(); ++k) {
+                keep_apart(k);
+            }
+            later.push_back({i + static_cast<std::size_t>(e.lasting), [this] { split.clear(); }});
+            return "apart:" + names;
+        }
         case EventKind::Restart: {
             if (e.target < 0) {
-                // After a LandedThenFails: started again as it landed, or now.
+                // After a fault that stops it: started again as it fired, or now.
                 auto& s = nodes[static_cast<std::size_t>(last_fault)];
                 if (std::exchange(s.landed_restarted, false)) {
-                    return s.host->name() + ", started again already as its change file landed";
+                    return s.host->name() + ", started again already";
                 }
                 std::string why = ", restarted";
                 if (s.landed_rule >= 0) {
                     s.host->faults().remove(s.landed_rule);
                     s.landed_rule = -1;
-                    why = ", LandedThenFails not reached: restarted";
+                    why = ", the fault not reached: restarted";
                 }
                 return s.host->name() + why + restart(s);
             }
@@ -1599,15 +1958,24 @@ struct World::Impl {
 
     /// ``s`` stopped and started again, as a computer is: what came of it,
     /// for the event's outcome.
-    std::string restart(Slot& s)
+    /// While it is off, a copy is made of its library folder, or ``stopped`` is done.
+    std::string restart(Slot& s, const std::function<void()>& stopped = {})
     {
         for (const int rule : s.held_rules) {
             s.host->faults().remove(rule);
         }
         s.held_rules.clear();
+        s.window.reset();
         s.host->stop();
         s.followed = nullptr;
         s.list_tries = 0;
+        if (stopped) {
+            stopped();
+        } else if (s.state == Slot::State::Member && !s.founder && !s.signage) {
+            s.copy = s.host->dir() / "copy";
+            std::filesystem::remove_all(s.copy);
+            std::filesystem::copy(root_of(s), s.copy, std::filesystem::copy_options::recursive);
+        }
         const bool held = s.host->start(within(ms(3000)));
         s.not_held = s.state == Slot::State::Member && lib(s) == nullptr;
         follow_library(s);
@@ -1661,15 +2029,9 @@ struct World::Impl {
         return ", " + path + " held";
     }
 
-    std::string leave(const Event& e)
+    std::string leave(Slot& s)
     {
-        const auto at = pick(e.target, [&](const Slot& s) {
-            return !s.founder && s.state == Slot::State::Member && lib(s) != nullptr;
-        });
-        if (!at) {
-            return "skipped: no member to leave";
-        }
-        auto& s = nodes[static_cast<std::size_t>(*at)];
+        release(s);
         auto* l = lib(s);
         const auto reply = node_fixture::run_on(
             *l,
@@ -1709,30 +2071,56 @@ struct World::Impl {
         return s.host->name() + (heard ? "" : ", not heard");
     }
 
-    std::string remove(const Event& e)
+    std::string change_role(Slot& s)
     {
-        const auto at = pick(e.target, [&](const Slot& s) {
-            return !s.founder && s.state == Slot::State::Member && lib(s) != nullptr;
-        });
-        if (!at) {
-            return "skipped: no member to remove";
-        }
-        auto* f = lib(nodes[0]);
-        if (f == nullptr) {
-            return "skipped: the founder does not hold the library";
-        }
-        auto& s = nodes[static_cast<std::size_t>(*at)];
         const auto machine = lib(s)->machine();
-        const auto reply = node_fixture::run_on(
-            *f,
-            [uid = uid, machine, admin = *admin](seventhslide::sync::SyncStore& store, const Identity& me) {
-                MemberLog(store, me, uid).remove(machine, admin);
-                return nlohmann::json{{"ok", true}, {"wrote", true}};
-            },
-            within(ms(10000)));
-        if (!reply || !reply->value("ok", false)) {
-            return "the founder did not remove " + s.host->name() + ": "
-                   + (reply ? reply->value("error", std::string()) : "no answer");
+        const auto* f = lib(nodes[0]);
+        const auto list = f != nullptr ? f->members() : std::nullopt;
+        const auto* one = list ? list->find(machine) : nullptr;
+        if (one == nullptr || one->removed) {
+            return "skipped: " + s.host->name() + " is not on the founder's list yet";
+        }
+        const auto* role = seventhslide::sync::edits(one->role) ? "viewer" : "editor";
+        forget_unsent(s);
+        const auto why = admin_work({{"action", "role"}, {"computer", machine}, {"role", role}});
+        if (why.empty() && role == std::string_view("editor")) {
+            made_editors.insert(machine);
+        }
+        return s.host->name() + (why.empty() ? std::string(" is now a ") + role : ": " + why);
+    }
+
+    /// ``s`` started again with its library folder as it was when it was last started
+    /// again, or with the database alone as it was.
+    std::string put_back(Slot& s, bool whole)
+    {
+        const auto root = root_of(s);
+        forget_unsent(s);
+        for (auto& [of, song] : s.songs) {
+            song.title.clear();  // what it changes from now on goes by its old copy
+        }
+        s.was_put_back = true;
+        return s.host->name() + (whole ? "" : ", the database alone") + restart(s, [&] {
+                   if (whole) {
+                       std::filesystem::remove_all(root);
+                       std::filesystem::copy(s.copy, root, std::filesystem::copy_options::recursive);
+                       return;
+                   }
+                   const auto file = seventhslide::library::database_file(root);
+                   const auto copy = seventhslide::library::database_file(s.copy);
+                   for (const auto* beside : {"", "-wal", "-shm"}) {
+                       std::filesystem::remove(file.string() + beside);
+                       if (std::filesystem::exists(copy.string() + beside)) {
+                           std::filesystem::copy_file(copy.string() + beside, file.string() + beside);
+                       }
+                   }
+               });
+    }
+
+    std::string remove(Slot& s)
+    {
+        const auto machine = lib(s)->machine();
+        if (const auto why = admin_work({{"action", "remove"}, {"computer", machine}}); !why.empty()) {
+            return s.host->name() + ": " + why;
         }
         // Until it knows, or a while: then it stops dialing.
         const auto root = root_of(s);
@@ -1752,15 +2140,44 @@ struct World::Impl {
         return s.host->name() + (knows ? "" : ", not known there");
     }
 
-    /// ``s``'s library let go of for good, its folder left as it is.
-    void let_go_for_good(Slot& s)
+    /// Nothing at ``s`` is held any more, and what was goes on: what a script then does there
+    /// is waited for to its end.
+    static void release(Slot& s)
     {
-        // Nothing of its held waits on: its link lets go of the library.
         for (const int rule : s.held_rules) {
             s.host->faults().remove(rule);
         }
         s.held_rules.clear();
         s.host->faults().let_all();
+    }
+
+    /// The title of song ``of`` in ``db``; empty when it is not there.
+    static std::string title_of(Database& db, const std::string& of)
+    {
+        QSqlQuery q(db.handle());
+        const bool found = q.exec(QString::fromStdString("SELECT title FROM songs WHERE uid = '" + of + "'")) && q.next();
+        return found ? q.value(0).toString().toStdString() : std::string();
+    }
+
+    /// What the founder has not got yet of what ``s`` added or changed may go.
+    void forget_unsent(Slot& s)
+    {
+        auto* founder = window(nodes[0]);
+        std::erase_if(s.songs, [&](auto& song) {
+            const auto title = founder == nullptr ? std::string() : title_of(*founder, song.first);
+            if (title != song.second.title) {
+                song.second.title.clear();
+            }
+            return title.empty();
+        });
+    }
+
+    /// ``s``'s library let go of for good, its folder left as it is.
+    void let_go_for_good(Slot& s)
+    {
+        forget_unsent(s);
+        // Nothing of its held waits on: its link lets go of the library.
+        release(s);
         s.let_go.emplace_back(root_of(s), std::chrono::steady_clock::now());
         s.window.reset();
         s.followed = nullptr;
@@ -1823,16 +2240,21 @@ struct World::Impl {
             return s.host->name();
         }
         case FaultKind::LandedThenFails:
+        case FaultKind::StopsAtCall:
             // Started again as soon as it fires (``tick``); gone at the Restart
             // that follows if it has not.
             if (s.landed_rule >= 0) {
                 plan.remove(s.landed_rule);
             }
-            s.landed_rule = plan.add({.ops = {StoreOp::Write},
-                                      .under = "changes/",
-                                      .stores = {StoreRole::Library},
-                                      .times = 1,
-                                      .fault = Fault::LandedThenFails});
+            s.landed_rule = plan.add(e.fault == FaultKind::StopsAtCall
+                                         ? seventhslide::test::FaultRule{.stores = {StoreRole::Library},
+                                                                         .skip = e.calls,
+                                                                         .fault = Fault::Unreadable}
+                                         : seventhslide::test::FaultRule{.ops = {StoreOp::Write},
+                                                                         .under = "changes/",
+                                                                         .stores = {StoreRole::Library},
+                                                                         .times = 1,
+                                                                         .fault = Fault::LandedThenFails});
             s.landed_restarted = false;
             return s.host->name();
         }
@@ -1853,6 +2275,7 @@ struct World::Impl {
     {
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(most);
         later.clear();
+        split.clear();
         for (auto& s : nodes) {
             // The product's own, before the settle polls the stores too.
             for (const auto& [op, name] : k_store_ops) {
@@ -1868,6 +2291,12 @@ struct World::Impl {
             }
             s.host->node().link().shared().hold_reading = nullptr;
             s.host->node().set_paused(false);
+            // What a write under a fault came to is known only now: its wait is moved past too.
+            if (const auto* files = s.host->node().link().files(uid); files != nullptr) {
+                const auto rest = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
+                (void)seventhslide::test::wait_until([files] { return !files->busy(); },
+                                                     static_cast<int>(std::max<std::int64_t>(1, rest.count())));
+            }
             s.host->clock().advance(s.host->node().link().shared().unanswered_ms + 1);
             if (s.state == Slot::State::Member && lib(s) == nullptr) {
                 s.not_held = !s.host->hold_again(uid);
@@ -1875,12 +2304,121 @@ struct World::Impl {
             }
         }
         healed = true;
+        note_kept();
         for (auto& s : nodes) {
             if (s.host->running()) {
                 const auto rest = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
                 (void)s.host->clock().looked(static_cast<int>(std::max<std::int64_t>(1, rest.count())));
             }
         }
+    }
+
+    /// How many files of each computer the editors on the list hold now.
+    void note_kept()
+    {
+        const auto* f = lib(nodes[0]);
+        const auto list = f != nullptr ? f->members() : std::nullopt;
+        for (const auto& s : nodes) {
+            const auto* l = lib(s);
+            if (list && l != nullptr && list->may_write(l->machine())) {
+                for (const auto& [machine, count] : l->report().held) {
+                    kept[machine] = std::max(kept[machine], count);
+                }
+            }
+        }
+    }
+
+    /// Whether ``s``'s member list can be read whole from its folder.
+    bool list_on_disk(const Slot& s) const
+    {
+        try {
+            seventhslide::sync::FolderStore store(seventhslide::library::sync_root(root_of(s)));
+            (void)seventhslide::sync::read_members(store, uid);
+            return true;
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
+
+    /// ``s`` is told to join again: noted where it was not put back, and no fault was on
+    /// a file it wrote itself, which may leave it with less than it had said.
+    void look_at_told(const Slot& s)
+    {
+        ++events_done["ToldToJoin"];
+        const auto touched = s.host->faults().touched();
+        if (s.was_put_back || std::ranges::any_of(touched, [&](const Touched& t) {
+                return (t.fault == Fault::Damaged || t.fault == Fault::Vanished || t.fault == Fault::MisRead)
+                       && std::ranges::find(s.machines, parts_of(t.path).machine) != s.machines.end();
+            })) {
+            return;
+        }
+        told_wrongly[s.host->name()] = lib(s) != nullptr ? words(s) : "no place of its own";
+    }
+
+    /// Each computer whose words say what somebody is to do has it done: one put back
+    /// from an older copy stops and joins again, and a viewer that alone has what
+    /// others wait for is made an editor. Whether there was one.
+    bool follow_words()
+    {
+        const auto before = followed_words.size();
+        for (auto& s : nodes) {
+            using NotHeld = seventhslide::link::SyncNode::NotHeld;
+            if (s.not_held && !s.founder && !s.signage && s.host->running()
+                && s.host->node().not_held(uid) == NotHeld::NoPlace) {
+                // Put back from before it moved to another machine id.
+                look_at_told(s);
+                let_go_for_good(s);
+                followed_words.push_back("no place of its own there: " + join(s, seventhslide::sync::Role::Editor));
+                continue;
+            }
+            const auto* l = lib(s);
+            if (live(s) && l != nullptr && l->report().problem.empty() && !list_on_disk(s)) {
+                // Its disk lost an entry of the list it goes by: found out as it starts, and
+                // then it is to come from another computer.
+                followed_words.push_back("started again, a list entry gone from its disk: " + s.host->name() + restart(s));
+                continue;
+            }
+            if (!live(s) || s.signage || l == nullptr) {
+                continue;
+            }
+            const auto report = l->report();
+            if (report.end == seventhslide::sync::Outcome::End::PutBack && !s.founder) {
+                look_at_told(s);
+                followed_words.push_back(words(s) + " " + leave(s));
+                followed_words.back() += ", " + join(s, seventhslide::sync::Role::Editor);
+            } else if (const auto only = l->only_viewer(); !only.empty()) {
+                for (auto& viewer : nodes) {
+                    if (viewer.host->name() == only && live(viewer)) {
+                        followed_words.push_back(words(s) + " " + change_role(viewer));
+                        break;
+                    }
+                }
+            }
+        }
+        return followed_words.size() != before;
+    }
+
+    /// What each computer still does, by name, with nothing left to do: none when
+    /// nothing is done for a while. A connection that comes back late brings a sync.
+    std::map<std::string, std::string> goes_on()
+    {
+        std::map<std::string, std::string> out;
+        int quiet = 0;
+        for (int look = 0; look < 12 && quiet < 3; ++look) {
+            for (auto& s : nodes) {
+                s.syncs = 0;
+            }
+            // The time is what is looked at: nothing is to happen in it.
+            seventhslide::test::run_events_for(ms(2000));
+            out.clear();
+            for (const auto& s : nodes) {
+                if (live(s) && s.syncs > 0) {
+                    out[s.host->name()] = std::to_string(s.syncs) + " syncs";
+                }
+            }
+            quiet = out.empty() ? quiet + 1 : 0;
+        }
+        return out;
     }
 
     [[nodiscard]] bool live(const Slot& s) const
@@ -2060,9 +2598,17 @@ struct World::Impl {
             }
             for (const auto& fp : store.admin_keys()) {
                 out.files["admin_keys/" + fp] = is_whole([&] {
-                    (void)store.read_admin_key(fp);
-                    return true;
+                    const auto locked = seventhslide::sync::read_locked_admin_key(store.read_admin_key(fp));
+                    return locked && locked->admin.fingerprint() == fp;
                 });
+            }
+            try {
+                const seventhslide::sync::Identity anyone{"anyone", "Anyone",
+                                                          seventhslide::crypto::SigningKey::generate()};
+                (void)seventhslide::sync::MemberLog(store, anyone, uid).unlock_admin("any");
+            } catch (const std::exception& ex) {
+                out.says_key_damaged =
+                    std::string_view(ex.what()).starts_with("The library's locked admin key here is damaged.");
             }
         } catch (const std::exception& ex) {
             out.unreadable = ex.what();
@@ -2074,6 +2620,16 @@ struct World::Impl {
     {
         WorldState state;
         state.thrown = thrown;
+        state.kept = kept;
+        for (const auto& s : nodes) {
+            for (const auto& [song, edit] : s.songs) {
+                state.songs[song] = {"edit " + std::to_string(edit.edit) + " of " + s.host->name(), s.machines,
+                                     edit.title};
+            }
+        }
+        state.silent = silent;
+        state.told_wrongly = told_wrongly;
+        state.made_editors = made_editors;
         // The founder's final list; when it cannot be read, nobody is live,
         // and the judge says why.
         if (const auto root = nodes[0].host->root(uid)) {
@@ -2081,7 +2637,7 @@ struct World::Impl {
                 seventhslide::sync::FolderStore store(seventhslide::library::sync_root(*root));
                 const auto list = seventhslide::sync::read_members(store, uid);
                 for (const auto& [machine, m] : list.members) {
-                    state.listed[machine] = {m.removed, m.files_kept};
+                    state.listed[machine] = {m.removed, m.files_kept, seventhslide::sync::edits(m.role)};
                 }
             } catch (const std::exception& ex) {
                 state.list_unreadable = ex.what();
@@ -2104,10 +2660,12 @@ struct World::Impl {
                 n.holds = true;
                 const auto listed = state.listed.find(n.machine);
                 n.live = listed != state.listed.end() && !listed->second.removed;
+                n.unlisted = listed == state.listed.end() && state.list_unreadable.empty();
                 const auto report = l->report();
                 n.joined = report.shared;
                 n.unsent = report.unsent;
                 n.problem = report.problem;
+                n.snapshot_problem = report.snapshot_problem;
                 for (const auto& r : report.refused) {
                     n.refused.push_back(r.machine);
                 }
@@ -2115,9 +2673,38 @@ struct World::Impl {
                     n.waits.push_back(machine);
                 }
                 n.applied = report.held;
-                n.trouble = s.host->node().link().trouble(uid);
+                // Tried again on the next tick of any connection: with none left, it waits.
+                if (!s.host->node().link().peers().empty()) {
+                    n.trouble = s.host->node().link().trouble(uid);
+                }
+                n.words = words(s);
+                for (const auto& file : l->missing_media()) {
+                    n.missing.insert(file.path);
+                }
+                if (std::filesystem::exists(l->media())) {
+                    for (const auto& file : std::filesystem::recursive_directory_iterator(l->media())) {
+                        if (file.is_regular_file()) {
+                            const auto path = file.path().lexically_relative(l->media()).generic_string();
+                            // Its bytes say its name (``add_image``).
+                            std::ifstream in(file.path(), std::ios::binary);
+                            const std::string bytes{std::istreambuf_iterator<char>(in), {}};
+                            (bytes == "image " + file.path().filename().string() ? n.media : n.missing).insert(path);
+                        }
+                    }
+                }
+                n.list_only = s.signage;
+                n.more_than_the_list = std::filesystem::exists(seventhslide::library::database_file(l->root()))
+                                       || std::filesystem::exists(l->media());
                 n.store = read_store(l->root(), uid);
                 if (auto* db = window(s); db != nullptr && n.joined) {
+                    QSqlQuery songs(db->handle());
+                    if (!songs.exec(QStringLiteral("SELECT uid, title FROM songs"))) {
+                        throw std::runtime_error("The songs could not be read");
+                    }
+                    while (songs.next()) {
+                        n.songs.emplace(songs.value(0).toString().toStdString(),
+                                        songs.value(1).toString().toStdString());
+                    }
                     auto library = order::state_of(*db);
                     const auto counter = library.value(order::Aspect::Counter, "-", "-");
                     n.counter = counter.empty() ? 0 : std::atoll(counter.c_str());
@@ -2202,6 +2789,9 @@ struct World::Impl {
                     }
                 }
                 auto unsettled = settle(share());
+                for (int k = 0; round == 0 && k < 3 && follow_words(); ++k) {
+                    unsettled = settle(share());
+                }
                 auto state = read();
                 state.never_quiet = std::move(unsettled);
                 for (auto& n : state.nodes) {
@@ -2239,8 +2829,10 @@ struct World::Impl {
                 }
             }
             auto unsettled = settle(whole_left());
+            auto going_on = unsettled.empty() ? goes_on() : std::map<std::string, std::string>();
             last = read();
             last.never_quiet = std::move(unsettled);
+            last.never_still = std::move(going_on);
             drop = judge(last);
         } catch (const std::exception& ex) {
             thrown.push_back({-1, std::string("settling after the drop: ") + ex.what()});
@@ -2261,8 +2853,13 @@ struct World::Impl {
             n.still_waiting_on_list = still_waiting.contains(n.name);
         }
         result.notes = notes(noted);
+        for (const auto& what : followed_words) {
+            result.notes.push_back("done as it was told: " + what);
+        }
         result.still_waiting_on_list.assign(still_waiting.begin(), still_waiting.end());
         result.outcomes = outcomes;
+        result.done = events_done;
+        result.not_judged = !last.list_unreadable.empty();
         if (script.config.trace_always || !result.counted().empty() || !still_waiting.empty()) {
             result.trace = trace(result);
         }
@@ -2292,14 +2889,14 @@ struct World::Impl {
             out << "Store calls of " << s.host->name() << ":\n";
             const auto calls = s.host->faults().trace();
             std::istringstream lines(calls);
-            std::deque<std::string> kept;
+            std::deque<std::string> last;
             for (std::string line; std::getline(lines, line);) {
-                kept.push_back(line);
-                if (kept.size() > 2000) {
-                    kept.pop_front();
+                last.push_back(line);
+                if (last.size() > 2000) {
+                    last.pop_front();
                 }
             }
-            for (const auto& line : kept) {
+            for (const auto& line : last) {
                 out << "  " << line << "\n";
             }
         }
@@ -2338,6 +2935,9 @@ bool World::apply(std::size_t i)
         w.thrown.push_back({static_cast<int>(i), "not a std::exception"});
         outcome = "threw, not a std::exception";
         ok = false;
+    }
+    if (ok && !outcome.starts_with("skipped") && outcome.find(" did not") == std::string::npos) {
+        ++w.events_done[event_name(w.script.events[i].kind)];
     }
     std::ostringstream line;
     line << "+" << std::fixed << std::setprecision(3) << std::chrono::duration<double>(at - w.start).count() << "s "
@@ -2497,6 +3097,13 @@ std::string report(const std::vector<SeedResult>& results)
             }
         }
     }
+    std::vector<std::string> not_judged;
+    for (const auto& r : results) {
+        if (r.not_judged) {
+            not_judged.push_back("seed " + std::to_string(r.seed));
+        }
+    }
+    list("NOT JUDGED: the founder's own list could not be read at the end", not_judged);
     list("Lost to faults", lost);
     list("Noted", noted);
     return out.str();

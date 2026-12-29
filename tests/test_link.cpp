@@ -3761,6 +3761,25 @@ TEST_CASE("A computer that speaks another protocol is refused, saying which to u
         REQUIRE(hello != nullptr);
         CHECK(hello->value("app", "") == seventhslide::version_string());
     }
+    SECTION("1.0.0-beta.4, as it says hello")
+    {
+        church.link.shared().opening_grace_ms = 200;
+        RawPeer raw("raw");
+        REQUIRE(raw.connect_to(church.port()));
+        raw.send({{"type", "hello"},
+                  {"version", 14},
+                  {"app", "1.0.0-beta.4"},
+                  {"machine", std::string(32, 'a')},
+                  {"name", "Office PC"},
+                  {"libraries", {{{"library", church.uid}}}}});
+        REQUIRE(raw.run_until_closed());
+        CHECK(raw.first("have") == nullptr);
+        REQUIRE_FALSE(church.closed.empty());
+        CHECK(church.closed.back()
+              == QStringLiteral("The other computer runs an earlier SeventhSlide (1.0.0-beta.4). Update it to sync with "
+                                "this one."));
+        CHECK(heard == std::vector<std::string>{"1.0.0-beta.4"});
+    }
     SECTION("an earlier one, which says nothing more: closed in a moment")
     {
         church.link.shared().opening_grace_ms = 200;

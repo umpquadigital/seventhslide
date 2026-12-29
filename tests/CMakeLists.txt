@@ -429,6 +429,7 @@ seventhslide_add_tests(sync
         test_machine_store.cpp
         test_media_plan.cpp
         test_projection.cpp
+        test_real_library.cpp
         test_record_json.cpp
         test_replicated_state.cpp
         test_routes.cpp
@@ -457,6 +458,11 @@ seventhslide_add_tests(sync
         test_sync_tables.cpp
         test_sync_world.cpp
 )
+# Days of a library at a quick clock, which the program gives itself: where the
+# system's own can be stood in for.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    seventhslide_add_tests(sync_days LIBS seventhslide_fault_store SeventhSlide::server SOURCES test_sync_days.cpp)
+endif()
 # Computers syncing in worlds of their own, seeded (the hidden "[.world]"
 # test), a seed to a test, and every store call failed once ("[.faults]"):
 # labelled sync_world, one at a time, as each runs many computers on its own
@@ -465,12 +471,17 @@ seventhslide_add_tests(sync
 # linux-ci-worlds test preset); the other test presets leave them out. A seed
 # that fails is run again by itself with
 #   SEVENTHSLIDE_SEED=<seed> SEVENTHSLIDE_SEEDS=1 seventhslide_tests_sync "[.world]"
-foreach(seed IN ITEMS 1 6)
+# Each is there for what happens in it, and says so if that no longer does.
+foreach(each IN ITEMS "1 PutBack,Remove,Role" "6 EarlyJoin,Leave,Rejoin,Remove" "46 PutBack,Rejoin,stopped"
+                      "400023 Leave,Role,Split")
+    string(REPLACE " " ";" each "${each}")
+    list(GET each 0 seed)
+    list(GET each 1 needs)
     set(world "A world of computers syncing, seed ${seed}")
     add_test(NAME "${world}" COMMAND seventhslide_tests_sync "[.world]")
     set_tests_properties("${world}" PROPERTIES
         LABELS sync_world RUN_SERIAL TRUE TIMEOUT 600
-        ENVIRONMENT "SEVENTHSLIDE_SEED=${seed};SEVENTHSLIDE_SEEDS=1;SEVENTHSLIDE_WORLD_DEADLINE_MS=240000")
+        ENVIRONMENT "SEVENTHSLIDE_SEED=${seed};SEVENTHSLIDE_SEEDS=1;SEVENTHSLIDE_WORLD_NEEDS=${needs};SEVENTHSLIDE_WORLD_DEADLINE_MS=240000")
 endforeach()
 add_test(NAME "Every store call failed once, the end is the same"
          COMMAND seventhslide_tests_sync "[.faults]")
@@ -554,11 +565,11 @@ seventhslide_add_tests(dev QML DEV LIBS seventhslide_flat_style SOURCES
         ui_shots.cpp
 )
 
-# The memory joining and catching up take (bench_sync_memory.cpp): a program
-# of its own, with only core in it, so little else counts. Run by hand, so
-# built only when asked for, as the other benchmarks are.
+# The memory and time syncs of a large library take (bench_sync_memory.cpp): a
+# program of its own, so little else counts. Run by hand, so built only when
+# asked for, as the other benchmarks are.
 add_executable(seventhslide_bench_sync_memory EXCLUDE_FROM_ALL bench_sync_memory.cpp)
-target_link_libraries(seventhslide_bench_sync_memory PRIVATE SeventhSlide::core Catch2::Catch2WithMain
+target_link_libraries(seventhslide_bench_sync_memory PRIVATE seventhslide_fault_store Qt6::Test Catch2::Catch2WithMain
                                                              seventhslide_warnings)
 set_target_properties(seventhslide_bench_sync_memory PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 

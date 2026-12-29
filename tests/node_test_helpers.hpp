@@ -2,7 +2,7 @@
 
 // A computer as the app or the server runs one, for the tests of many
 // computers over real connections: a ``SyncNode`` on this computer's loopback,
-// at a port of its own at every start, in a data folder of its own, its
+// at a port of its own, in a data folder of its own, its
 // libraries' stores failing as its plan says (fault_store.hpp), on a clock the
 // test moves on (``FakeClock``), with the waits the tests give it.
 
@@ -46,8 +46,14 @@ struct NodeTimes {
     /// Its libraries' wait for anything to come before a join goes on with
     /// nothing, before ``scaled``.
     int join_wait_ms = 2000;
+    /// ``Reach::Options::left_out_ms``.
+    int left_out_ms = 60000;
+    /// A signage machine's node: the member lists alone.
+    bool signage = false;
     /// What its plan draws its chance faults from (``FaultPlan``).
     std::uint64_t fault_seed = 1;
+    /// Its libraries' stores, in place of ones that fail by its plan.
+    decltype(LibrarySync::Options::store) store = nullptr;
 };
 
 /// What ``run`` on a library's thread answered, waited for: none when it did
@@ -118,7 +124,7 @@ public:
     /// The address it says on its lists, at the port it took this start.
     [[nodiscard]] std::string address() const { return "127.0.0.1:" + std::to_string(node_->port()); }
 
-    /// Made, on its data folder, at a port of its own, and each library it
+    /// Made, on its data folder, at the port it had, and each library it
     /// keeps held: returns once each held names this start's address on its
     /// member list, or ``ms`` have passed. Whether every library was held,
     /// and named its address.
@@ -126,10 +132,15 @@ public:
     {
         auto options = link_fixture::node_options(machines_, dir_ / "node", true);
         options.addresses = {"127.0.0.1"};
+        options.signage = times_.signage;
+        // As a computer does: one that joins as this one starts again finds it.
+        options.port = port_;
+        options.any_port_when_taken = true;
         options.reach_options.check_ms = 200;
         options.reach_options.first_retry_ms = 200;
         options.reach_options.longest_retry_ms = 2000;
         options.reach_options.lan_grace_ms = 0;
+        options.reach_options.left_out_ms = times_.left_out_ms;
         options.reach_options.startup_wait_ms = 0;
         options.reach_options.attempt_ms = seventhslide::test::scaled(3000);
         options.library.watch_edits = true;
@@ -140,10 +151,11 @@ public:
             looks->fetch_add(1);
             return clock_.now();
         };
-        options.library.store = faulty(faults_);
+        options.library.store = times_.store ? times_.store : faulty(faults_);
         options.library.snapshot_after = times_.snapshot_after;
         options.library.now_and_then_ms = times_.now_and_then_ms;
         node_ = std::make_unique<SyncNode>(me_, std::move(options));
+        port_ = node_->port();
         clock_.use_for(node_->link());
         node_->link().set_keep_alive(seventhslide::test::scaled(1000), seventhslide::test::scaled(20000));
         node_->link().set_hold_for_media(seventhslide::test::scaled(3000));
@@ -237,7 +249,28 @@ private:
     std::shared_ptr<std::atomic<int>> join_looks_ = std::make_shared<std::atomic<int>>(0);
     std::map<std::string, std::filesystem::path> roots_;
     std::unique_ptr<SyncNode> node_;
+    std::uint16_t port_ = 0;
 };
+
+/// ``founder`` puts the library ``uid`` in ``root`` online as the app does: none when it did
+/// not within ``ms``.
+inline std::optional<MemberLog::Founded> put_online(NodeHost& founder, const std::string& uid,
+                                                    const std::filesystem::path& root, int ms)
+{
+    auto* library = founder.hold_new(uid, root);
+    if (library == nullptr) {
+        return std::nullopt;
+    }
+    auto founded = std::make_shared<std::optional<MemberLog::Founded>>();
+    const auto reply = run_on(
+        *library,
+        [uid, founded](seventhslide::sync::SyncStore& store, const Identity& me) {
+            *founded = MemberLog(store, me, uid).found(link_fixture::k_passphrase, link_fixture::k_quick);
+            return nlohmann::json{{"ok", true}, {"wrote", true}};
+        },
+        ms);
+    return reply && reply->value("ok", false) ? *founded : std::nullopt;
+}
 
 /// What an invite and a join by it came to.
 struct Joined {
@@ -251,9 +284,11 @@ struct Joined {
 /// thread), and ``joiner`` joins by that invite in a new library folder at
 /// ``root``, as the app does: held under the machine id the invite gives it, its join entry
 /// written on its library's thread, then Reach looks for the computers the
-/// invite names. Each wait is ``ms`` at most.
+/// invite names. Each wait is ``ms`` at most. The invite is good until ``expires``.
 inline Joined join_by_invite(NodeHost& founder, const std::string& uid, const seventhslide::crypto::SigningKey& admin,
-                             NodeHost& joiner, const std::filesystem::path& root, int ms)
+                             NodeHost& joiner, const std::filesystem::path& root, int ms,
+                             seventhslide::sync::Role role = seventhslide::sync::Role::Editor,
+                             const std::string& expires = link_fixture::k_expires)
 {
     auto* at_founder = founder.library(uid);
     if (at_founder == nullptr) {
@@ -261,9 +296,8 @@ inline Joined join_by_invite(NodeHost& founder, const std::string& uid, const se
     }
     const auto invited = run_on(
         *at_founder,
-        [uid, admin](seventhslide::sync::SyncStore& store, const Identity& me) {
-            const auto code = MemberLog(store, me, uid).invite(seventhslide::sync::Role::Editor,
-                                                               link_fixture::k_expires, admin);
+        [uid, admin, role, expires](seventhslide::sync::SyncStore& store, const Identity& me) {
+            const auto code = MemberLog(store, me, uid).invite(role, expires, admin);
             return nlohmann::json{{"ok", true}, {"wrote", true}, {"code", code}};
         },
         ms);

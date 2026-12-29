@@ -6,6 +6,7 @@
 // the Sync page's password cards.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "already_running.hpp"
@@ -54,6 +55,7 @@
 #include <QSGRendererInterface>
 
 #include <functional>
+#include <iterator>
 #include <iostream>
 #include <QSignalSpy>
 #include <QSqlQuery>
@@ -70,6 +72,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <random>
 #include <set>
 #include <string>
 #include <thread>
@@ -348,10 +351,10 @@ private:
     std::function<bool()> active_;
 };
 
-/// Whether library ``id`` is joined on ``c`` and not all here yet.
 /// For what comes only once a computer is tried again.
 int long_wait() { return seventhslide::test::scaled(60000); }
 
+/// Whether library ``id`` is joined on ``c`` and not all here yet.
 bool arriving(const AppComputer& c, const QString& id)
 {
     return c.sync->libraryStates().value(id).toMap().value(QStringLiteral("arriving")).toBool();
@@ -469,6 +472,209 @@ TEST_CASE("A library joined here can be opened only once all of it is here, and 
     run_events_for(2000);
     CHECK(church.text("SELECT COUNT(*) FROM outputs") == "1");
     CHECK(laptop.text("SELECT COUNT(*) FROM outputs") == "1");
+}
+
+TEST_CASE("A library joined through whatever comes and goes opens only with all that those connected had",
+          "[syncapp]")
+{
+    // More by hand: SEVENTHSLIDE_SEEDS=300, from SEVENTHSLIDE_SEED on.
+    bool given = false;
+    const int seeds = qEnvironmentVariableIntValue("SEVENTHSLIDE_SEEDS", &given);
+    const int first = std::max(1, qEnvironmentVariableIntValue("SEVENTHSLIDE_SEED"));
+    const int seed = GENERATE_COPY(range(first, first + (given ? seeds : 6)));
+    CAPTURE(seed);
+    std::mt19937 rng(static_cast<unsigned>(seed));
+    const auto below = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+
+    Joined pair;
+    AppComputer joiner(QStringLiteral("Booth PC"));
+    std::map<AppComputer*, quint16> ports;
+    for (auto* c : {&pair.church, &pair.laptop}) {
+        ports[c] = c->sync->link().port();
+    }
+    const auto uid = pair.church.library_uid();
+    int made = 0;
+    const auto edit = [&](AppComputer& c) {
+        ++made;
+        if (below(3) == 0) {
+            import_audio(c, "Sound " + std::to_string(made) + ".mp3",
+                         std::string(static_cast<std::size_t>(50'000 + below(2'000'000)), static_cast<char>('a' + made % 26)));
+        } else {
+            c.db().exec("INSERT INTO songs (title, lyrics) VALUES ('Song " + std::to_string(made) + "', 'x')");
+        }
+    };
+    // What a library holds, by song and by file.
+    const auto all_of = [](seventhslide::db::Database& db) {
+        std::set<std::string> out;
+        QSqlQuery q(db.handle());
+        REQUIRE(q.exec(QStringLiteral("SELECT title FROM songs UNION ALL SELECT path FROM sync_media")));
+        while (q.next()) {
+            out.insert(q.value(0).toString().toStdString());
+        }
+        return out;
+    };
+    const auto at_first = all_of(pair.church.db()).size();
+    for (int i = below(4); i >= 0; --i) {
+        edit(pair.church);
+    }
+    settle(pair.church, pair.laptop);
+    // Both have it all before there is an invite: not by what either says it has.
+    std::set<std::string> before;
+    REQUIRE(wait_until([&] {
+        before = all_of(pair.church.db());
+        return before.size() == at_first + static_cast<std::size_t>(made) && all_of(pair.laptop.db()) == before;
+    }, long_wait()));
+    const auto code = pair.church.invite_code(QStringLiteral("editor"));
+    // Slow enough for things to happen on the way.
+    for (auto* c : {&pair.church, &pair.laptop}) {
+        REQUIRE(c->sync->setUploadCap(QString::number(1 + below(20))).isEmpty());
+    }
+
+    // Looked at once, as it says that it is all here: what those connected had said by
+    // then is in the library, and the files that go with it are on the disk.
+    QString id;
+    std::filesystem::path root;
+    bool judged = false;
+    std::vector<std::string> short_of;
+    const auto judge = [&] {
+        if (judged || id.isEmpty() || !joiner.sync || arriving(joiner, id)
+            || joiner.sync->libraryStates().value(id).toMap().isEmpty()) {
+            return;
+        }
+        judged = true;
+        const auto held = joiner.sync->node().library(uid)->report().held;
+        for (const auto& [machine, has] : joiner.sync->link().heard(uid).heard.has) {
+            for (const auto& [of, files] : has) {
+                if (const auto it = held.find(of); files > (it == held.end() ? 0 : it->second)) {
+                    short_of.push_back("change file " + std::to_string(files) + " of " + of + ", which " + machine + " has");
+                }
+            }
+        }
+        auto db = seventhslide::db::Database::open_file(seventhslide::library::database_file(root));
+        std::ranges::set_difference(before, all_of(db), std::back_inserter(short_of));
+        QSqlQuery q(db.handle());
+        REQUIRE(q.exec(QStringLiteral("SELECT path FROM sync_media")));
+        while (q.next()) {
+            const auto path = q.value(0).toString().toStdString();
+            if (std::filesystem::exists(seventhslide::library::media_root(root) / path)) {
+                continue;
+            }
+            for (auto* c : {&pair.church, &pair.laptop}) {
+                const auto connected = [&] {
+                    return c->sync && std::ranges::any_of(joiner.sync->link().peers(), [&](const auto* p) {
+                               return p->ready() && !p->is_closed() && p->key() == c->sync->link().identity().key.public_key();
+                           });
+                };
+                if (connected()
+                    && std::filesystem::exists(c->facade.open_library().registry()->active()->media_root() / path)) {
+                    short_of.push_back(path);
+                }
+            }
+        }
+    };
+    const auto follow = [&] { QObject::connect(joiner.sync.get(), &SyncController::stateChanged, judge); };
+    follow();
+    id = joiner.begin_join(code);
+    root = joiner.facade.open_library().registry()->find(id.toStdString())->root;
+
+    std::string story;
+    for (int i = 3 + below(9); i > 0 && !judged; --i) {
+        auto& other = below(2) == 0 ? pair.church : pair.laptop;
+        const std::string who = &other == &pair.church ? "church" : "laptop";
+        switch (below(6)) {
+        case 0:
+        case 1:
+            if (other.sync) {
+                edit(other);
+                story += who + " edits; ";
+            }
+            break;
+        case 2:
+            for (auto* p : std::vector(joiner.sync->link().peers())) {  // closed, it is off that list
+                if (p->ready() && below(2) == 0) {
+                    p->close(QStringLiteral("dropped"));
+                    story += "dropped; ";
+                }
+            }
+            break;
+        case 3:
+            if (other.sync) {
+                other.sync.reset();
+                story += who + " off; ";
+            }
+            break;
+        case 4:
+            if (!other.sync) {
+                other.start(ports[&other]);
+                story += who + " on; ";
+            }
+            break;
+        default:
+            joiner.start();
+            follow();
+            story += "joiner again; ";
+            break;
+        }
+        run_events_for(below(400));
+    }
+    for (auto* c : {&pair.church, &pair.laptop}) {
+        if (!c->sync) {
+            c->start(ports[c]);
+        }
+        REQUIRE(c->sync->setUploadCap(QString()).isEmpty());
+    }
+    INFO(story);
+    REQUIRE(wait_until([&] { return judged; }, long_wait()));
+    CHECK(short_of == std::vector<std::string>{});
+    REQUIRE(joiner.facade.libraries()->switchLibrary(id).isEmpty());
+    // And it ends as the others are.
+    REQUIRE(wait_until([&] {
+        return joiner.state_of(id) == QStringLiteral("uptodate")
+               && joiner.text("SELECT COUNT(*) FROM songs") == pair.church.text("SELECT COUNT(*) FROM songs")
+               && joiner.text("SELECT COUNT(*) FROM sync_media") == pair.church.text("SELECT COUNT(*) FROM sync_media");
+    }, long_wait()));
+}
+
+TEST_CASE("A join goes on though it was cut off before any computer had its join entry", "[syncapp]")
+{
+    // The connection alone, or the program started again too.
+    const bool again = GENERATE(false, true);
+    CAPTURE(again);
+    AppComputer church(QStringLiteral("Church PC"));
+    AppComputer laptop(QStringLiteral("Laptop"));
+    put_online(church);
+    const auto uid = church.library_uid();
+    const auto code = church.invite_code(QStringLiteral("editor"));
+    const auto on_list = [&] {
+        const auto list = church.sync->open_sync()->members();
+        return list && list->find(laptop.sync->node().library(uid)->machine()) != nullptr;
+    };
+    // Cut as soon as the list is on the laptop, and the laptop on no list but its own.
+    bool cut = false;
+    bool too_late = false;
+    QTimer look;
+    QObject::connect(&look, &QTimer::timeout, [&] {
+        const auto* files = laptop.sync->link().files(uid);
+        const auto view = files != nullptr ? files->view() : nullptr;
+        if (cut || view == nullptr || view->members.now() == nullptr || !view->members.now()->founded()) {
+            return;
+        }
+        cut = true;
+        too_late = on_list();
+        for (auto* p : std::vector(laptop.sync->link().peers())) {
+            p->close(QStringLiteral("cut off"));
+        }
+    });
+    look.start(0);
+    const auto id = laptop.begin_join(code);
+    REQUIRE(wait_until([&] { return cut; }));
+    look.stop();
+    CHECK_FALSE(too_late);
+    if (again) {
+        laptop.start();
+    }
+    REQUIRE(wait_until([&] { return !arriving(laptop, id); }, long_wait()));
+    CHECK(on_list());
 }
 
 TEST_CASE("How far a join has come is the bytes here of the size said, less the files no computer has",
