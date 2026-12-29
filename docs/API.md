@@ -699,8 +699,9 @@ Scope: `control`
 within one. On a stack with a Preview, sending `rundown.next` again cues the
 same item until it is taken.
 
-If you play an item on a stack that isn't its own, its actions don't run, the
-rundown doesn't mark it live, and `rundown.next` doesn't go on from it.
+If you play an item on a stack that isn't its own, neither its actions nor its
+section's run, the rundown doesn't mark it live, and `rundown.next` doesn't go on
+from it.
 
 A section is the items under a divider, up to the next one. While it plays,
 each slide stays for the divider's `intervalSec`, and a video or sound that
@@ -736,7 +737,7 @@ Scope: `rundown`
 | `rundown.move` | `item`, `index` | Move an item to a place. |
 | `rundown.reorder` | `items` | Put every item in this order. |
 | `rundown.setStack` | `item`, `stack` | Choose the stack an item plays on. |
-| `rundown.setActions` | `item`, `actions` | Set what else happens when an item is played. |
+| `rundown.setActions` | `item`, `actions` | Set what else happens when an item is played or a section starts. |
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
@@ -773,19 +774,28 @@ Scope: `rundown`
 | `actions[].stack?` | string | The id of the stack to blank or freeze. |
 | `actions[].sendMessage?` | string | The stage message to put up, at most 500 characters. |
 | `actions[].clearMessage?` | bool | true to take the stage message down. |
+| `actions[].headerOnly?` | bool | A divider's only. true to run it when the section's header is used or the section is played, and not when an item starts the section. |
 
 <!-- end -->
 
 Each `rundown.add...` returns the ids it made, as `{"items": ["<id>"]}`. A
 folder of anything but images makes one item for each thing in it.
 
-An item's actions run when it goes live, and a divider's when its section
-starts. An item's actions can't play an item on its own stack, or clear or
-freeze that stack. A divider's can, but one on the stack its first item takes
-is skipped. They run each time it is played, and a timer they start that is
-running already, or past its time, goes on as it was: to start one over, reset
-it and then start it. The timer is the library's or the open service's, and not
-a `countdown_to`.
+An item's actions run each time it goes live. They can't play an item on its own
+stack, or clear or freeze that stack.
+
+A divider's actions run when its section starts: its header is double-clicked in
+the app, it is played as a whole or gone on to (`playNext`), or an item in it
+goes live after one of another section, just before that item's own. The next
+items of the section don't run them again, and a track of a section whose music
+is still on its stack doesn't start it. What `headerOnly` marks is left out when
+an item starts the section. An action that would play on, clear or freeze the
+stack the item takes is skipped, and a section that an action plays starts after
+everything else.
+
+A timer they start that is running already, or past its time, goes on as it was:
+to start one over, reset it and then start it. The timer is the library's or the
+open service's, and not a `countdown_to`.
 
 `blank` and `freeze` set, and never toggle. Those that freeze go before the item
 does, wherever they are in the list, so what was showing is what is held.
@@ -956,7 +966,7 @@ The open service and its items.
 | `items[].live` | bool | It is live on the tab. |
 | `items[].cued` | bool | It is cued on the tab. |
 | `items[].stack` | string or null | The stack chosen for it; null when it goes by its type. |
-| `items[].actions` | object[] | What else happens when it is played, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day. |
+| `items[].actions` | object[] | What else happens when it is played, or its section starts, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day. |
 | `items[].actions[].play` | string or null | The id of the item it plays. A divider plays its section. |
 | `items[].actions[].clear` | string or null | The id of the stack it clears. |
 | `items[].actions[].startTimer` | string or null | The id of the timer it starts. |
@@ -968,6 +978,7 @@ The open service and its items.
 | `items[].actions[].stack` | string or null | The id of the stack it blanks or freezes. |
 | `items[].actions[].sendMessage` | string or null | The stage message it puts up. |
 | `items[].actions[].clearMessage` | bool or null | true when it takes the stage message down. |
+| `items[].actions[].headerOnly` | bool or null | An item that starts the section does not run it; null for an item that is not a divider. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |
 | `items[].section.playing` | bool | It is being played as a whole. |

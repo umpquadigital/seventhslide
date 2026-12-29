@@ -193,6 +193,10 @@ TEST_CASE("A section's arrow only opens and shuts it, however fast it is clicked
     auto& show = facade.library_show();
     const auto& it = facade.lib.items;
     REQUIRE(show.rundown()->addDivider(QStringLiteral("Worship"), 3));
+    REQUIRE(show.rundown()
+                ->set_item_actions(*show.session().service_items()[3].item_id,
+                                   {seventhslide::model::MessageAction{"Worship"}})
+                .isEmpty());
     REQUIRE(show.live()->selectServiceItem(0, true));
     OperatorUi ui(facade);
     QObject* column = ui.find_component("ServicePanel");
@@ -201,7 +205,6 @@ TEST_CASE("A section's arrow only opens and shuts it, however fast it is clicked
     const auto selected = [column] { return id_set(column->property("selectedItemIds")); };
     const auto current = [column] { return column->property("selectedItemId").toLongLong(); };
     const auto shut = [list] { return row_of(list, 3)->property("sectionShut").toBool(); };
-    const qint64 section = row_of(list, 3)->property("itemId").toLongLong();
 
     // Picked from the last up: the current row is not the last key.
     click(w, centre_of(row_of(list, 2)));
@@ -224,10 +227,13 @@ TEST_CASE("A section's arrow only opens and shuts it, however fast it is clicked
     CHECK(live_item(facade) == it[0]);
     click_twice(w, title, arrow);
     CHECK(live_item(facade) == it[0]);
+    CHECK(show.session().message().empty());
 
-    // As far apart on the title, they send the section.
+    // As far apart on the title, they run the section's actions, and what is
+    // live stays.
     click_twice(w, title, title + QPoint(4, 0));
-    CHECK(live_item(facade) == section);
+    CHECK(show.session().message() == "Worship");
+    CHECK(live_item(facade) == it[0]);
 }
 
 // The list, scrolled to its end, gets shorter as its last section shuts: the

@@ -7,19 +7,23 @@ import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
 // item or section, clears a stack, works a timer, blanks or freezes what the
-// outputs show, or sends the stage message.
+// outputs show, or sends the stage message. A section's run as it starts, or
+// for its header alone.
 AppDialog {
     id: root
 
     required property ShowConsole show
     property var itemId: -1
-    /// The actions as edited: ``[{type, kind, target}]``, as
+    /// The row is a section's header.
+    property bool section: false
+    /// The actions as edited: ``[{type, kind, target, headerOnly}]``, as
     /// RundownController.itemActions lists them, each "" until chosen.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
     readonly property int typeW: 130
     readonly property int kindW: 130
+    readonly property int whenW: 140
     /// What an action works on.
     readonly property var types: [{ value: "item", label: qsTr("Item"), icon: "list" },
                                   { value: "stack", label: qsTr("Stack"), icon: "layers" },
@@ -43,6 +47,9 @@ AppDialog {
                 { value: "pause_timer", label: qsTr("Pause") },
                 { value: "reset_timer", label: qsTr("Reset") }]
     })
+    /// When a section's runs, by its ``headerOnly``.
+    readonly property var whens: [{ value: false, label: qsTr("Section starts") },
+                                  { value: true, label: qsTr("Header only") }]
     /// What each type can name, as OptionField lists it.
     property var targets: ({})
 
@@ -76,6 +83,7 @@ AppDialog {
             output: named(found.outputs),
             timer: timers
         }
+        root.section = found.section
         root.draft = found.actions
         root.picked = root.draft.length ? 0 : -1
         root.open = true
@@ -95,8 +103,9 @@ AppDialog {
         return action.kind.length > 0 && (!root.takesTarget(action) || action.target.trim().length > 0)
     }
 
-    function change(index, action) {
-        root.draft = root.draft.map((kept, i) => i === index ? action : kept)
+    /// Give action ``index`` these ``fields``; the rest stay.
+    function change(index, fields) {
+        root.draft = root.draft.map((kept, i) => i === index ? Object.assign({}, kept, fields) : kept)
     }
 
     /// The kind stays if ``type`` has it too, and is chosen if it has no other.
@@ -111,18 +120,18 @@ AppDialog {
 
     /// The target stays unless ``kind`` cannot have it.
     function chooseKind(index, kind) {
-        const next = { type: root.draft[index].type, kind: kind, target: root.draft[index].target }
+        const next = Object.assign({}, root.draft[index], { kind: kind })
         if (next.type !== "message" && !root.targetsOf(next).some(one => one.value === next.target))
             next.target = ""
         root.change(index, next)
     }
 
     function chooseTarget(index, target) {
-        root.change(index, { type: root.draft[index].type, kind: root.draft[index].kind, target: target })
+        root.change(index, { target: target })
     }
 
     function add() {
-        root.draft = root.draft.concat([{ type: "", kind: "", target: "" }])
+        root.draft = root.draft.concat([{ type: "", kind: "", target: "", headerOnly: false }])
         root.pick(root.draft.length - 1)
     }
 
@@ -205,6 +214,12 @@ AppDialog {
                     Layout.fillWidth: true
                     label: qsTr("Target")
                 }
+                TableGroove { visible: root.section }
+                TableColumnHead {
+                    visible: root.section
+                    Layout.preferredWidth: root.whenW + Style.scrollGap
+                    label: qsTr("When")
+                }
             }
 
             WellList {
@@ -216,7 +231,7 @@ AppDialog {
                 delegate: TableRow {
                     id: line
                     required property int index
-                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "" }
+                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "", headerOnly: false }
 
                     implicitHeight: Style.groupRowH
                     selected: root.picked === line.index
@@ -294,6 +309,19 @@ AppDialog {
                     Item {
                         visible: !root.takesTarget(line.action)
                         Layout.fillWidth: true
+                    }
+                    TableGroove { visible: root.section }
+                    OptionField {
+                        objectName: "actionWhen"
+                        visible: root.section
+                        Layout.preferredWidth: root.whenW - 2 * Layout.leftMargin
+                        Layout.leftMargin: 6
+                        Layout.rightMargin: 6
+                        accessibleName: qsTr("When")
+                        options: root.whens
+                        value: line.action.headerOnly
+                        onPressed: root.picked = line.index
+                        onPicked: headerOnly => root.change(line.index, { headerOnly: headerOnly })
                     }
                 }
             }

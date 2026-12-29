@@ -4,6 +4,9 @@
 // another row of the same service (a divider: the section under it), clears a
 // stack, works a timer, blanks or freezes what outputs show, or sends the stage
 // message.
+//
+// A divider's run as its section starts: its header is used, it is played, or an
+// item in it goes live after another section's (Session::section).
 
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/util/enum_names.hpp"
@@ -86,7 +89,14 @@ inline constexpr int k_longest_message = 500;
 /// (``QString::simplified``).
 [[nodiscard]] bool message_fits(std::string_view text);
 
-using Action = std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction>;
+struct Action : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction> {
+    using variant::variant;
+
+    /// A divider's: an item going live does not run it.
+    bool header_only = false;
+
+    [[nodiscard]] bool operator==(const Action&) const = default;
+};
 
 /// The most actions a row has. They all run at once as it goes live, and a
 /// list from a file or another computer can be any length.
@@ -99,8 +109,8 @@ inline constexpr std::size_t k_max_actions = 100;
 /// ``item`` keeping ``actions``, in ``data["actions"]``: ``{"play": 12}``,
 /// ``{"clear": "main"}``, ``{"start_timer": "<uid>"}`` (``k_timer_works``),
 /// ``{"message": "text"}``, and ``{"blank": true}`` (``k_displays``; false lifts
-/// it) with ``"output"`` or ``"stack"`` for one alone. With none it keeps no
-/// list.
+/// it) with ``"output"`` or ``"stack"`` for one alone. Each has
+/// ``"header_only": true`` too when it is. With none it keeps no list.
 void set_actions(ServiceItem& item, const std::vector<Action>& actions);
 
 /// Have ``edit`` change each of ``item``'s actions, or drop it by returning

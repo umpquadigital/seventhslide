@@ -202,6 +202,10 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     live.data = {{"kind", "stream"}, {"name", "Stream"}, {"url", "srt://host:9000?passphrase=secret"}};
     auto divider = row(ContentKind::Divider, "Sermon");
     divider.data = {{"advance_ms", 12000}, {"loop", true}, {"play_next", true}};
+    divider.actions = song.actions;
+    for (auto& action : divider.actions) {
+        action.header_only = true;
+    }
     r.rows = {song, video, picture, web, live, divider};
 
     std::string refusal;
@@ -224,6 +228,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     CHECK(refused("/rows/0/actions", {{{"blank", "yes"}}}));
     CHECK(refused("/rows/0/actions", {{{"blank", true}, {"output", 7}}}));
     CHECK(refused("/rows/0/actions", {{{"message", 7}}}));
+    CHECK(refused("/rows/5/actions", {{{"message", "x"}, {"header_only", 1}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));
     CHECK(refused("/timers/0/length_s", 0));
@@ -238,6 +243,12 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
         m.items, refusal);
     REQUIRE(newer);
     CHECK(newer->rows[0].actions.empty());
+    // Only a divider has a header.
+    const auto song_header = ex::read_rundown(
+        with(good, "/rows/0/actions", {{{"message", "x"}, {"header_only", true}}}), m.items, refusal);
+    REQUIRE(song_header);
+    REQUIRE(song_header->rows[0].actions.size() == 1);
+    CHECK_FALSE(song_header->rows[0].actions[0].header_only);
     // A package made before services had timers has none.
     auto j = good;
     j.erase("timers");

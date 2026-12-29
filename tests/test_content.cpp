@@ -273,6 +273,19 @@ TEST_CASE("Blank, freeze and message actions read back as they were set", "[mode
     CHECK(item.data["actions"][0] == nlohmann::json{{"blank", true}});
     CHECK(item.data["actions"][1] == nlohmann::json{{"blank", false}, {"output", "out"}});
 
+    // For a section's header alone, each kind is as it was.
+    auto header = actions;
+    header.emplace_back(seventhslide::model::PlayAction{4});
+    header.emplace_back(seventhslide::model::ClearAction{"main"});
+    header.emplace_back(seventhslide::model::TimerAction{.timer_uid = "abc"});
+    for (auto& action : header) {
+        action.header_only = true;
+    }
+    seventhslide::model::set_actions(item, header);
+    CHECK(seventhslide::model::actions_of(item) == header);
+    CHECK(seventhslide::model::actions_of(item) != actions);
+    CHECK(item.data["actions"][0] == nlohmann::json{{"blank", true}, {"header_only", true}});
+
     seventhslide::model::set_actions(item, {MessageAction{longest + "!"}});
     CHECK(seventhslide::model::actions_of(item).empty());
 }

@@ -559,6 +559,7 @@ private:
         for (const auto& [at, id] : row_id) {
             std::vector<model::Action> actions;
             for (const auto& action : r.rows[at].actions) {
+                const auto had = actions.size();
                 if (const auto* clear = std::get_if<exchange::RowClear>(&action)) {
                     if (const auto* stack = stack_here(stacks_, clear->stack_id, clear->stack_name)) {
                         actions.emplace_back(model::ClearAction{stack->id});
@@ -578,6 +579,9 @@ private:
                     }
                 } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
                     actions.emplace_back(*message);
+                }
+                if (actions.size() > had) {
+                    actions.back().header_only = action.header_only;
                 }
             }
             if (!actions.empty()) {

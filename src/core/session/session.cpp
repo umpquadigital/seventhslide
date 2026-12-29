@@ -187,10 +187,52 @@ bool Session::action_runs(const model::ServiceItem& item, const model::Action& a
     return !off && takes_action(item, action) && !action_changes(action, own_stack);
 }
 
-void Session::before_landing(const model::ServiceItem& item, const model::ServiceItem& lands)
+bool Session::start_section(int index)
+{
+    if (index < 0 || index >= static_cast<int>(service_items_.size())) {
+        return false;
+    }
+    const auto& divider = service_items_[static_cast<std::size_t>(index)];
+    if (divider.item_type != model::k_item_type_divider || model::actions_of(divider).empty()) {
+        return false;
+    }
+    section_ = divider.item_id.value_or(0);
+    before_landing(divider, {});
+    (void)run_actions(divider, {}, Land::Live);
+    return true;
+}
+
+int Session::divider_over(int row) const
+{
+    for (int r = row - 1; r >= 0; --r) {
+        if (service_items_[static_cast<std::size_t>(r)].item_type == model::k_item_type_divider) {
+            return r;
+        }
+    }
+    return -1;
+}
+
+std::optional<model::ServiceItem> Session::section_started_by(const model::ServiceItem& item, const Stack& stack)
+{
+    const int row = divider_over(static_cast<int>(&item - service_items_.data()));
+    const auto id = row < 0 ? 0 : service_items_[static_cast<std::size_t>(row)].item_id.value_or(0);
+    const bool plays_on = item.kind() == model::ContentKind::Audio && stack.service_item
+                       && divider_over(service_row_of(*stack.service_item)) == row;
+    if (id == section_ || plays_on) {
+        return std::nullopt;
+    }
+    section_ = id;
+    if (row < 0) {
+        return std::nullopt;
+    }
+    auto section = service_items_[static_cast<std::size_t>(row)];
+    (void)model::edit_actions(section, [](const model::Action& action) { return !action.header_only; });
+    return section;
+}
+
+void Session::before_landing(const model::ServiceItem& item, std::string_view own_stack)
 {
     using Of = model::DisplayAction::Of;
-    const auto own_stack = planned_stack_of(lands);
     for (const auto& action : model::actions_of(item)) {
         const auto* display = std::get_if<model::DisplayAction>(&action);
         if (display == nullptr || !action_runs(item, action, own_stack)) {
@@ -494,6 +536,7 @@ void Session::open_service(std::optional<std::int64_t> service_id,
     service_id_ = service_id;
     service_themes_ = std::move(service_themes);
     service_items_ = std::move(items);
+    section_ = 0;
     sections_asked_.clear();
     timers_asked_.clear();
     clear_all_stacks();
@@ -522,10 +565,18 @@ std::optional<Slot> Session::send_service_item_to(int index, std::string_view st
 std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, Stack& stack,
                                               bool focus_target, Land land, Actions actions)
 {
+    if (item.item_type == model::k_item_type_divider) {
+        return std::nullopt;
+    }
     const auto side = landing_side(stack, land);
     const bool runs = side == StackSide::Program && actions == Actions::Run && planned_stack_of(item) == stack.id();
+    // The section's go first, so the item's win.
+    const auto section = runs ? section_started_by(item, stack) : std::nullopt;
+    if (section) {
+        before_landing(*section, stack.id());
+    }
     if (runs) {
-        before_landing(item, item);
+        before_landing(item, stack.id());
     }
     auto& landed = *stack.side(side);
     landed.apply_live_from_service_item(item, build_context());
@@ -547,6 +598,9 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
         return Slot{stack.id(), side};
     }
     show_service_row(stack, item, true);
+    if (section) {
+        (void)run_actions(*section, stack.id(), land);
+    }
     if (runs) {
         (void)run_actions(item, stack.id(), land);
     }
@@ -646,8 +700,12 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     const auto item_id = stack->preview->service_item_id();
     const auto* item = item_id ? find_service_item(*item_id) : nullptr;
     const bool planned = item != nullptr && planned_stack_of(*item) == stack->id();
+    const auto section = planned ? section_started_by(*item, *stack) : std::nullopt;
+    if (section) {
+        before_landing(*section, stack->id());
+    }
     if (planned) {
-        before_landing(*item, *item);
+        before_landing(*item, stack->id());
     }
     std::swap(stack->program, *stack->preview);
     auto& live = stack->program;
@@ -673,6 +731,9 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     // The selected row is what is live, and its actions run.
     if (planned) {
         show_service_row(*stack, *item, true);
+        if (section) {
+            (void)run_actions(*section, stack->id(), Land::Live);
+        }
         (void)run_actions(*item, stack->id(), Land::Live);
     } else {
         // Content, or a row sent here off its plan (send_service_item_to),

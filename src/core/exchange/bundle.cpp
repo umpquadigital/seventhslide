@@ -465,6 +465,9 @@ json to_json(const Rundown& r)
             } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
                 out["message"] = message->text;
             }
+            if (action.header_only) {
+                out["header_only"] = true;
+            }
             j["actions"].push_back(std::move(out));
         }
         rows.push_back(std::move(j));
@@ -589,6 +592,7 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
             read_stack(*stack, row.stack_id, row.stack_name);
         }
         for (const auto& v : f.list("actions")) {
+            const auto had = row.actions.size();
             // One of a kind not known here is passed over.
             Fields a(v);
             if (const json* stack = a.object("clear")) {
@@ -618,7 +622,8 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                     display.action.id = a.text("output", true, 200);
                 }
                 // One that names something else too is passed over, as where it is stored.
-                if (v.at(shown->name).is_boolean() && v.size() == (display.action.of == Of::All ? 1U : 2U)) {
+                if (v.at(shown->name).is_boolean()
+                    && v.size() - v.count("header_only") == (display.action.of == Of::All ? 1U : 2U)) {
                     row.actions.push_back(std::move(display));
                 }
             } else {
@@ -632,6 +637,9 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                         break;
                     }
                 }
+            }
+            if (const bool header_only = a.flag("header_only"); row.actions.size() > had) {
+                row.actions.back().header_only = header_only && row.kind == model::ContentKind::Divider;
             }
             if (!a.ok()) {
                 f.fail();

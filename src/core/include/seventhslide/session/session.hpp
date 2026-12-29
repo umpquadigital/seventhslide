@@ -169,9 +169,10 @@ public:
     /// Select a rundown item onto its resolved stack.
     /// When ``focus_target`` is false, live content still updates but the
     /// operator focus tab is left alone (background auto-advance). Live, it
-    /// is the stack's row and the selected row, and its actions run. Landed
-    /// in a Preview, it is cued: all of that waits for the take. Returns the
-    /// side it landed on; none when ``index`` names no row.
+    /// is the stack's row and the selected row, and its actions run, after its
+    /// section's when it starts the section (``section``). Landed in a
+    /// Preview, it is cued: all of that waits for the take. Returns the side it
+    /// landed on; none when ``index`` names no row, or a divider.
     std::optional<Slot> select_service_item(int index,
                                             bool focus_target = true,
                                             Land land = Land::Cue,
@@ -180,28 +181,42 @@ public:
     /// select_service_item does, and focus it. On a stack the row does not
     /// plan to play on, it goes alone (no action runs) and the rundown
     /// keeps its place: the row is not made the selected one, live or at the
-    /// take. None when either names nothing.
+    /// take. None when either names nothing, or the row is a divider.
     std::optional<Slot> send_service_item_to(int index,
                                              std::string_view stack_id,
                                              Land land = Land::Cue);
+    /// The operator used the header of the section at divider row ``index``:
+    /// run its actions, leaving the rest as it is. False when it is no divider's,
+    /// or has none.
+    bool start_section(int index);
+    /// The divider of the section the operator is in; 0 for the rows above the
+    /// first, or before any. An item that goes live as the service's own
+    /// play starts its section when it is another, unless it is a track that
+    /// takes over from one of its section on the same stack.
+    [[nodiscard]] std::int64_t section() const noexcept { return section_; }
+    void set_section(std::int64_t divider_id) noexcept { section_ = divider_id; }
+    /// The row of the divider over ``row``; -1 for none.
+    [[nodiscard]] int divider_over(int row) const;
+    /// The stack ``item`` plays on by plan (its pin, else its type default).
+    [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
     /// Whether ``item`` can have ``action``: the row, stack or output it names
     /// exists, and it does not change what ``item`` is about to show
     /// (``action_changes``) or play ``item`` itself; or the timer it names takes
     /// actions (``TimerBoard::takes_actions``). A divider is on no stack.
     [[nodiscard]] bool takes_action(const model::ServiceItem& item, const model::Action& action) const;
-    /// Do what ``item``'s actions do before ``lands`` goes live (a divider's
-    /// first item, or ``item`` itself): they freeze, so what an output or stack
-    /// was showing is what it holds, and settle what they are about to blank, so
-    /// what lands keeps its own way in.
-    void before_landing(const model::ServiceItem& item, const model::ServiceItem& lands);
+    /// Do what ``item``'s actions do before anything goes live on ``own_stack``:
+    /// they freeze, so what an output or stack was showing is what it holds, and
+    /// settle what they are about to blank, so what lands keeps its own way in.
+    void before_landing(const model::ServiceItem& item, std::string_view own_stack);
     /// Run the rest of ``item``'s actions, in order, once it is live, and
     /// return the items they played. Those that change ``own_stack``, where
-    /// ``item`` went live, are passed over (``action_changes``). What an action
-    /// plays goes live on its own stack, its own actions not run and the
-    /// operator's focus and the selected row left alone. Where it already shows
-    /// it carries on, but media that is paused or ended plays, unless it waits
-    /// for Play. ``land`` is how ``item`` went live. Sections and timers are only
-    /// asked for (``take_sections_asked``, ``take_timers_asked``).
+    /// ``item`` or the one starting its section went live (empty: none did),
+    /// are passed over (``action_changes``). What an action plays goes live on
+    /// its own stack, its own actions not run and the operator's focus and the
+    /// selected row left alone. Where it already shows it carries on, but media
+    /// that is paused or ended plays, unless it waits for Play. ``land`` is how
+    /// ``item`` went live. Sections and timers are only asked for
+    /// (``take_sections_asked``, ``take_timers_asked``).
     std::vector<std::int64_t> run_actions(const model::ServiceItem& item,
                                           std::string_view own_stack,
                                           Land land);
@@ -550,8 +565,10 @@ private:
     /// send_service_item_to.
     std::optional<Slot> land_service_item(const model::ServiceItem& item, Stack& stack, bool focus_target,
                                           Land land, Actions actions);
-    /// The stack ``item`` plays on by plan (its pin, else its type default).
-    [[nodiscard]] std::string planned_stack_of(const model::ServiceItem& item) const;
+    /// The divider of the section that ``item``, going live on ``stack``, starts,
+    /// with the actions that run then (``section``).
+    [[nodiscard]] std::optional<model::ServiceItem> section_started_by(const model::ServiceItem& item,
+                                                                      const Stack& stack);
     /// Whether ``action`` clears or freezes stack ``stack_id``, or plays an item
     /// planned on it, alone or in a section. The row it plays is in the service.
     [[nodiscard]] bool action_changes(const model::Action& action, std::string_view stack_id) const;
@@ -578,6 +595,7 @@ private:
     /// one, and the web remote's "next" moves it.
     std::string service_stack_id_;
     std::string armed_send_to_;
+    std::int64_t section_ = 0;
     std::vector<std::int64_t> sections_asked_;
     std::vector<model::TimerAction> timers_asked_;
     PlayerFor player_for_;

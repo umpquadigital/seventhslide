@@ -55,7 +55,8 @@ public:
         return title_of_stack(session_.focused_stack().program);
     }
 
-    /// Play a rundown row, from ``line``.
+    /// Play a rundown row, from ``line``; a divider's runs its section's actions
+    /// (``Session::start_section``).
     Q_INVOKABLE bool selectServiceItem(int index,
                                        bool live = false,
                                        const QString& stack_id = QString(),

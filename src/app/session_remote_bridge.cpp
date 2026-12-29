@@ -165,8 +165,7 @@ CommandResult resolve_bible_ref(db::BibleRepository& repo, std::int64_t bible_id
 /// What a side holds, as ``content`` says it; null for nothing.
 nlohmann::json content_name(model::ContentKind kind)
 {
-    return kind == model::ContentKind::Divider ? nlohmann::json()
-                                               : or_null(std::string(model::to_string(kind)));
+    return or_null(std::string(model::to_string(kind)));
 }
 
 /// Line ``line``'s label, whole (the line model cuts a long one short, for
@@ -390,6 +389,8 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
             listed_action["sendMessage"] = message ? or_null(message->text) : nlohmann::json();
             listed_action["clearMessage"] =
                 message && message->text.empty() ? nlohmann::json(true) : nlohmann::json();
+            listed_action["headerOnly"] =
+                row.item_type == model::k_item_type_divider ? nlohmann::json(action.header_only) : nlohmann::json();
             actions.push_back(std::move(listed_action));
         }
         nlohmann::json section;

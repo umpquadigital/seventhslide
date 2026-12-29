@@ -153,9 +153,10 @@ public:
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
-    /// Row ``item_id``'s ``actions`` (``[{type, kind, target}]``) and what they
-    /// can name. Empty when there is no such row. By type, the kinds and what the
-    /// target is an ``id`` of:
+    /// Row ``item_id``'s ``actions`` (``[{type, kind, target, headerOnly}]``),
+    /// whether it is a ``section``, whose alone can be ``headerOnly``, and what
+    /// they can name. Empty when there is no such row. By type, the kinds and what
+    /// the target is an ``id`` of:
     /// - "item": "play"; ``rows`` (``[{id, number, title, itemType}]``)
     /// - "stack": "clear", "blank", "unblank", "freeze", "unfreeze"; ``stacks``
     ///   (``[{id, name, icon, own}]``), but one that is the row's ``own`` cannot

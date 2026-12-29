@@ -758,16 +758,18 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
         }
     }
     QVariantList actions;
-    const auto list = [&actions](std::string_view type, std::string_view kind, const QString& target) {
-        actions.push_back(QVariantMap{{QStringLiteral("type"), QString::fromUtf8(type)},
-                                      {QStringLiteral("kind"), QString::fromUtf8(kind)},
-                                      {QStringLiteral("target"), target}});
-    };
+    const bool section = own.item_type == model::k_item_type_divider;
     for (const auto& action : model::actions_of(own)) {
         // What it names may have gone, or moved to the row's own stack.
         if (!session_.takes_action(own, action)) {
             continue;
         }
+        const auto list = [&](std::string_view type, std::string_view kind, const QString& target) {
+            actions.push_back(QVariantMap{{QStringLiteral("type"), QString::fromUtf8(type)},
+                                          {QStringLiteral("kind"), QString::fromUtf8(kind)},
+                                          {QStringLiteral("target"), target},
+                                          {QStringLiteral("headerOnly"), section && action.header_only}});
+        };
         if (const auto* play = std::get_if<model::PlayAction>(&action)) {
             list("item", "play", QString::number(play->item_id));
         } else if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
@@ -783,6 +785,7 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
         }
     }
     return {{QStringLiteral("actions"), actions},
+            {QStringLiteral("section"), section},
             {QStringLiteral("rows"), rows},
             {QStringLiteral("stacks"), stacks},
             {QStringLiteral("outputs"), outputs},
@@ -816,6 +819,7 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
         } else {
             return refusal::unknown_command();
         }
+        kept.back().header_only = action.value(QStringLiteral("headerOnly")).toBool();
     }
     return set_item_actions(item_id, kept);
 }
@@ -837,6 +841,9 @@ try {
         return tr("An item can have up to %n action(s).", "", static_cast<int>(model::k_max_actions));
     }
     for (const auto& action : actions) {
+        if (action.header_only && item->item_type != model::k_item_type_divider) {
+            return tr("Only a section's actions can be for its header alone.");
+        }
         const auto* play = std::get_if<model::PlayAction>(&action);
         if (play != nullptr && session_.service_row_of(play->item_id) < 0) {
             return refusal::items_gone();

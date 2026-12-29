@@ -185,7 +185,14 @@ struct RowDisplay {
 };
 
 /// One of a row's actions (``model::Action``).
-using RowAction = std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction>;
+struct RowAction : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction> {
+    using variant::variant;
+
+    /// As ``model::Action``'s.
+    bool header_only = false;
+
+    [[nodiscard]] bool operator==(const RowAction&) const = default;
+};
 
 /// One row of a service's rundown.
 struct RundownRow {

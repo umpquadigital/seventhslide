@@ -177,9 +177,9 @@ TEST_CASE("SessionFacade service dividers add / rename", "[app][divider]")
     REQUIRE(facade.library_show().rundown()->addDivider(QString()));
     REQUIRE(rundown_row(facade, 3, ServiceItemModel::TitleRole).toString() == QStringLiteral("Section"));
 
-    REQUIRE(facade.library_show().live()->selectServiceItem(1));
-    REQUIRE(facade.library_show().session().focused_stack().program.service_item_id().has_value());
-    REQUIRE(rundown_row(facade, 1, ServiceItemModel::SelectedRole).toBool());
+    // It never goes live.
+    CHECK_FALSE(facade.library_show().live()->selectServiceItem(1));
+    CHECK_FALSE(rundown_row(facade, 1, ServiceItemModel::SelectedRole).toBool());
 }
 
 TEST_CASE("SessionFacade resolveBibleRef + rename/delete", "[app][bible]")
@@ -1168,7 +1168,8 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     const auto action = [](const char* type, const char* kind, const QString& target) {
         return QVariantMap{{QStringLiteral("type"), QString::fromLatin1(type)},
                            {QStringLiteral("kind"), QString::fromLatin1(kind)},
-                           {QStringLiteral("target"), target}};
+                           {QStringLiteral("target"), target},
+                           {QStringLiteral("headerOnly"), false}};
     };
 
     // A song's: neither itself nor an item or section on its stack, by the
@@ -1206,6 +1207,29 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("message", "send", QStringLiteral(" "))}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("stack", "clear", lobby))).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
+
+    // A section's can be for its header alone.
+    CHECK_FALSE(rundown.itemActions(ids[1]).value(QStringLiteral("section")).toBool());
+    CHECK(rundown.itemActions(ids[0]).value(QStringLiteral("section")).toBool());
+    auto header = actions;
+    for (auto& one : header) {
+        auto changed = one.toMap();
+        changed[QStringLiteral("headerOnly")] = true;
+        one = changed;
+    }
+    CHECK_FALSE(rundown.setItemActions(ids[1], header).isEmpty());
+    REQUIRE(rundown.setItemActions(ids[0], header).isEmpty());
+    CHECK(rundown.itemActions(ids[0]).value(QStringLiteral("actions")).toList() == header);
+
+    // Used, the header does those and leaves what is live.
+    REQUIRE(show.live()->selectServiceItem(1));
+    show.session().set_message({});
+    CHECK(show.live()->selectServiceItem(0));
+    CHECK(show.session().service_item_index() == 1);
+    CHECK(show.session().message().empty());
+    REQUIRE(rundown.setItemActions(ids[0], {header[6]}).isEmpty());
+    CHECK(show.live()->selectServiceItem(0));
+    CHECK(show.session().message() == "Please stand");
 
     // Moved to the Lobby, the song can no longer clear it, freeze it or play what is on it.
     REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());

@@ -480,6 +480,17 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                   model::DisplayAction{.of = Of::Stack, .id = "lyrics"},
                                   model::MessageAction{"Please stand"}});
         services->replace_item_data(song_row, item.data);
+        // The divider's are the same, for its header alone.
+        auto actions = model::actions_of(item);
+        for (auto& action : actions) {
+            action.header_only = true;
+        }
+        for (auto& row : services->list_items(service_id)) {
+            if (row.kind() == model::ContentKind::Divider) {
+                model::set_actions(row, actions);
+                services->replace_item_data(*row.item_id, row.data);
+            }
+        }
     }
 
     auto& exporter = *from.exporter();
@@ -573,6 +584,11 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                         model::DisplayAction{.what = model::Display::Freeze, .of = Of::Output, .id = "dst-hd"},
                                         model::DisplayAction{.of = Of::Stack, .id = std::string(model::k_default_stack_id)},
                                         model::MessageAction{"Please stand"}});
+    auto header = model::actions_of(rows[0]);
+    for (auto& action : header) {
+        action.header_only = true;
+    }
+    CHECK(model::actions_of(rows[1]) == header);
     CHECK(rows[3].data["url"] == "srt://host:9000?passphrase=secret");
 
     // The video is the library's, in a folder named for the service.

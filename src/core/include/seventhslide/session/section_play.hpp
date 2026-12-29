@@ -19,7 +19,7 @@
 // an earlier item put on another stack stays: music plays on until it ends,
 // is cleared or is replaced.
 //
-// An item's actions run each time it is played. The divider's run as its
+// An item's actions run each time it is played. The divider's all run as its
 // section begins, not on each loop. A section started by an action runs no
 // actions, and is left alone if it already plays. A row that an item's action
 // played is passed over until the section starts again, and one that the
@@ -101,8 +101,6 @@ private:
     /// ``run``'s stack is still paced as it set it (or ran out of it).
     [[nodiscard]] bool paced(const Run& run) const;
     [[nodiscard]] bool done(const Run& run) const;
-    /// The row of the divider over ``row``; -1 for none.
-    [[nodiscard]] int divider_over(int row) const;
     /// The rows under the divider at ``divider_row``, in order.
     [[nodiscard]] std::vector<int> rows_under(int divider_row) const;
 
