@@ -242,8 +242,15 @@ std::vector<SectionSpec> build_sections()
                         "It blanks (true) or lifts a blank (false): every output, or the one `output` "
                         "or `stack` names."},
                        {"freeze", F::Bool, true, "The same, for a freeze."},
-                       {"output", F::String, true, "The id of the output it blanks or freezes."},
-                       {"stack", F::String, true, "The id of the stack it blanks or freezes."},
+                       {"gainDb", F::Number, true,
+                        "The level it sets in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is "
+                        "the most, and -96 is silence."},
+                       {"mute", F::Bool, true,
+                        "It mutes (true) or unmutes (false) the `output` or `stack` named."},
+                       {"output", F::String, true,
+                        "The id of the output it blanks, freezes, mutes or sets the level of."},
+                       {"stack", F::String, true,
+                        "The id of the stack it blanks, freezes, mutes or sets the level of."},
                        {"sendMessage", F::String, true, "The stage message it puts up."},
                        {"clearMessage", F::Bool, true, "true when it takes the stage message down."},
                        {"playMedia", F::String, true, "The id of the stack whose video or audio it plays."},

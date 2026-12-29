@@ -164,6 +164,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     using seventhslide::model::Display;
     using seventhslide::model::DisplayAction;
     using seventhslide::model::MediaWork;
+    using Strip = seventhslide::model::MixerAction;
     std::string longest;
     for (int i = 0; i < seventhslide::model::k_longest_message; ++i) {
         longest += "\u3042";
@@ -193,7 +194,11 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
                     ex::RowDisplay{{.what = Display::Blank, .of = DisplayAction::Of::Stack, .id = "audio"}, "Audio"},
                     seventhslide::model::MessageAction{longest}, seventhslide::model::MessageAction{},
                     ex::RowMedia{{.work = MediaWork::Pause, .stack_id = "audio"}, "Audio"},
-                    ex::RowMedia{{.work = MediaWork::Skip, .stack_id = "audio", .seconds = -10}, "Audio"}};
+                    ex::RowMedia{{.work = MediaWork::Skip, .stack_id = "audio", .seconds = -10}, "Audio"},
+                    ex::RowMixer{{Strip::Work::Level, Strip::Of::Stack, "audio", -12.5}, "Audio"},
+                    ex::RowMixer{{Strip::Work::Level, Strip::Of::Output, "9f3c", -96.0}, ""},
+                    ex::RowMixer{{Strip::Work::Mute, Strip::Of::Output, "9f3c"}, ""},
+                    ex::RowMixer{{Strip::Work::Unmute, Strip::Of::Stack, "audio"}, "Audio"}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -212,7 +217,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     r.rows = {song, video, picture, web, live, divider};
 
     std::string refusal;
-    const auto back = ex::read_rundown(ex::to_json(r), m.items, refusal);
+    const auto back = ex::read_rundown(nlohmann::json::parse(ex::to_json(r).dump()), m.items, refusal);
     REQUIRE(back);
     CHECK(*back == r);
 
@@ -234,6 +239,22 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     CHECK(refused("/rows/0/actions", {{{"pause_media", "audio"}}}));
     CHECK(refused("/rows/0/actions", {{{"seek_media", {{"id", "audio"}}}}}));
     CHECK(refused("/rows/0/actions", {{{"seek_media", {{"id", "audio"}}}, {"seconds", 360000}}}));
+    const nlohmann::json audio{{"id", "audio"}};
+    CHECK(refused("/rows/0/actions", {{{"level", 0.5}, {"stack", audio}}}));
+    CHECK(refused("/rows/0/actions", {{{"level", -96.5}, {"stack", audio}}}));
+    CHECK(refused("/rows/0/actions", {{{"level", nullptr}, {"stack", audio}}}));
+    CHECK(refused("/rows/0/actions", {{{"level", "-6"}, {"stack", audio}}}));
+    CHECK(refused("/rows/0/actions", {{{"level", -6}, {"stack", "audio"}}}));
+    CHECK(refused("/rows/0/actions", {{{"mute", 1}, {"output", "9f3c"}}}));
+    // On no strip or on two, it is passed over.
+    const auto odd = ex::read_rundown(
+        with(good, "/rows/0/actions",
+             {{{"mute", true}}, {{"level", -6}}, {{"level", -6}, {"stack", audio}, {"output", "9f3c"}},
+              {{"level", -6}, {"stack", audio}}}),
+        m.items, refusal);
+    REQUIRE(odd);
+    CHECK(odd->rows[0].actions
+          == std::vector<ex::RowAction>{ex::RowMixer{{Strip::Work::Level, Strip::Of::Stack, "audio", -6.0}, ""}});
     CHECK(refused("/rows/5/actions", {{{"message", "x"}, {"header_only", 1}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));

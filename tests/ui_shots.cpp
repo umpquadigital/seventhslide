@@ -3613,6 +3613,7 @@ std::vector<Scene> section_scenes()
     const auto add_actions = [](F& facade, OperatorUi& ui, const L& lib) {
         auto& show = facade.library_show();
         const QString audio = new_stack(facade, "Audio", "audio");
+        using Strip = seventhslide::model::MixerAction;
         const seventhslide::model::ClearAction clear_audio{audio.toStdString()};
         REQUIRE(show.stacks()->setStackTypeDefault(QStringLiteral("audio"), audio).isEmpty());
         add_sections(facade, ui, lib);
@@ -3620,7 +3621,11 @@ std::vector<Scene> section_scenes()
         const auto song = *std::ranges::find(items, "song", &seventhslide::model::ServiceItem::item_type)->item_id;
         auto& rundown = *show.rundown();
         CHECK(rundown.set_item_actions(divider_id(facade, "Pre-service"),
-                                       {seventhslide::model::PlayAction{divider_id(facade, "Walk-in music")}}).isEmpty());
+                                       {seventhslide::model::PlayAction{divider_id(facade, "Walk-in music")},
+                                        Strip{Strip::Work::Level, Strip::Of::Stack, audio.toStdString(), -12.5},
+                                        Strip{Strip::Work::Unmute, Strip::Of::Stack, "main"},
+                                        Strip{Strip::Work::Mute, Strip::Of::Output,
+                                              show.session().outputs().front().id}}).isEmpty());
         auto sermon = facade.timers()->newFields();
         sermon[QStringLiteral("name")] = QStringLiteral("Sermon");
         REQUIRE(facade.timers()->keepTimer(sermon).isEmpty());
@@ -3653,6 +3658,11 @@ std::vector<Scene> section_scenes()
                      call(component(ui, "ServicePanel"), "openActions");
                      Shooter::settle(*ui.window());
                      press(ui, "actionNew");
+                 }});
+    s.push_back({"actions_edit_section", [=](F& facade, OperatorUi& ui, const L& lib) {
+                     add_actions(facade, ui, lib);
+                     call(state_of(ui, "ServicePanel", "ActionsDialog"), "openFor",
+                          QVariant::fromValue(divider_id(facade, "Pre-service")));
                  }});
     return s;
 }

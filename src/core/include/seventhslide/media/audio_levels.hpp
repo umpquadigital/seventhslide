@@ -4,7 +4,9 @@
 // and the fader's taper. A fader runs from silence to 0 dB, with no boost; the
 // taper, which a meter is drawn on too, is OBS Studio's logarithmic one.
 
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace seventhslide::media {
 
@@ -29,5 +31,9 @@ inline constexpr double k_fader_floor_db = -96.0;
 
 /// A strip's readout: "0.0 dB", "−12.5 dB", "−∞ dB" (UTF-8).
 [[nodiscard]] std::string format_gain_db(double db);
+/// The level typed as ``text``, to the tenth the readout has: "-12", "−12.5 dB"
+/// or "-inf", with ``k_fader_floor_db`` for silence. None for anything else, a
+/// level above 0 dB among them.
+[[nodiscard]] std::optional<double> parse_gain_db(std::string_view text);
 
 } // namespace seventhslide::media

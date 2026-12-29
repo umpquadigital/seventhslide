@@ -14,6 +14,8 @@
 #include "session_facade.hpp"
 #include "show_console.hpp"
 
+#include <seventhslide/json/read.hpp>
+#include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/output_library.hpp>
@@ -29,6 +31,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -299,33 +302,56 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                     media = model::MediaAction{work, json::str_or(action, arg), json::int_or(action, "seconds", 0)};
                 }
             }
+            std::optional<model::MixerAction> mixer;
+            if (sent(action, "gainDb")) {
+                ++kinds;
+                // A level that is not a number is refused below, not read as 0 dB.
+                const double sent_db = json::num_or(action, "gainDb", std::numeric_limits<double>::quiet_NaN());
+                mixer = model::MixerAction{.work = model::MixerAction::Work::Level,
+                                           .gain_db = std::clamp(sent_db, media::k_fader_floor_db, 0.0)};
+            }
+            if (sent(action, "mute")) {
+                ++kinds;
+                mixer = model::MixerAction{.work = json::bool_or(action, "mute", true)
+                                                       ? model::MixerAction::Work::Mute
+                                                       : model::MixerAction::Work::Unmute};
+            }
             if (kinds != 1) {
                 return refused(tr("Each action does one thing: it plays an item, clears a stack, works a timer or "
-                                  "a stack's media, blanks, freezes, or sends or clears the message."));
+                                  "a stack's media, sets a level, mutes, blanks, freezes, or sends or clears the "
+                                  "message."));
             }
             if (sent(action, "seconds") != (media && model::takes_seconds(media->work))) {
                 return refused(tr("Send seconds with seekMedia and skipMedia, and only with them."));
             }
             const bool of_output = sent(action, "output");
             const bool of_stack = sent(action, "stack");
-            if ((of_output && of_stack) || (!display && (of_output || of_stack))) {
-                return refused(tr("Name an output or a stack only with blank or freeze, and only one of them."));
+            if ((of_output && of_stack) || (!display && !mixer && (of_output || of_stack))) {
+                return refused(tr("Name an output or a stack only with blank, freeze, gainDb or mute, and only one "
+                                  "of them."));
+            }
+            if (mixer && !of_output && !of_stack) {
+                return refused(tr("Name an output or a stack with gainDb and mute."));
+            }
+            const auto named = json::str_or(action, of_output ? "output" : "stack");
+            if (of_output && model::find_output_by_id(session.outputs(), named) == nullptr) {
+                return not_found(refusal::output_gone());
+            }
+            if (of_stack && session.find_stack(named) == nullptr) {
+                return not_found(refusal::stack_gone());
             }
             if (display) {
-                if (of_output) {
-                    display->of = model::DisplayAction::Of::Output;
-                    display->id = json::str_or(action, "output");
-                    if (model::find_output_by_id(session.outputs(), display->id) == nullptr) {
-                        return not_found(refusal::output_gone());
-                    }
-                } else if (of_stack) {
-                    display->of = model::DisplayAction::Of::Stack;
-                    display->id = json::str_or(action, "stack");
-                    if (session.find_stack(display->id) == nullptr) {
-                        return not_found(refusal::stack_gone());
-                    }
+                if (of_output || of_stack) {
+                    display->of = of_output ? model::DisplayAction::Of::Output : model::DisplayAction::Of::Stack;
+                    display->id = named;
                 }
                 actions.emplace_back(*std::move(display));
+                continue;
+            }
+            if (mixer) {
+                mixer->of = of_output ? model::MixerAction::Of::Output : model::MixerAction::Of::Stack;
+                mixer->id = named;
+                actions.emplace_back(*std::move(mixer));
                 continue;
             }
             if (media) {

@@ -7,8 +7,9 @@ import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
 // item or section, clears a stack, works a timer or a stack's video or audio,
-// blanks or freezes what the outputs show, or sends the stage message. A
-// section's run as it starts, or for its header alone.
+// blanks or freezes what the outputs show, sends the stage message, or sets a
+// level or mute of the Audio Mixer. A section's run as it starts, or for its
+// header alone.
 AppDialog {
     id: root
 
@@ -16,9 +17,9 @@ AppDialog {
     property var itemId: -1
     /// The row is a section's header.
     property bool section: false
-    /// The actions as edited: ``[{type, kind, target, seconds, headerOnly}]``, as
-    /// RundownController.itemActions lists them, each "" until chosen, and
-    /// ``seconds`` below 0 or none.
+    /// The actions as edited: ``[{type, kind, target, seconds, gainDb,
+    /// headerOnly}]``, as RundownController.itemActions lists them, each "" until
+    /// chosen, ``seconds`` below 0 or none, and ``gainDb`` NaN or none.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
@@ -26,6 +27,7 @@ AppDialog {
     readonly property int kindW: 130
     readonly property int whenW: 140
     readonly property int timeW: 74
+    readonly property int levelW: 82
     /// What an action works on.
     readonly property var types: [{ value: "item", label: qsTr("Item"), icon: "list" },
                                   { value: "stack", label: qsTr("Stack"), icon: "layers" },
@@ -33,7 +35,8 @@ AppDialog {
                                   { value: "all", label: qsTr("All outputs"), icon: "display" },
                                   { value: "message", label: qsTr("Message"), icon: "message" },
                                   { value: "timer", label: qsTr("Timer"), icon: "timer" },
-                                  { value: "media", label: qsTr("Media"), icon: "play" }]
+                                  { value: "media", label: qsTr("Media"), icon: "play" },
+                                  { value: "mixer", label: qsTr("Audio Mixer"), icon: "sliders" }]
     readonly property var displayKinds: [{ value: "blank", label: qsTr("Blank") },
                                          { value: "unblank", label: qsTr("Unblank") },
                                          { value: "freeze", label: qsTr("Freeze") },
@@ -54,7 +57,10 @@ AppDialog {
                 { value: "restart_media", label: qsTr("Restart") },
                 { value: "seek_media", label: qsTr("Go to") },
                 { value: "skip_forward", label: qsTr("Skip forward") },
-                { value: "skip_back", label: qsTr("Skip back") }]
+                { value: "skip_back", label: qsTr("Skip back") }],
+        mixer: [{ value: "level", label: qsTr("Set level") },
+                { value: "mute", label: qsTr("Mute") },
+                { value: "unmute", label: qsTr("Unmute") }]
     })
     /// When a section's runs, by its ``headerOnly``.
     readonly property var whens: [{ value: false, label: qsTr("Section starts") },
@@ -91,7 +97,12 @@ AppDialog {
             stack: named(found.stacks),
             output: named(found.outputs),
             timer: timers,
-            media: named(found.stacks)
+            media: named(found.stacks),
+            mixer: found.strips.map(strip => ({
+                value: strip.id,
+                label: strip.ofOutput ? qsTr("%1 (output)").arg(strip.name) : strip.name,
+                icon: strip.icon
+            }))
         }
         root.section = found.section
         root.draft = found.actions
@@ -114,8 +125,13 @@ AppDialog {
         return ["seek_media", "skip_forward", "skip_back"].includes(action.kind)
     }
 
+    function takesLevel(action) {
+        return action.type === "mixer" && action.kind === "level"
+    }
+
     function finished(action) {
         return action.kind.length > 0 && (!root.takesTarget(action) || action.target.trim().length > 0)
+            && (!root.takesLevel(action) || Number.isFinite(action.gainDb))
             && (!root.takesTime(action) || action.seconds >= (action.kind === "seek_media" ? 0 : 1))
     }
 
@@ -147,7 +163,7 @@ AppDialog {
     }
 
     function add() {
-        root.draft = root.draft.concat([{ type: "", kind: "", target: "", seconds: -1, headerOnly: false }])
+        root.draft = root.draft.concat([{ type: "", kind: "", target: "", seconds: -1, gainDb: NaN, headerOnly: false }])
         root.pick(root.draft.length - 1)
     }
 
@@ -247,7 +263,7 @@ AppDialog {
                 delegate: TableRow {
                     id: line
                     required property int index
-                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "", seconds: -1, headerOnly: false }
+                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "", seconds: -1, gainDb: NaN, headerOnly: false }
 
                     implicitHeight: Style.groupRowH
                     selected: root.picked === line.index
@@ -338,6 +354,25 @@ AppDialog {
                                 root.picked = line.index
                         }
                         onEdited: text => root.change(line.index, { seconds: root.show.rundown.parseMediaTime(text) })
+                        onSubmitted: root.submit()
+                    }
+                    DialogField {
+                        objectName: "actionLevel"
+                        visible: root.takesLevel(line.action)
+                        Layout.preferredWidth: root.levelW
+                        Layout.rightMargin: 6
+                        accessibleName: qsTr("Level")
+                        placeholder: "−12.0 dB"
+                        text: visible && Number.isFinite(line.action.gainDb) ? root.show.mixer.levelText(line.action.gainDb) : ""
+                        onVisibleChanged: {
+                            if (!visible)
+                                clearFocus()
+                        }
+                        onInputFocusedChanged: {
+                            if (inputFocused)
+                                root.picked = line.index
+                        }
+                        onEdited: text => root.change(line.index, { gainDb: root.show.mixer.parseLevel(text) })
                         onSubmitted: root.submit()
                     }
                     // Keeps the columns' widths where there is no target.

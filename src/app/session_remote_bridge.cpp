@@ -380,11 +380,18 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
                 listed_action[std::string(name)] =
                     display && display->what == what ? nlohmann::json(display->on) : nlohmann::json();
             }
-            using Of = model::DisplayAction::Of;
-            listed_action["output"] =
-                display && display->of == Of::Output ? nlohmann::json(display->id) : nlohmann::json();
-            listed_action["stack"] =
-                display && display->of == Of::Stack ? nlohmann::json(display->id) : nlohmann::json();
+            const auto* mixer = std::get_if<model::MixerAction>(&action);
+            const bool level = mixer && mixer->work == model::MixerAction::Work::Level;
+            listed_action["gainDb"] = level ? nlohmann::json(mixer->gain_db) : nlohmann::json();
+            listed_action["mute"] =
+                mixer && !level ? nlohmann::json(mixer->work == model::MixerAction::Work::Mute) : nlohmann::json();
+            const auto named = [&](model::DisplayAction::Of display_of, model::MixerAction::Of mixer_of) {
+                return display && display->of == display_of ? nlohmann::json(display->id)
+                       : mixer && mixer->of == mixer_of     ? nlohmann::json(mixer->id)
+                                                            : nlohmann::json();
+            };
+            listed_action["output"] = named(model::DisplayAction::Of::Output, model::MixerAction::Of::Output);
+            listed_action["stack"] = named(model::DisplayAction::Of::Stack, model::MixerAction::Of::Stack);
             const auto* message = std::get_if<model::MessageAction>(&action);
             listed_action["sendMessage"] = message ? or_null(message->text) : nlohmann::json();
             listed_action["clearMessage"] =

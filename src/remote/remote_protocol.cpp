@@ -480,8 +480,12 @@ std::vector<CommandSpec> build_table()
              "true to blank, false to lift it: the `output` or `stack` named, or every output that is on, "
              "except those that ignore a global blank."},
             {"freeze", A::Bool, false, "The same, to freeze."},
-            {"output", A::String, false, "The id of the output to blank or freeze."},
-            {"stack", A::String, false, "The id of the stack to blank or freeze."},
+            {"gainDb", A::Number, false,
+             "The level to set in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, "
+             "and -96 is silence. It stays set."},
+            {"mute", A::Bool, false, "true to mute the `output` or `stack` named, false to unmute it."},
+            {"output", A::String, false, "The id of the output to blank, freeze, mute or set the level of."},
+            {"stack", A::String, false, "The id of the stack to blank, freeze, mute or set the level of."},
             {"sendMessage", A::String, false, "The stage message to put up, at most 500 characters."},
             {"clearMessage", A::Bool, false, "true to take the stage message down."},
             {"playMedia", A::String, false, "The id of the stack whose video or audio to play."},
