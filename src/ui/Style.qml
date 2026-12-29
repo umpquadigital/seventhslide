@@ -517,8 +517,6 @@ QtObject {
     /// card's label.
     readonly property color cardLabel: "#b9b9b9"
     readonly property color previewWell: "#000000"
-    /// An output that is open.
-    readonly property color liveGreen: "#1f7d3a"
 
     /// The Audio Mixer's meters: lit as OBS lights them (green, then yellow
     /// from -20 dB and red from -9 dB), a muted strip's bars and fader, the
@@ -701,8 +699,8 @@ QtObject {
     readonly property color libraryTabsBg: "#181818"
     readonly property int appBarH: 28
     readonly property color appBarBg: style.headerBg
-    /// The dot on the bar's Live while it is on: a tally red.
-    readonly property color liveDot: "#e0352b"
+    /// The dot on the bar's Live while it is on: the live slide's blue.
+    readonly property color liveDot: style.liveThumbEdge
 
     /// Reserved width beside an attached vertical AppScrollBar.
     /// Uses the bar's imperative reservedWidth so overflow does not bind

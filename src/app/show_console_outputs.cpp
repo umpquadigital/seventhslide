@@ -7,7 +7,6 @@
 #include "destination_rows.hpp"
 #include "destinations_controller.hpp"
 #include "open_library.hpp"
-#include "output_list_model.hpp"
 #include "output_settings_controller.hpp"
 #include "store_problems.hpp"
 #include "theme_controller.hpp"
@@ -65,8 +64,6 @@ void ShowConsole::tell_failed_recordings(const render::OutputWindowHost& host)
 void ShowConsole::hand_out_output_host()
 {
     auto* host = engine_.output_host();
-    outputs_model_->set_output_host(host);
-    outputs_on_model_->set_output_host(host);
     destinations_->set_output_host(host);
     output_settings_->set_output_host(host);
 }
@@ -114,8 +111,6 @@ void ShowConsole::sync_output_host_state()
     engine_.push_output_names();
     // Each screen's row says which output uses it.
     destinations_->refreshDisplays();
-    outputs_model_->notify_rows_changed();
-    outputs_on_model_->notify_rows_changed();
 }
 
 void ShowConsole::load_output_destinations()

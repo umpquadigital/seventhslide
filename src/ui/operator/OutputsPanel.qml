@@ -93,7 +93,6 @@ Rectangle {
                 required property string icon
                 required property bool isBlank
                 required property bool isFrozen
-                required property bool isOpen
                 required property real aspect
                 required property int index
                 readonly property bool armed: root.armedIndex === cardShell.index
@@ -106,8 +105,8 @@ Rectangle {
                 // paint over it.
                 readonly property int frameW: 1
                 // A blanked output's name and buttons are dimmed, and its
-                // preview is black. Its icon's box is not: an open output's
-                // green is the same on every card.
+                // preview is black. Its icon is not: the box behind it means
+                // the same on every card.
                 readonly property real dim: cardShell.isBlank ? 0.7 : 1
                 // The title band, its hairline and the frame.
                 readonly property int chromeH: topbarH + 1 + 2 * frameW
@@ -172,28 +171,24 @@ Rectangle {
                         height: cardShell.topbarH
                         color: Style.cardTopbar
 
-                        // The output's icon (Output window > General). Its box
-                        // is green while the output is open, and the accent
-                        // while the card's number (1 to 9) waits for a B or F.
+                        // The output's icon (Output window > General), in a
+                        // box of the accent while the card's number (1 to 9)
+                        // waits for a B or F.
                         Rectangle {
                             id: iconBadge
-                            readonly property bool lit: cardShell.armed || cardShell.isOpen
                             anchors.left: parent.left
                             anchors.leftMargin: 6
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16
                             height: 16
                             radius: Style.radiusSmall
-                            color: cardShell.armed ? Style.accent
-                                   : cardShell.isOpen ? Style.liveGreen : "transparent"
-                            border.width: iconBadge.lit ? 0 : 1
-                            border.color: Style.cardEdge
+                            color: cardShell.armed ? Style.accent : "transparent"
 
                             Glyph {
                                 anchors.centerIn: parent
                                 side: 12
                                 source: Icons.url(cardShell.icon,
-                                                  iconBadge.lit ? Style.textOnAccent : Style.cardLabel,
+                                                  cardShell.armed ? Style.textOnAccent : Style.cardLabel,
                                                   2)
                             }
                         }
