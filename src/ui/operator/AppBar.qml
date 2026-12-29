@@ -138,7 +138,6 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
         spacing: 4
 
         BarButton {
@@ -146,12 +145,10 @@ Rectangle {
             enabled: bar.session.ready
             onClicked: bar.settingsRequested("library")
 
-            Text {
+            BarText {
                 visible: bar.libraryName.length > 0
                 text: bar.libraryName
-                textFormat: Text.PlainText
                 color: Style.textSoft
-                font.pixelSize: Style.fontSmall
                 font.weight: Font.DemiBold
             }
             StatusBadge {
@@ -159,18 +156,14 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("View only")
             }
-            Text {
+            BarText {
                 visible: bar.libraryName.length > 0 && bar.profileName.length > 0
                 text: "/"
                 color: Style.textFaint
-                font.pixelSize: Style.fontSmall
             }
-            Text {
+            BarText {
                 visible: bar.profileName.length > 0
                 text: bar.profileName
-                textFormat: Text.PlainText
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
             }
         }
 
@@ -185,7 +178,7 @@ Rectangle {
             Glyph {
                 objectName: "syncIcon"
                 anchors.verticalCenter: parent.verticalCenter
-                side: 13
+                side: Style.btnStandardIcon
                 source: Icons.url("sync", bar.syncState.trouble ? Style.textWarning
                                           : bar.syncState.state === "uptodate" && !bar.syncing
                                             ? Style.runningDot : Style.textCaption)
@@ -199,11 +192,9 @@ Rectangle {
                     alwaysRunToEnd: true
                 }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
+            BarText {
                 text: bar.syncLabel
                 color: bar.syncState.trouble ? Style.textWarning : Style.textCaption
-                font.pixelSize: Style.fontSmall
             }
         }
 
@@ -233,11 +224,8 @@ Rectangle {
                 border.width: liveButton.liveOn ? 0 : 1
                 border.color: Style.textCaption
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
+            BarText {
                 text: qsTr("Live")
-                color: Style.textCaption
-                font.pixelSize: Style.fontSmall
             }
         }
 
@@ -264,14 +252,15 @@ Rectangle {
 
             ProgressRing {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Style.btnStandardIcon
+                height: Style.btnStandardIcon
                 value: bar.workProgress
                 track: jobsButton.on ? Style.btnEdgeHover : Style.controlEdge
                 ink: jobsButton.on ? Style.textOnAccent : Style.focusEdge
             }
             // What is going on, without how far: the list says that, where it is
             // known.
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
+            BarText {
                 text: {
                     if (bar.workKinds > 1)
                         return bar.workKinds === 2 && bar.converting && bar.downloading
@@ -292,7 +281,6 @@ Rectangle {
                     return n > 1 ? qsTr("Downloading %n link(s)", "", n) : qsTr("Downloading")
                 }
                 color: jobsButton.on ? Style.textOnAccent : Style.textCaption
-                font.pixelSize: Style.fontSmall
             }
         }
     }
@@ -397,7 +385,6 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: 4
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 1
         spacing: 4
 
         BarButton {
@@ -518,9 +505,19 @@ Rectangle {
         onTriggered: bar.layout.setShown(panelRow.modelData.id, !panelRow.checked)
     }
 
+    // Words in a BarButton, their capitals' middle on the icon's.
+    component BarText: BadgeText {
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        height: Style.btnStandardIcon
+        color: Style.textCaption
+        font.pixelSize: Style.fontSmall
+    }
+
     // A flat button for the bar: an icon and ``label`` in ``ink``, what is
     // declared inside, and a caret when it opens a menu; blue while ``on``.
     // ``dot`` marks the icon's corner, for something waiting behind it.
+    // What stands in it has an even height, as the button has: an odd one
+    // would be half a pixel off its middle.
     component BarButton: Rectangle {
         id: button
         property string icon: ""
@@ -534,7 +531,7 @@ Rectangle {
         default property alias content: contentRow.data
         signal clicked()
 
-        implicitWidth: contentRow.implicitWidth + 16 + (button.caret ? 11 : 0)
+        implicitWidth: contentRow.implicitWidth + 16 + (button.caret ? 12 : 0)
         implicitHeight: Style.btnCompactH
         radius: Style.radiusSmall
         opacity: enabled ? 1 : 0.5
@@ -545,13 +542,13 @@ Rectangle {
         Row {
             id: contentRow
             x: 8
-            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height
             spacing: 6
 
             Glyph {
                 visible: button.icon.length > 0
                 anchors.verticalCenter: parent.verticalCenter
-                side: 13
+                side: Style.btnStandardIcon
                 source: button.icon.length
                         ? Icons.url(button.icon, button.on ? Style.textOnAccent : button.ink)
                         : ""
@@ -572,11 +569,10 @@ Rectangle {
                                                            : Style.appBarBg
                 }
             }
-            Text {
+            BarText {
                 visible: button.label.length > 0
                 text: button.label
                 color: button.on ? Style.textOnAccent : button.ink
-                font.pixelSize: Style.fontSmall
             }
         }
         Glyph {
@@ -584,7 +580,7 @@ Rectangle {
             anchors.left: contentRow.right
             anchors.leftMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            side: 9
+            side: 10
             source: Icons.url("chevronDown", button.on ? Style.textOnAccent : Style.textCaption, 2.5)
         }
         ClickArea {

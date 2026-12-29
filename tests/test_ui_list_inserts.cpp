@@ -379,7 +379,8 @@ TEST_CASE("A media row dragged to another place in its scrolled list moves there
     QQuickItem* list = list_view_of(panel, model);
     // The way up, then the files.
     REQUIRE(model->rowCount() == 121);
-    scroll_to(list, most_of(list) / 2);
+    // To a whole pixel, as the list stands on once it moves.
+    scroll_to(list, std::floor(most_of(list) / 2));
     check_rows_close_up(list, *model);
 
     // The first row showing; the target, the first clear of the top edge

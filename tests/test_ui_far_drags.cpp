@@ -21,6 +21,7 @@
 #include <QTest>
 #include <QVariant>
 
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -406,7 +407,8 @@ TEST_CASE("Media held just outside its view is over no entry there, and lands no
         }
         return false;
     }));
-    qreal inside = list->height() / 2;
+    // A whole pixel, as a pointer is on.
+    qreal inside = std::floor(list->height() / 2);
     while (entry_at(inside) == nullptr) {
         ++inside;
     }
