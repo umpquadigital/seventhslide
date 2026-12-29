@@ -49,8 +49,8 @@ Item {
     property string dialogTitle: qsTr("Select color")
     /// What the card opens under; the picker itself when unset.
     property Item anchorItem: null
-    /// Offer an opacity slider. A translucent pick is written ``#aarrggbb``;
-    /// without one the pick is opaque.
+    /// Offer opacity. A translucent pick is written ``#aarrggbb``;
+    /// without it the pick is opaque.
     property bool alpha: false
 
     signal edited(string value)
@@ -174,7 +174,7 @@ Item {
             active: sheet.open
             sourceComponent: Component {
                 Rectangle {
-                    width: 248
+                    width: 272
                     height: cardCol.implicitHeight + 20
                     radius: Style.radiusLarge
                     color: Style.dialogBg
@@ -186,6 +186,11 @@ Item {
 
                     Column {
                         id: cardCol
+                        /// Enter in a field: Select, when it is on.
+                        function submit() {
+                            if (footer.acceptEnabled)
+                                footer.accepted()
+                        }
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
@@ -323,11 +328,12 @@ Item {
                             }
                         }
 
-                        Row {
-                            spacing: 8
+                        Item {
+                            width: parent.width
                             height: 26
 
                             Item {
+                                id: preview
                                 width: 26
                                 height: 26
 
@@ -356,6 +362,8 @@ Item {
                                     const digits = typed.trim().replace(/^#/, "")
                                     return /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(digits) ? "#" + digits : ""
                                 }
+                                anchors.left: preview.right
+                                anchors.leftMargin: 8
                                 width: Style.fieldShortW
                                 accessibleName: qsTr("Hex color")
                                 text: root.toHtmlHex(sheet.opaqueColor)
@@ -369,18 +377,23 @@ Item {
                                         hexField.selectAll()
                                     }
                                 }
-                                onSubmitted: {
-                                    if (hexField.holdsColor)
-                                        footer.accepted()
-                                }
+                                onSubmitted: cardCol.submit()
                                 Component.onCompleted: Qt.callLater(hexField.focusInput)
                             }
-                            Text {
+                            NumberField {
+                                objectName: "opacityField"
                                 visible: root.alpha
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Math.round(sheet.pickOpacity * 100) + "%"
-                                color: Style.textMuted
-                                font.pixelSize: Style.fontBody
+                                anchors.right: parent.right
+                                height: Style.controlH
+                                label: qsTr("Opacity")
+                                unit: "%"
+                                minValue: 0
+                                maxValue: 100
+                                live: true
+                                tabFocus: true
+                                value: sheet.pickOpacity * 100
+                                onCommit: function (n) { sheet.pickOpacity = n / 100 }
+                                onSubmitted: cardCol.submit()
                             }
                         }
 
