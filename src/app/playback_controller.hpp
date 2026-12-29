@@ -298,8 +298,9 @@ private:
     /// gave up): nothing to pull until something changes.
     [[nodiscard]] bool shown_videos_settled() const noexcept;
 
-    /// A stack's audio plays, or its file is still opening: its length may
-    /// arrive on any tick, so the clock ticks until it does, playing or not.
+    /// A stack's audio plays, has a Pause to finish, or its file is still
+    /// opening: its length may arrive on any tick, so the clock ticks until it
+    /// does, playing or not.
     [[nodiscard]] bool any_audio_running() const;
     /// A player has a new frame (MpvMediaPlayer's ``on_frame``): hand the
     /// outputs each video's newest picture. The previews hear of it on the
