@@ -330,6 +330,25 @@ TEST_CASE("A player loaded at a place starts there, and loops round to the file'
     REQUIRE(plays_until(p, [&] { return p.position_sec() < 1.0; }));
 }
 
+TEST_CASE("A seek made at any moment of a file's opening is where it plays from", "[media][mpv]")
+{
+    MpvMediaPlayer p;
+    // Each a millisecond later into the opening, until it is open.
+    for (int ms = 0; ms < 40; ++ms) {
+        INFO("sought " << ms << " ms after the load");
+        REQUIRE(p.load(SEVENTHSLIDE_FIXTURES_DIR "/video/solid_3366cc_64x36_20s.mp4", false));
+        p.play();
+        QElapsedTimer opening;
+        opening.start();
+        while (opening.elapsed() < ms) {
+            (void)p.position_sec();
+        }
+        p.seek(8.0);
+        REQUIRE(plays_until(p, [&] { return p.clock_running(); }));
+        REQUIRE(p.position_sec() >= 7.9);
+    }
+}
+
 TEST_CASE("A player answers at once what it was just told", "[media][mpv]")
 {
     MpvMediaPlayer p;

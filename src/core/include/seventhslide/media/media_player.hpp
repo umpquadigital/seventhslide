@@ -47,8 +47,8 @@ public:
 
 private:
     /// ``load``, ``start_sec`` 0 or a finite number above it: where a file
-    /// starts is said with the load, not by a seek after it, which a file
-    /// still opening may not take.
+    /// starts is said with the load, not by a seek after it, so no other place
+    /// in it shows first.
     virtual bool do_load(std::string_view path, bool loop, double start_sec) = 0;
 };
 

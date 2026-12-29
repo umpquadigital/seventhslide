@@ -514,6 +514,10 @@ struct MpvMediaPlayer::Impl {
     bool start_set = false;
     /// mpv has answered the last load: a playback restart now is the file's.
     bool load_answered = false;
+    /// The last load has started playing: mpv refuses a seek before that.
+    bool started = false;
+    /// Where a seek made meanwhile goes once it has.
+    std::optional<double> seek_once_started;
 
     explicit Impl(std::function<void()> told_of_frames)
         : on_frame(std::move(told_of_frames))
@@ -668,10 +672,12 @@ struct MpvMediaPlayer::Impl {
     void seek_to(double position_sec)
     {
         if (auto* start = waiting_start()) {
-            // mpv takes no seek until the file has started: the place it starts
-            // at moves instead, and the load's own start is what the clock waits for.
+            // The place the file starts at moves instead, and the load's own
+            // start is what the clock waits for.
             start_set = position_sec > 0.0;
             start->words.back() = start_set ? number_text(position_sec) : "none";
+        } else if (!started) {
+            seek_once_started = position_sec;
         } else {
             restart = Restart{.request = set("time-pos", number_text(position_sec))};
         }
@@ -806,6 +812,12 @@ struct MpvMediaPlayer::Impl {
                 if (restart && restart->begun) {
                     restarted();
                 }
+                if (load_answered && !started) {
+                    started = true;
+                    if (const auto to = std::exchange(seek_once_started, std::nullopt)) {
+                        seek_to(*to);
+                    }
+                }
                 break;
             case MPV_EVENT_END_FILE: {
                 const auto* end = static_cast<const mpv_event_end_file*>(ev->data);
@@ -910,6 +922,8 @@ struct MpvMediaPlayer::Impl {
         awaiting_motion = false;
         load_request = 0;
         entry = -1;
+        started = false;
+        seek_once_started.reset();
     }
 
     void clear_media()
