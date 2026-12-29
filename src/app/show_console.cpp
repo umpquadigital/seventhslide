@@ -32,6 +32,14 @@
 
 namespace seventhslide::app {
 
+namespace {
+
+/// How long an item going live waits for a save its actions make while another
+/// connection is writing. Sync writes a file at a time, so more is rarely needed.
+constexpr int k_landing_save_wait_ms = 500;
+
+}  // namespace
+
 ShowConsole::ShowConsole(QString id,
                          ShowEngine& engine,
                          IShowSetup& setup,
@@ -264,6 +272,16 @@ void ShowConsole::work_settings(const std::vector<model::Action>& actions)
             emit errorOccurred(why);
         }
     };
+    // One that the library keeps, which another connection may be writing to.
+    const auto save = [&](const auto& change) {
+        attempt([&] {
+            std::optional<db::BusyWait> wait;
+            if (auto* db = library_.database(); db != nullptr) {
+                wait.emplace(*db, k_landing_save_wait_ms);
+            }
+            return change();
+        });
+    };
     std::vector<model::OutputAction> outputs;
     for (const auto& action : actions) {
         if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
@@ -273,7 +291,7 @@ void ShowConsole::work_settings(const std::vector<model::Action>& actions)
         }
     }
     if (!outputs.empty()) {
-        attempt([&] {
+        save([&] {
             output_settings_->work(outputs);
             // What an output has just been given is heard on it from the start.
             engine_.mixer().sync();

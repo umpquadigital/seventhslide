@@ -157,6 +157,30 @@ private:
     Database* db_ = nullptr;
 };
 
+/// While it lasts, a write on ``db`` that finds another connection writing
+/// waits at most ``ms`` for it, then fails; after it, as long as before.
+class BusyWait {
+public:
+    BusyWait(Database& db, int ms) : db_(db), before_(db.query_int("PRAGMA busy_timeout")) { set(ms); }
+
+    BusyWait(const BusyWait&) = delete;
+    BusyWait& operator=(const BusyWait&) = delete;
+
+    ~BusyWait()
+    {
+        try {
+            set(before_);
+        } catch (...) {  // NOLINT(bugprone-empty-catch): it is a shorter wait, no more
+        }
+    }
+
+private:
+    void set(int ms) { db_.exec("PRAGMA busy_timeout = " + std::to_string(ms)); }
+
+    Database& db_;
+    int before_;
+};
+
 /**
  * RAII read: every statement in it sees the database as it was at the first,
  * so a record of several rows is read whole however another connection
