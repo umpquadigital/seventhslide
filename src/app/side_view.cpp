@@ -167,6 +167,23 @@ bool SideView::jumpToStep(int line_index, int step)
     });
 }
 
+bool SideView::jumpToSection(const QString& code)
+{
+    return act(__func__, [&](session::StackRuntime& st) {
+        return st.jump_to_section(code.toStdString(), session_.section_repeat());
+    });
+}
+
+bool SideView::nextSection()
+{
+    return act(__func__, [](session::StackRuntime& st) { return st.step_section(+1); });
+}
+
+bool SideView::prevSection()
+{
+    return act(__func__, [](session::StackRuntime& st) { return st.step_section(-1); });
+}
+
 bool SideView::mediaPlay()
 {
     // The runtime drives its player itself, when it has one; the

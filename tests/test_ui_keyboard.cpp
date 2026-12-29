@@ -16,6 +16,7 @@
 #include <QAccessible>
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -1679,4 +1680,82 @@ TEST_CASE("Space plays and pauses the side the keys drive, and no other", "[ui][
     work(program_well(window));
     QTest::keyClick(window, Qt::Key_Space);
     CHECK_FALSE(program->mediaPlaying());
+}
+
+TEST_CASE("Alt with a letter, Left or Right goes to a section of the side the keys drive",
+          "[ui][keyboard][shortcuts][preview]")
+{
+    MemoryFacade facade;
+    auto& library_show = facade.library_show();
+    const seventhslide::model::Song song{
+        .lyrics = "---[Verse:1]---\nA\nB\n\n---[Chorus:1]---\nC\nD\n\n---[Verse:2]---\nE\nF\n\n"
+                  "---[Bridge:1]---\nG\n\n---[Other:2]---\nH",
+        .verse_order = "v1 c1 v2 c1 b1 o2"};
+    library_show.live()->play_song(song);
+    auto* program = library_show.program();
+    auto* preview = library_show.preview();
+
+    OperatorUi ui(facade);
+    QQuickWindow* window = ui.window();
+    activate(window);
+    laid_out(window);
+    const auto alt = [&](Qt::Key key) {
+        QTest::keyClick(window, key, Qt::AltModifier);
+        return program->lineCursor();
+    };
+
+    CHECK(alt(Qt::Key_C) == 2);
+    CHECK(alt(Qt::Key_S) == 4);
+    CHECK(alt(Qt::Key_C) == 6);
+    CHECK(alt(Qt::Key_A) == 0);
+    CHECK(alt(Qt::Key_Right) == 2);
+    CHECK(alt(Qt::Key_Left) == 0);
+    CHECK(alt(Qt::Key_Left) == 0);
+    // Not in the song.
+    CHECK(alt(Qt::Key_X) == 0);
+
+    // The keys these letters have without Alt are as they were.
+    CHECK(alt(Qt::Key_B) == 8);
+    CHECK_FALSE(library_show.live()->global_blank());
+    CHECK(alt(Qt::Key_T) == 9);
+    CHECK(alt(Qt::Key_F) == 9);
+    CHECK_FALSE(library_show.live()->global_freeze());
+    QTest::keyClick(window, Qt::Key_B);
+    CHECK(library_show.live()->global_blank());
+    CHECK(program->lineCursor() == 9);
+    QTest::keyClick(window, Qt::Key_B);
+
+    // Each is shown on the first line of what it goes to, whole.
+    const auto hinted = [&](QQuickItem* well) {
+        const auto key = QKeySequence(QStringLiteral("Alt+S")).toString(QKeySequence::NativeText);
+        return visible_text_under(well, key) != nullptr;
+    };
+    CHECK(hinted(program_well(window)));
+
+    // In a field, and under a dialog, they are not the show's.
+    auto* search = item(window, "librarySearch");
+    click(window, centre_of(search));
+    REQUIRE(search->hasActiveFocus());
+    CHECK(alt(Qt::Key_A) == 9);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QQuickItem* settings = ui.open_settings("general");
+    CHECK(alt(Qt::Key_A) == 9);
+    call(settings, "close");
+    laid_out(window);
+    CHECK(alt(Qt::Key_A) == 0);
+
+    // With a Preview, the side worked.
+    REQUIRE(library_show.stacks()->setStackPreview(library_show.stacks()->focusedStackId(), true).isEmpty());
+    library_show.live()->play_song(song);
+    laid_out(window);
+    CHECK(alt(Qt::Key_C) == 2);
+    CHECK(preview->lineCursor() == 0);
+    auto* preview_well = item(window, "previewWell");
+    CHECK_FALSE(hinted(preview_well));
+    click(window, point_in(need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace"))),
+                           QPointF(3, 3)));
+    CHECK(alt(Qt::Key_S) == 2);
+    CHECK(preview->lineCursor() == 4);
+    CHECK(hinted(preview_well));
+    CHECK_FALSE(hinted(program_well(window)));
 }

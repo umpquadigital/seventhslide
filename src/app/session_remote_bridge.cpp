@@ -24,6 +24,7 @@
 #include "web_thumbs.hpp"
 #include "glyphs.hpp"
 
+#include <seventhslide/build/sections.hpp>
 #include <seventhslide/db/bible_lookup.hpp>
 #include <seventhslide/db/bible_repository.hpp>
 #include <seventhslide/db/media_kind.hpp>
@@ -174,6 +175,12 @@ nlohmann::json line_label(const session::StackRuntime& st, int line)
 {
     const auto* label = util::at(st.last_build().player.all_line_labels, line);
     return label != nullptr ? or_null(*label) : nlohmann::json();
+}
+
+/// The line or picture ``side`` is on; null for none.
+nlohmann::json current_line(const SideView& side)
+{
+    return side.totalLines() > 0 ? or_null(side.lineCursor()) : nlohmann::json();
 }
 
 std::string line_text(const LineMapModel& lines, int line)
@@ -416,7 +423,6 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
         }
     }
     WireIds ids(facade_.open_library().database());
-    const int lines = side.totalLines();
     nlohmann::json body = {
         // The stack a take or a Clear names, which may arrive before the
         // stacks section says what it holds.
@@ -425,8 +431,8 @@ nlohmann::json SessionRemoteBridge::side_state(SideView& side) const
         {"title", st != nullptr ? or_null(show.live()->title_of_stack(*st)) : nlohmann::json()},
         {"item", st != nullptr ? item_uid(show.session(), *st, ids) : nlohmann::json()},
         {"gallery", side.freeformGallery()},
-        {"line", lines > 0 ? or_null(side.lineCursor()) : nlohmann::json()},
-        {"lineCount", lines},
+        {"line", current_line(side)},
+        {"lineCount", side.totalLines()},
         // The build step on the slide: "step 2 of 3".
         {"step", side.current_step()},
         {"stepCount", side.step_count()},
@@ -525,10 +531,16 @@ nlohmann::json SessionRemoteBridge::side_lines(const SideView& side) const
         const int count = st->image_mode_active() ? 0 : player.total_lines();
         for (int line = 0; line < count; ++line) {
             lines.push_back({{"text", line_text(*side.lines(), line)},
-                             {"label", line_label(*st, line)}});
+                             {"label", line_label(*st, line)},
+                             {"verse", nullptr}});
             next.push_back(or_null(player.find_next_change_line(line, +1).value_or(-1)));
             previous.push_back(
                 or_null(line > 0 ? player.find_next_change_line(line, -1).value_or(0) : -1));
+        }
+        if (count > 0) {
+            for (const auto& [line, code] : build::section_starts(st->last_build())) {
+                lines[static_cast<std::size_t>(line)]["verse"] = or_null(code);
+            }
         }
     }
     // Which deck the lines are, and which build of it: slide thumbnails name
@@ -662,6 +674,9 @@ Where where_it_runs(remote::Command command)
     case Command::SlideNext:
     case Command::SlidePrevious:
     case Command::SlideGoTo:
+    case Command::SlideGoToVerse:
+    case Command::SlideNextVerse:
+    case Command::SlidePreviousVerse:
     case Command::PlaybackPlay:
     case Command::PlaybackPause:
     case Command::PlaybackSeek:
@@ -966,6 +981,11 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         return refused(refusal::no_preview());
     }
 
+    // The line the side is on after a move, whether or not it moved.
+    const auto now_on = [side] {
+        return CommandResult::good({{"line", current_line(*side)}});
+    };
+
     switch (command) {
     // Moving through what is showing.
     // Running off either end does nothing, quietly, as on the console: a
@@ -974,10 +994,10 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
     // side_lines, so it never waits on a move that did not happen.)
     case Command::SlideNext:
         (void)side->nextSlide();
-        return CommandResult::good();
+        return now_on();
     case Command::SlidePrevious:
         (void)side->prevSlide();
-        return CommandResult::good();
+        return now_on();
     case Command::SlideGoTo:
         // Straight to a build, as the console's build marks go to one. A
         // picture has no builds, but its build 0 is the picture itself.
@@ -991,6 +1011,15 @@ CommandResult SessionRemoteBridge::invoke_command(remote::Command command, const
         }
         return from_bool(side->jumpToLine(arg_int(a, "line")),
                          tr("That line is not in what is showing."));
+    case Command::SlideGoToVerse:
+        (void)side->jumpToSection(qs(a, "verse").toLower());
+        return now_on();
+    case Command::SlideNextVerse:
+        (void)side->nextSection();
+        return now_on();
+    case Command::SlidePreviousVerse:
+        (void)side->prevSection();
+        return now_on();
     case Command::PlaybackPlay:
         return from_bool(side->mediaPlay(), tr("No video or sound is playing."));
     case Command::PlaybackPause:

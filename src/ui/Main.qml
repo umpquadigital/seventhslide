@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import SeventhSlide
 import "js/ListKeys.js" as ListKeys
+import "js/SectionKeys.js" as SectionKeys
 
 Window {
     id: root
@@ -76,6 +77,30 @@ Window {
     OperatorKey {
         sequence: "T"
         onActivated: controller.take()
+    }
+
+    // Alt with a letter goes to a section, and with Left or Right to the one
+    // before or after. In a field they type: Option makes letters on macOS.
+    component SectionKey: Shortcut {
+        enabled: !Modals.open && !(root.activeFocusItem instanceof TextInput)
+        autoRepeat: false
+    }
+    Instantiator {
+        model: SectionKeys.keys
+        delegate: SectionKey {
+            id: sectionKey
+            required property string modelData
+            sequence: sectionKey.modelData
+            onActivated: controller.jumpToSection(SectionKeys.sections[sectionKey.modelData])
+        }
+    }
+    SectionKey {
+        sequence: "Alt+Right"
+        onActivated: controller.nextSection()
+    }
+    SectionKey {
+        sequence: "Alt+Left"
+        onActivated: controller.prevSection()
     }
 
     // Blank and Freeze. B / F: every output not exempt from global blank and

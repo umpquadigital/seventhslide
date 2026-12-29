@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import SeventhSlide
+import "../js/SectionKeys.js" as SectionKeys
 
 // One well of the Controller: one side of the focused stack, and what works it.
 ColumnLayout {
@@ -168,6 +169,19 @@ ColumnLayout {
 
     function navigatePrev() {
         return well.navigate(function () { return well.view.prevSlide() })
+    }
+
+    /// To the section ``code`` names (``SideView.jumpToSection``).
+    function jumpToSection(code) {
+        return well.navigate(function () { return well.view.jumpToSection(code) })
+    }
+
+    function nextSection() {
+        return well.navigate(function () { return well.view.nextSection() })
+    }
+
+    function prevSection() {
+        return well.navigate(function () { return well.view.prevSection() })
     }
 
     /// Play or pause its video or audio; nothing while it shows neither.
@@ -392,6 +406,10 @@ ColumnLayout {
                 required property bool isNext
                 /// The line is its section's first (a verse's, a chorus's).
                 required property bool sectionStart
+                /// Its section's code ("v1"), on that line.
+                required property string section
+                /// The key that goes to it, where the keys work.
+                readonly property string sectionKey: well.keyed ? SectionKeys.keyOf(row.section) : ""
                 /// Marked next: only in the well the keys drive.
                 readonly property bool marksNext: row.isNext && well.keyed
 
@@ -475,6 +493,16 @@ ColumnLayout {
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         opacity: row.text.length ? 1.0 : 0.5
+                    }
+
+                    Text {
+                        visible: row.sectionKey.length > 0
+                        text: visible ? Platform.shortcutText(row.sectionKey) : ""
+                        textFormat: Text.PlainText
+                        color: row.lineInk
+                        font.pixelSize: Style.fontCaption
+                        opacity: 0.45
+                        Layout.rightMargin: 10
                     }
                 }
 

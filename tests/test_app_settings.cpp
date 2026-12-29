@@ -16,7 +16,8 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
                         .ccli_licence_number = "12345",
                         .theme_priority = normalize_theme_priority({"global", "content", "service"}),
                         .blank_backgrounds = true,
-                        .autoplay_videos = false};
+                        .autoplay_videos = false,
+                        .repeats_go_to_first = true};
 
     const auto j = s.to_json();
     REQUIRE(j["organization_name"] == "Grace Seventh-day Adventist Church");
@@ -31,6 +32,8 @@ TEST_CASE("AppSettings round-trip and settings map", "[model]")
     REQUIRE_FALSE(AppSettings::from_json(nlohmann::json::object()).blank_backgrounds);
     REQUIRE_FALSE(back.autoplay_videos);
     REQUIRE(AppSettings::from_json(nlohmann::json::object()).autoplay_videos);
+    REQUIRE(back.repeats_go_to_first);
+    REQUIRE_FALSE(AppSettings::from_json(nlohmann::json::object()).repeats_go_to_first);
 }
 
 TEST_CASE("AppSettings reads bad priorities as the default ones", "[model]")

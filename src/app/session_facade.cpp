@@ -475,6 +475,8 @@ void SessionFacade::apply_library_settings(ShowConsole& show)
     session.set_organization_name(open_library_.settings().organization_name);
     session.set_theme_priority(show.setup().theme_priority());
     session.set_blank_backgrounds(open_library_.settings().blank_backgrounds);
+    session.set_section_repeat(open_library_.settings().repeats_go_to_first ? build::Repeat::First
+                                                                            : build::Repeat::Ahead);
     session.set_audio_file_fades(media_->audio_file_fades());
     show.stacks()->apply_settings();
 }
@@ -1199,6 +1201,7 @@ constexpr QmlField k_app_setting_fields[] = {
     {"themePriority", model::k_setting_theme_priority},
     {"blankBackgrounds", model::k_setting_blank_backgrounds},
     {"autoplayVideos", model::k_setting_autoplay_videos},
+    {"repeatsGoToFirst", model::k_setting_repeats_go_to_first},
 };
 
 /// This computer's settings the dialog edits, by QML name.

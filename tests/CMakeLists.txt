@@ -187,6 +187,7 @@ seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
         test_rich_text.cpp
         test_scene_builder.cpp
         test_section_labels.cpp
+        test_sections.cpp
         test_scene_frame.cpp
         test_schema.cpp
         test_timer_board.cpp

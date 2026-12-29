@@ -16,6 +16,9 @@ QtObject {
     property bool blankBackgrounds: false
     /// A video sent live starts by itself; when false, it waits for Play.
     property bool autoplayVideos: true
+    /// Going to a section that repeats goes to the first of them, not the
+    /// next one ahead.
+    property bool repeatsGoToFirst: false
 
     /// Each priority's name and glyph: one item, the service's list of them,
     /// and every output's defaults.
@@ -113,6 +116,7 @@ QtObject {
             themePriority: state.priority,
             blankBackgrounds: state.blankBackgrounds,
             autoplayVideos: state.autoplayVideos,
+            repeatsGoToFirst: state.repeatsGoToFirst,
             listenDevice: state.listenDevice,
             listenOff: state.listenOff
         }
@@ -125,6 +129,7 @@ QtObject {
         state.priority = Array.from(d.themePriority)
         state.blankBackgrounds = !!d.blankBackgrounds
         state.autoplayVideos = !!d.autoplayVideos
+        state.repeatsGoToFirst = !!d.repeatsGoToFirst
         state.listenDevice = d.listenDevice || ""
         state.listenOff = !!d.listenOff
         state.tabOrder = LibraryTabs.arranged(state.session.operatorLayout.tabOrder)

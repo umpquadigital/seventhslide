@@ -328,6 +328,23 @@ TEST_CASE("Settings: a switch of the General page is kept on Save", "[ui][settin
     CHECK(kept() != tried.at_first);
 }
 
+TEST_CASE("Settings: which of a section's repeats a key goes to is kept on Save", "[ui][settings]")
+{
+    InOwnFolder<DiskFacade> facade;
+    OperatorUi ui(facade);
+    QObject* dialog = ui.open_settings("general");
+    QObject* field = nullptr;
+    REQUIRE(seventhslide::test::wait_until([&] {
+        field = dialog->findChild<QObject*>(QStringLiteral("settingsSectionRepeat"));
+        return field != nullptr;
+    }));
+    CHECK(field->property("text").toString() == QStringLiteral("Next one ahead"));
+    REQUIRE(QMetaObject::invokeMethod(field, "picked", Q_ARG(QVariant, QVariant(true))));
+    CHECK(field->property("text").toString() == QStringLiteral("First one"));
+    call(dialog, "save");
+    CHECK(facade.getAppSettings().value(QStringLiteral("repeatsGoToFirst")).toBool());
+}
+
 TEST_CASE("Settings: where Listen plays is picked on the General page and saved with it",
           "[ui][settings][audio]")
 {

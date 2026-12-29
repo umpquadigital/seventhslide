@@ -51,8 +51,13 @@
       "line",
       "side"
     ],
+    "slide.goToVerse": [
+      "verse"
+    ],
     "slide.next": [],
+    "slide.nextVerse": [],
     "slide.previous": [],
+    "slide.previousVerse": [],
     "song.play": [
       "song"
     ],

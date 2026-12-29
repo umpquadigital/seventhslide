@@ -3,6 +3,7 @@
 // QAbstractListModel over one side's line map (or an image folder's
 // pictures): the focused stack's Program, or its Preview.
 
+#include <seventhslide/build/sections.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/session/session.hpp>
 
@@ -41,6 +42,9 @@ public:
         /// another entry of the verse order than the line above. The list's
         /// first line is one; an image folder's pictures are none.
         SectionStartRole,
+        /// On a section's first line, its code (``build::SectionStart``); empty
+        /// on every other line.
+        SectionRole,
     };
 
     LineMapModel(session::Session& session, session::StackSide side);
@@ -61,7 +65,8 @@ private:
     /// for layout (the label already shows it).
     [[nodiscard]] model::RichLine line_spans(std::size_t row) const;
     [[nodiscard]] bool line_is_visible(int line) const;
-    [[nodiscard]] std::vector<bool> find_section_starts() const;
+    /// The section starting on row ``row``, or null.
+    [[nodiscard]] const build::SectionStart* section_from(int row) const;
     [[nodiscard]] int next_change_line() const;
 
     session::Session& session_;
@@ -71,9 +76,8 @@ private:
     /// ``next_change_line()`` as of the last reload / notify; ``IsNextRole`` is
     /// read for every row, and the player scan behind it is the same for all.
     int next_line_ = -1;
-    /// Per line, whether it starts a section (``SectionStartRole``). Found
-    /// on each reload: only a rebuild moves sections.
-    std::vector<bool> section_starts_;
+    /// Found on each reload: only a rebuild moves sections.
+    std::vector<build::SectionStart> sections_;
 };
 
 } // namespace seventhslide::app

@@ -136,6 +136,16 @@ Rectangle {
     function navigatePrev() {
         return root.keyedWell.navigatePrev()
     }
+    /// Alt with a letter, Left or Right: to a section of the keyed well.
+    function jumpToSection(code) {
+        return root.keyedWell.jumpToSection(code)
+    }
+    function nextSection() {
+        return root.keyedWell.nextSection()
+    }
+    function prevSection() {
+        return root.keyedWell.prevSection()
+    }
     /// Space: play or pause the keyed well's video or audio, if it has any.
     function toggleMedia() {
         root.keyedWell.toggleMedia()

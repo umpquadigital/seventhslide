@@ -138,6 +138,16 @@ ScrollPage {
                 onToggled: panel.dialog.autoplayVideos = !panel.dialog.autoplayVideos
             }
         }
+        SettingRow {
+            label: qsTr("When a section repeats, go to")
+            OptionField {
+                objectName: "settingsSectionRepeat"
+                options: [{ value: false, label: qsTr("Next one ahead") },
+                          { value: true, label: qsTr("First one") }]
+                value: panel.dialog.repeatsGoToFirst
+                onPicked: function (v) { panel.dialog.repeatsGoToFirst = v }
+            }
+        }
     }
 
     GroupHeading {
