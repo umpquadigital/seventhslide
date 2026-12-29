@@ -51,6 +51,9 @@ bool LiveController::selectServiceItem(int index, bool live, const QString& stac
     }
     return guarded_change(*this, __func__,
                           [&] {
+                              if (stack->empty() && session_.start_section(index)) {
+                                  return true;
+                              }
                               const auto landed =
                                   stack->empty()
                                       ? session_.select_service_item(index, true, land_of(live))

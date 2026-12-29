@@ -482,8 +482,11 @@ std::vector<CommandSpec> build_table()
             {"output", A::String, false, "The id of the output to blank or freeze."},
             {"stack", A::String, false, "The id of the stack to blank or freeze."},
             {"sendMessage", A::String, false, "The stage message to put up, at most 500 characters."},
-            {"clearMessage", A::Bool, false, "true to take the stage message down."}}}},
-         Scope::Rundown, "Set what else happens when an item is played."},
+            {"clearMessage", A::Bool, false, "true to take the stage message down."},
+            {"headerOnly", A::Bool, false,
+             "A divider's only. true to run it when the section's header is used or the section is played, "
+             "and not when an item starts the section."}}}},
+         Scope::Rundown, "Set what else happens when an item is played or a section starts."},
 
         // ---- timers ----
         {C::TimerCreate, "timer.create",

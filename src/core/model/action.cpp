@@ -10,6 +10,7 @@ namespace seventhslide::model {
 
 namespace {
 
+/// ``entry`` without its ``header_only``.
 std::optional<Action> read_action(const nlohmann::json& entry)
 {
     if (const auto* played = json::find(entry, "play"); played != nullptr && played->is_number_integer()) {
@@ -56,11 +57,16 @@ bool message_fits(std::string_view text)
 std::vector<Action> actions_of(const ServiceItem& item)
 {
     std::vector<Action> out;
-    for (const auto& entry : json::array_or_empty(item.data, "actions")) {
+    for (auto entry : json::array_or_empty(item.data, "actions")) {
         if (out.size() == k_max_actions) {
             break;
         }
+        const bool header_only = json::bool_or(entry, "header_only", false);
+        if (entry.is_object()) {
+            entry.erase("header_only");
+        }
         if (auto action = read_action(entry)) {
+            action->header_only = header_only;
             out.push_back(*std::move(action));
         }
     }
@@ -92,6 +98,9 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
             list.push_back(std::move(entry));
         } else if (const auto* message = std::get_if<MessageAction>(&action)) {
             list.push_back({{"message", message->text}});
+        }
+        if (action.header_only) {
+            list.back()["header_only"] = true;
         }
     }
     item.data["actions"] = std::move(list);

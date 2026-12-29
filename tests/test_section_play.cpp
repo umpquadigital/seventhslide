@@ -433,11 +433,20 @@ TEST_CASE("A section's freezes hold what showed before its item", "[session][sec
     auto before = song(1, 1);
     before.data["lyrics"] = seventhslide::test::numbered_verse(1, "Before ");
     show.open({before, with(divider(2), {own, all}), song(3, 1), divider(4), with(song(5, 1), {all})});
-    const bool by_divider = GENERATE(true, false);
-    CAPTURE(by_divider);
+    const std::string by = GENERATE("section", "item", "sent item", "cued item");
+    CAPTURE(by);
     REQUIRE(show.session.select_service_item(0));
-    REQUIRE(show.start(by_divider ? 2 : 4));
-    REQUIRE(show.on(show.main) == (by_divider ? 3 : 5));
+    if (by == "sent item") {
+        REQUIRE(show.session.select_service_item(2));
+    } else if (by == "cued item") {
+        show.session.set_preview_stacks({show.main});
+        REQUIRE(show.session.select_service_item(2));
+        REQUIRE_FALSE(show.session.global_freeze());
+        REQUIRE(show.session.transition(show.main));
+    } else {
+        REQUIRE(show.start(by == "section" ? 2 : 4));
+    }
+    REQUIRE(show.on(show.main) == (by == "item" ? 5 : 3));
     // It would never show, frozen before it came.
     CHECK_FALSE(show.session.stack_is_frozen(show.main));
     REQUIRE(show.session.global_freeze());
@@ -751,4 +760,248 @@ TEST_CASE("A section plays live past a stack's Preview", "[session][section][pre
     show.drive(8 * k_second);
     CHECK(show.on(show.main) == 3);
     CHECK(show.session.runtime({show.main, StackSide::Preview})->service_item_id() == std::nullopt);
+}
+
+namespace {
+
+using seventhslide::model::Action;
+using seventhslide::model::MessageAction;
+
+/// Not run by an item.
+Action header_only(Action action)
+{
+    action.header_only = true;
+    return action;
+}
+
+/// The message row ``row`` sends as it goes live, or its header is used: the
+/// section's that ran, when the item has no message of its own.
+std::string says(Show& show, int row)
+{
+    show.session.set_message({});
+    if (!show.session.start_section(row)) {
+        REQUIRE(show.session.select_service_item(row));
+    }
+    return show.session.message();
+}
+
+} // namespace
+
+TEST_CASE("A section's header leaves what is live, and runs its actions", "[session][section][actions]")
+{
+    using seventhslide::model::DisplayAction;
+    Show show;
+    show.open({song(1, 1),
+               with(divider(2), {PlayAction{4}, ClearAction{show.lobby},
+                                 DisplayAction{.what = seventhslide::model::Display::Freeze,
+                                               .of = DisplayAction::Of::Stack, .id = show.main}}),
+               song(3, 1),
+               media(4, "audio"), divider(5), picture(6)});
+    REQUIRE(show.session.select_service_item(5));
+    REQUIRE(show.session.select_service_item(0));
+    const auto focused = show.session.focused_stack_id();
+    // Neither sent as an item nor, with no actions, used does it do anything.
+    CHECK_FALSE(show.session.select_service_item(1));
+    CHECK_FALSE(show.session.send_service_item_to(1, show.lobby));
+    CHECK_FALSE(show.session.start_section(4));
+    CHECK_FALSE(show.session.start_section(0));
+    CHECK_FALSE(show.session.start_section(6));
+    CHECK(show.on(show.lobby) == 6);
+    CHECK(show.on(show.music) == std::nullopt);
+
+    CHECK(show.session.start_section(1));
+    CHECK(show.on(show.main) == 1);
+    CHECK(show.session.stack_is_frozen(show.main));
+    CHECK(show.on(show.lobby) == std::nullopt);
+    CHECK(show.on(show.music) == 4);
+    CHECK(show.session.focused_stack_id() == focused);
+    CHECK(show.session.service_item_index() == 0);
+}
+
+TEST_CASE("An item starts its section when the last one was of another", "[session][section][actions]")
+{
+    Show show;
+    show.open({song(1, 1), with(divider(2), {MessageAction{"A"}}), song(3, 1), song(4, 1), media(5, "audio"),
+               media(6, "audio"), with(divider(7), {MessageAction{"B"}}), song(8, 1), song(9, 1)});
+    const auto none = std::string();
+
+    SECTION("once, however many of its items play")
+    {
+        CHECK(says(show, 0) == none);
+        CHECK(says(show, 2) == "A");
+        CHECK(says(show, 3) == none);
+        CHECK(says(show, 2) == none);
+        CHECK(says(show, 4) == none);
+        CHECK(says(show, 7) == "B");
+        CHECK(says(show, 8) == none);
+    }
+    SECTION("again after another section, or the rows above the first")
+    {
+        CHECK(says(show, 2) == "A");
+        CHECK(says(show, 7) == "B");
+        CHECK(says(show, 2) == "A");
+        CHECK(says(show, 0) == none);
+        CHECK(says(show, 3) == "A");
+    }
+    SECTION("not when its header, just used, started it")
+    {
+        CHECK(says(show, 2) == "A");
+        CHECK(says(show, 6) == "B");
+        CHECK(says(show, 7) == none);
+        // Used again, the header runs them again.
+        CHECK(says(show, 6) == "B");
+        CHECK(says(show, 3) == "A");
+        CHECK(says(show, 7) == "B");
+    }
+    SECTION("not when its music has played on through the other")
+    {
+        CHECK(says(show, 4) == "A");
+        CHECK(says(show, 7) == "B");
+        CHECK(says(show, 5) == none);
+        CHECK(says(show, 8) == none);
+        // Its music still there, its song starts it.
+        CHECK(says(show, 2) == "A");
+        CHECK(says(show, 8) == "B");
+        // A track after a clear is not music that plays on.
+        REQUIRE(show.session.clear_stack(show.music));
+        CHECK(says(show, 5) == "A");
+    }
+    SECTION("not after a clear or something from the library")
+    {
+        CHECK(says(show, 2) == "A");
+        REQUIRE(show.session.clear_stack(show.main));
+        CHECK(says(show, 3) == none);
+        (void)show.session.play_song({.title = "Other", .lyrics = "One"}, show.main);
+        CHECK(says(show, 2) == none);
+        CHECK(says(show, 7) == "B");
+        REQUIRE(show.session.clear_stack(show.main));
+        CHECK(says(show, 2) == "A");
+    }
+    SECTION("in a service opened again")
+    {
+        CHECK(says(show, 2) == "A");
+        const auto rows = show.session.service_items();
+        show.open(rows);
+        CHECK(says(show, 2) == "A");
+    }
+    SECTION("as the rows then are")
+    {
+        CHECK(says(show, 2) == "A");
+        auto rows = show.session.service_items();
+        // The second song is now the other section's.
+        std::rotate(rows.begin() + 3, rows.begin() + 4, rows.begin() + 7);
+        show.session.replace_service_items(rows);
+        CHECK(says(show, 6) == "B");
+        std::erase_if(rows, [](const auto& row) { return row.item_id == 7; });
+        show.session.replace_service_items(rows);
+        CHECK(says(show, 5) == "A");
+    }
+    SECTION("not when it is sent off its plan, or an action plays it")
+    {
+        REQUIRE(show.session.send_service_item_to(2, show.lobby));
+        CHECK(show.session.message().empty());
+        auto rows = show.session.service_items();
+        rows[7] = with(song(8, 1), {PlayAction{5}});
+        show.session.replace_service_items(rows);
+        CHECK(says(show, 7) == "B");
+        CHECK(show.on(show.music) == 5);
+        CHECK(says(show, 2) == "A");
+    }
+}
+
+TEST_CASE("Actions for the header alone do not run as an item starts the section", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1), {header_only(MessageAction{"Header"}), PlayAction{4}}), song(2, 1), divider(3),
+               media(4, "audio")});
+    CHECK(says(show, 1).empty());
+    CHECK(show.on(show.music) == 4);
+    CHECK(says(show, 0) == "Header");
+    // Played as a whole, a section runs them all, just used or not.
+    show.session.set_message({});
+    REQUIRE(show.start(1));
+    CHECK(show.session.message() == "Header");
+    // Its item played by hand is of a section that has started.
+    CHECK(says(show, 1).empty());
+}
+
+TEST_CASE("A section started by an item runs its actions before the item's", "[session][section][actions]")
+{
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    using Of = DisplayAction::Of;
+    Show show;
+    show.open({picture(1), with(divider(2), {MessageAction{"Section"}, ClearAction{show.main}, PlayAction{5},
+                                             DisplayAction{.what = Display::Freeze, .of = Of::Stack, .id = show.lobby}}),
+               with(song(3, 1), {MessageAction{"Item"}}), divider(4), song(5, 1)});
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(says(show, 2) == "Item");
+    // What would change the stack the item takes is passed over.
+    CHECK(show.on(show.main) == 3);
+    CHECK(show.session.stack_is_frozen(show.lobby));
+    // From the header they all run.
+    CHECK(says(show, 1) == "Section");
+    CHECK(show.on(show.main) == 5);
+}
+
+TEST_CASE("A cued item starts its section as it is taken", "[session][section][actions][preview]")
+{
+    Show show;
+    show.open({with(divider(1), {MessageAction{"A"}}), song(2, 1), media(3, "audio"), media(4, "audio"),
+               with(divider(5), {MessageAction{"B"}}), song(6, 1)});
+    show.session.set_preview_stacks({show.main, show.music});
+    const auto taken = [&show](const std::string& stack) {
+        show.session.set_message({});
+        REQUIRE(show.session.transition(stack));
+        return show.session.message();
+    };
+    CHECK(says(show, 1).empty());
+    CHECK(taken(show.main) == "A");
+    CHECK(says(show, 5).empty());
+    CHECK(taken(show.main) == "B");
+    // Taken back, the first starts again.
+    CHECK(taken(show.main) == "A");
+
+    // The next track of music that plays on through the other does not start it.
+    CHECK(says(show, 2).empty());
+    CHECK(taken(show.music).empty());
+    CHECK(taken(show.main) == "B");
+    CHECK(says(show, 3).empty());
+    CHECK(taken(show.music).empty());
+
+    // The header, used while its item is cued, starts it before the take.
+    CHECK(says(show, 1).empty());
+    CHECK(says(show, 0) == "A");
+    CHECK(taken(show.main).empty());
+}
+
+TEST_CASE("A section played as a whole starts as its items would start it", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1, {.play_next = true}), {MessageAction{"A"}}), song(2, 1),
+               with(divider(3), {MessageAction{"B"}, header_only(PlayAction{7})}), song(4, 1), song(5, 1),
+               divider(6), media(7, "audio")});
+    REQUIRE(show.start(1));
+    CHECK(show.session.message() == "A");
+    CHECK(says(show, 1).empty());
+    REQUIRE(show.start(1));
+    show.drive(show.now + 60 * k_second);
+    CHECK(show.session.message() == "B");
+    CHECK(show.on(show.music) == 7);
+    CHECK(says(show, 1) == "A");
+    REQUIRE(show.start(3));
+    CHECK(says(show, 4).empty());
+}
+
+TEST_CASE("A section that goes on by itself leaves the operator in another", "[session][section][actions]")
+{
+    Show show;
+    show.open({with(divider(1, {.play_next = true}), {MessageAction{"A"}}), picture(2), with(divider(3), {MessageAction{"B"}}),
+               picture(4), with(divider(5), {MessageAction{"C"}}), song(6, 1), song(7, 1)});
+    REQUIRE(show.start(1));
+    CHECK(says(show, 5) == "C");
+    show.drive(show.now + 60 * k_second);
+    REQUIRE(show.on(show.lobby) == 4);
+    CHECK(show.session.message() == "B");
+    CHECK(says(show, 6).empty());
 }

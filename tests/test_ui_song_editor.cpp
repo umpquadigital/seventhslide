@@ -1192,6 +1192,27 @@ TEST_CASE("The actions dialog's fields choose from left to right, each action it
     call(dialog, "chooseType", 0, QStringLiteral("timer"));
     type_a();
     CHECK(drafted(0, "target").isEmpty());
+
+    // A section's can be for its header alone, whatever else of it changes then.
+    call(dialog, "removePicked");
+    call(dialog, "removePicked");
+    call(dialog, "add");
+    CHECK(drafted(0, "headerOnly") == QStringLiteral("false"));
+    REQUIRE(QMetaObject::invokeMethod(shown("actionWhen"), "picked", Q_ARG(QVariant, QVariant(true))));
+    pick("actionType", QStringLiteral("output"));
+    pick("actionKind", QStringLiteral("freeze"));
+    pick("actionTarget", output);
+    CHECK(shown("actionWhen")->property("text").toString() == QStringLiteral("Header only"));
+    call(dialog, "submit");
+    const auto kept = seventhslide::model::actions_of(show.session().service_items().front());
+    REQUIRE(kept.size() == 1);
+    CHECK(kept[0].header_only);
+
+    // An item's have no such choice.
+    REQUIRE(add_song(*show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));
+    call(dialog, "openFor", QVariant::fromValue<qint64>(*show.session().service_items()[1].item_id));
+    call(dialog, "add");
+    CHECK(visible_named(ui.window()->contentItem(), QStringLiteral("actionWhen")) == nullptr);
 }
 
 // Credits load from the song into their author's field, in words, toggle as a

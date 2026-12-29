@@ -175,7 +175,7 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
 
     // The open service's rundown
     case Command::RundownPlay:
-        // Played as an item, it would take its stack's picture away.
+        // SectionPlay plays its items.
         if (items[static_cast<std::size_t>(item_at)].item_type == model::k_item_type_divider) {
             return refused(tr("A divider cannot be played."));
         }
@@ -355,6 +355,9 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                 return not_found(refusal::service_item_gone());
             }
             actions.emplace_back(model::PlayAction{play});
+        }
+        for (std::size_t i = 0; i < actions.size(); ++i) {
+            actions[i].header_only = json::bool_or(a.at("actions")[i], "headerOnly", false);
         }
         return from_error(rundown->set_item_actions(item, actions));
     }

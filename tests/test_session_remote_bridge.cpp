@@ -3157,7 +3157,7 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
         nlohmann::json action{{"play", nullptr}, {"clear", nullptr}, {"startTimer", nullptr},
                               {"pauseTimer", nullptr}, {"resetTimer", nullptr}, {"blank", nullptr},
                               {"freeze", nullptr}, {"output", nullptr}, {"stack", nullptr},
-                              {"sendMessage", nullptr}, {"clearMessage", nullptr}};
+                              {"sendMessage", nullptr}, {"clearMessage", nullptr}, {"headerOnly", nullptr}};
         action[kind] = id;
         return action;
     };
@@ -3268,6 +3268,19 @@ TEST_CASE("Bridge: an item's actions blank, freeze and send the message", "[app]
     CHECK(listed()[1]["sendMessage"] == nullptr);
     REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
     CHECK(fx.bridge.section(Section::Show)["message"] == nullptr);
+
+    // A divider's can be for its header alone, and no other item's.
+    auto header = kept;
+    for (auto& action : header) {
+        action["headerOnly"] = true;
+    }
+    CHECK_FALSE(act(header));
+    REQUIRE(fx.run(Command::RundownAddDivider, {{"title", "Sermon"}}));
+    const auto divider = fx.item_id("Sermon");
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", divider}, {"actions", header}}));
+    CHECK(fx.items().back()["actions"] == header);
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", divider}, {"actions", kept}}));
+    CHECK(fx.items().back()["actions"][0]["headerOnly"] == false);
 }
 
 TEST_CASE("Bridge: a command that names a stack works it without moving any tab",
@@ -4537,6 +4550,9 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
                                  {{"freeze", false}, {"stack", lower}},
                                  {{"freeze", false}, {"output", fx.facade.library_show().session().outputs().front().id}},
                                  {{"sendMessage", "Welcome"}}, {{"clearMessage", true}}}}}));
+    const auto section = fx.bridge.answer(Command::RundownAddDivider, {{"title", "Sermon"}})["items"][0];
+    REQUIRE(fx.run(Command::RundownSetActions,
+                   {{"item", section}, {"actions", {{{"clearMessage", true}, {"headerOnly", true}}}}}));
     const std::string main = fx.facade.library_show().session().focused_stack_id();
     REQUIRE(fx.facade.library_show().stacks()->setStackPreview(QString::fromStdString(main), true).isEmpty());
 

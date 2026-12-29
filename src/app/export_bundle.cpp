@@ -355,27 +355,32 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
         progress.report(share * static_cast<double>(r + 1) / static_cast<double>(job.rows.size()));
     }
     for (std::size_t r = 0; r < rundown.rows.size(); ++r) {
+        auto& actions = rundown.rows[r].actions;
         for (const auto& action : actions_of[r]) {
+            const auto had = actions.size();
             if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
-                rundown.rows[r].actions.emplace_back(
+                actions.emplace_back(
                     exchange::RowClear{clear->stack_id, stack_name(clear->stack_id)});
             } else if (const auto* play = std::get_if<model::PlayAction>(&action)) {
                 if (const auto it = place_of.find(play->item_id); it != place_of.end()) {
-                    rundown.rows[r].actions.emplace_back(exchange::RowPlay{it->second});
+                    actions.emplace_back(exchange::RowPlay{it->second});
                 }
             } else if (const auto* works = std::get_if<model::TimerAction>(&action)) {
                 for (const auto* timers : {&job.timers, &job.library_timers}) {
                     if (const auto* timer = util::find_by(*timers, works->timer_uid, &model::Timer::uid)) {
-                        rundown.rows[r].actions.emplace_back(
+                        actions.emplace_back(
                             exchange::RowTimer{works->work, timer->name, timer->service_id.has_value()});
                     }
                 }
             } else if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
                 const bool of_stack = display->of == model::DisplayAction::Of::Stack;
-                rundown.rows[r].actions.emplace_back(
+                actions.emplace_back(
                     exchange::RowDisplay{*display, of_stack ? stack_name(display->id) : std::string()});
             } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
-                rundown.rows[r].actions.emplace_back(*message);
+                actions.emplace_back(*message);
+            }
+            if (actions.size() > had) {
+                actions.back().header_only = action.header_only;
             }
         }
     }

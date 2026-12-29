@@ -90,7 +90,7 @@ bool SectionPlay::check()
     for (std::size_t i = 0; i < runs_.size();) {
         auto& run = runs_[i];
         const int row = session_.service_row_of(run.item_id);
-        const int divider_row = row < 0 ? -1 : divider_over(row);
+        const int divider_row = row < 0 ? -1 : session_.divider_over(row);
         const bool held = divider_row >= 0
                        && items[static_cast<std::size_t>(divider_row)].item_id == run.divider_id
                        && session_.service_item_index_on(run.stack_id) == row && paced(run);
@@ -124,19 +124,25 @@ bool SectionPlay::land(Run& run, int row, int divider_row)
     if (!item.item_id || !divider.item_id) {
         return false;
     }
+    const bool begins = run.divider_id != *divider.item_id;
     if (run.actions == Actions::Run) {
-        if (run.divider_id != *divider.item_id) {
-            session_.before_landing(divider, item);
+        const auto stack_id = session_.planned_stack_of(item);
+        if (begins) {
+            session_.before_landing(divider, stack_id);
         }
-        session_.before_landing(item, item);
+        session_.before_landing(item, stack_id);
     }
     const auto slot = session_.select_service_item(row, false, Land::Section, Actions::Skip);
     if (!slot || session_.service_item_index_on(slot->stack_id) != row) {
         return false;
     }
     if (run.actions == Actions::Run) {
+        // Going on by itself, it leaves the operator in a section gone to since.
+        if (begins && (run.divider_id == 0 || run.divider_id == session_.section())) {
+            session_.set_section(*divider.item_id);
+        }
         // The divider's first, so the item's win.
-        if (run.divider_id != *divider.item_id) {
+        if (begins) {
             run.played_by_divider = session_.run_actions(divider, slot->stack_id, Land::Section);
         }
         std::ranges::copy(session_.run_actions(item, slot->stack_id, Land::Section),
@@ -225,17 +231,6 @@ bool SectionPlay::paced(const Run& run) const
 bool SectionPlay::done(const Run& run) const
 {
     return run.to_end ? session_.program_media_ended(run.stack_id) : ran_out_.contains(run.stack_id);
-}
-
-int SectionPlay::divider_over(int row) const
-{
-    const auto& items = session_.service_items();
-    for (int r = row - 1; r >= 0; --r) {
-        if (items[static_cast<std::size_t>(r)].item_type == model::k_item_type_divider) {
-            return r;
-        }
-    }
-    return -1;
 }
 
 std::vector<int> SectionPlay::rows_under(int divider_row) const
