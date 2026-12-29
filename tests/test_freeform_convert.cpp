@@ -514,7 +514,7 @@ TEST_CASE("Saved as Freeform, the lyrics and a title keep their place among a th
     CHECK(the_one(slides[1], filled("#0000ff")).z > lyrics_z);
 }
 
-TEST_CASE("document_from_build keeps a text element's frame, effects and paragraphs",
+TEST_CASE("document_from_build keeps a text element's frame, effects, paragraphs and scrolling",
           "[freeform][convert][parts]")
 {
     auto in = fortress_input();
@@ -534,6 +534,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
     note.object.effects.text_outline.width = 2;
     note.object.paragraph.bullets = seventhslide::canvas::Bullets::Disc;
     note.object.paragraph.margins.left = 12;
+    note.object.scroll.on = true;
     th::add_element(design.song, note);
     th::add_element(design.titles, note);
     th::use_design(in.outputs[0], design);
@@ -549,6 +550,7 @@ TEST_CASE("document_from_build keeps a text element's frame, effects and paragra
         CHECK(obj.line.width == 3);
         CHECK(obj.effects == note.object.effects);
         CHECK(obj.paragraph == note.object.paragraph);
+        CHECK(obj.scroll == note.object.scroll);
     }
 }
 

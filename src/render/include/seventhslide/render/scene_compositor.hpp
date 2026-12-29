@@ -59,6 +59,9 @@ struct LayerPresentation {
     double content_progress = 1.0;
     /// How far into the change, in ms: what each object's build plays by.
     double elapsed_ms = 0.0;
+    /// How far on each frame's words that scroll are.
+    const ScrollTimes* scrolls = nullptr;
+    const ScrollTimes* outgoing_scrolls = nullptr;
     /// Background being faded out to ``current``'s, or null when it is settled.
     const scene::SceneBackground* background_outgoing = nullptr;
     /// The live source whose frame ``background_outgoing`` came with, when
@@ -146,8 +149,9 @@ struct SceneFadeLayers {
  * It is the top stack's background video, or a stack's own video, web page or
  * live source, itself neither changing nor turned, and the only thing in the
  * top stack and those in ``below`` that moves by itself, a clock that counts
- * it down included. It has no more pixels than are painted: sending a larger
- * one to the graphics would cost more than painting it.
+ * it down and words that scroll included. It has no more pixels than are
+ * painted: sending a larger one to the graphics would cost more than painting
+ * it.
  */
 [[nodiscard]] const QImage* video_layer_of(const ScenePresentation& presentation, int width,
                                            int height, const PaintContext& resources);

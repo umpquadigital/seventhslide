@@ -265,6 +265,7 @@ seventhslide_add_tests(media
         test_pixel_pack.cpp
         test_presenter_cut.cpp
         test_presenter_view.cpp
+        test_scrolling_words.cpp
         test_qt_listener.cpp
         test_render_smoke.cpp
         test_song_fit_audit.cpp

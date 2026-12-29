@@ -222,12 +222,12 @@ Rectangle {
                     readonly property bool textLike: box.obj.type === "text" || box.obj.type === "indicator"
                                                      || box.obj.type === "clock"
                     readonly property bool isShape: box.obj.type === "shape"
-                    // A linked box, or one with effects on its words or
-                    // paragraphs of its own (an indicator's fitting), is drawn
+                    // A linked box, one that scrolls, or one with effects on its
+                    // words or paragraphs of its own (an indicator's fitting), is drawn
                     // as the output draws it: rich text cannot do those.
                     readonly property bool ownParagraphs: box.textLike && box.obj.type !== "clock" && !!box.obj.paragraph_set
                     readonly property bool drawsAsOutput: !box.themeMode && (box.ownParagraphs
-                        || (box.obj.type === "text" && (!!box.obj.cue_linked || box.textEffects)))
+                        || (box.obj.type === "text" && (!!box.obj.cue_linked || !!box.obj.scroll || box.textEffects)))
                     x: rect.x * sc
                     y: rect.y * sc
                     width: Math.max(4, rect.width * sc)

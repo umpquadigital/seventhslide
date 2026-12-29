@@ -25,6 +25,8 @@ Item {
     readonly property bool staticText: side.type === "text" && side.binding === "static"
     /// A Freeform text box that shows its cues' lines.
     readonly property bool linkedText: side.type === "text" && !!side.sel.cue_linked
+    /// A text box whose words scroll: nothing fits them to the box.
+    readonly property bool scrolls: side.staticText && !side.linkedText && !!side.sel.scroll
     readonly property string fillKind: String(side.sel.fill_kind)
     readonly property bool arrow: side.sel.shape_kind === "arrow" || side.sel.shape_kind === "double_arrow"
     /// A drawn shape not joined up: a line, with ends and no fill.
@@ -171,6 +173,10 @@ Item {
             }
 
             SidebarTextSection {
+                side: side
+            }
+
+            SidebarScrollSection {
                 side: side
             }
 

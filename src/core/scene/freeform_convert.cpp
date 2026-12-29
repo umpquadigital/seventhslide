@@ -90,10 +90,11 @@ void apply_overlay_style(freeform::Object& obj, const layout::OverlayBox& box)
     obj.rotation = box.rotation;
     canvas::fill_type_defaults(obj);
     obj.vertical_align = map_valign(box.vertical_align);
-    // What the words carry: their effects and paragraphs. The frame behind
+    // What the words carry: their effects, paragraphs and scrolling. The frame behind
     // them is the scene object's (see object_from_scene).
     obj.effects = box.effects;
     obj.paragraph = box.paragraph;
+    obj.scroll = box.scroll;
 }
 
 /// The frame a scene object paints behind its words, onto the flattened

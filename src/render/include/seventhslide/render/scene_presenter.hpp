@@ -124,7 +124,8 @@ public:
     /// changed.
     bool present(scene::SharedSceneFrame frame);
 
-    /// Step any running transition onto the current grid position.
+    /// Step any running transition, and words that scroll, onto the current
+    /// grid position.
     void advance();
 
     /// A seat for a destination, or a preview, that asks through ``request``
@@ -191,6 +192,10 @@ public:
     /// Whether any stack on this output is mid-transition.
     [[nodiscard]] bool is_fading() const noexcept;
 
+    /// Whether ``advance`` has more to step: a transition, or words that scroll
+    /// and can be seen to.
+    [[nodiscard]] bool is_moving() const;
+
     [[nodiscard]] bool has_content() const noexcept { return whole_ != nullptr; }
 
     /// The frame being shown (the incoming one during a transition), every
@@ -231,6 +236,8 @@ public:
     // ---- For tests ----
     /// Freeze the fade clocks and drive progress directly.
     void set_fade_progress_for_test(double t);
+    /// Take words that scroll ``ms`` on, where ``advance`` would move them.
+    void scroll_for_test(double ms);
     /// How many composites the worker has painted (not those it reused), so
     /// a test can see destinations share one.
     [[nodiscard]] std::uint64_t composites_painted_for_test() const noexcept;
@@ -256,6 +263,16 @@ private:
         [[nodiscard]] double fraction(std::chrono::nanoseconds grid);
     };
 
+    /// A box whose words scroll.
+    struct Scrolling {
+        std::string id;
+        /// The box but for its id and its place in the stack: by this it is
+        /// the one the frame before had, and goes on from where it was.
+        layout::OverlayBox box;
+        /// When its words set off, by its layer's ``scroll_ms``.
+        double began = 0.0;
+    };
+
     /// One stack's picture on this output and how it is changing: each
     /// stack changes by its own transition.
     struct Layer {
@@ -275,6 +292,11 @@ private:
         std::uint64_t generation = 0;
         /// How far into the content's change its clock is.
         double elapsed_ms = 0.0;
+        /// The words that scroll on the content's two sides, and their clock,
+        /// which stands still while the layer is frozen or hidden.
+        std::vector<Scrolling> scrolls;
+        std::vector<Scrolling> outgoing_scrolls;
+        double scroll_ms = 0.0;
 
         [[nodiscard]] bool fading() const noexcept
         {
@@ -299,6 +321,13 @@ private:
     /// dropped.
     [[nodiscard]] std::optional<PresenterCut> cut_for(QSize size, QRgb letterbox,
                                                       const OutputView& view) const;
+    /// ``frame``'s boxes whose words scroll, those also in ``layer``'s
+    /// ``scrolls`` going on from there.
+    [[nodiscard]] static std::vector<Scrolling> scrolls_of(const scene::SceneFrame& frame,
+                                                           const Layer& layer);
+    /// The layers whose words that scroll have further to go, and are neither
+    /// frozen nor hidden by a slide over them, by their places.
+    [[nodiscard]] std::vector<std::size_t> scrolling_layers() const;
     /// What moved the revision: anything, or only the picture of something
     /// that plays.
     enum class Moved { Anything, Picture };
@@ -324,6 +353,8 @@ private:
     /// When the next clock shown changes, worked out at ``still_revision_``;
     /// never without a clock.
     std::chrono::steady_clock::time_point clock_due_ = std::chrono::steady_clock::time_point::max();
+    /// The beat words that scroll were last moved to.
+    std::chrono::steady_clock::time_point scroll_beat_;
     std::uint64_t next_generation_ = 1;
     /// Those ``watch`` hands out, while their holders keep them.
     std::vector<std::weak_ptr<std::function<void()>>> watchers_;

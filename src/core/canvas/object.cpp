@@ -129,6 +129,10 @@ void map_object(Object& obj, const geom::CanvasMapping& mapping)
     obj.paragraph.margins.right = mapping.length(obj.paragraph.margins.right);
     obj.paragraph.margins.bottom = mapping.length(obj.paragraph.margins.bottom);
     obj.paragraph.column_gap = mapping.length(obj.paragraph.column_gap);
+    if (obj.scroll.on) {
+        obj.scroll.speed = mapping.length(obj.scroll.speed);
+        obj.scroll.distance = mapping.length(obj.scroll.distance);
+    }
     if (obj.type == ObjectType::Table) {
         obj.table.border_width = mapping.length(obj.table.border_width);
     }
@@ -207,6 +211,8 @@ void to_json(nlohmann::json& j, const Object& v)
         j["letter_spacing"] = v.letter_spacing;
         if (v.type == ObjectType::Table) {
             j["table"] = v.table;
+        } else {
+            put_unless(j, "scroll", v.scroll, Scroll{});
         }
         break;
     case ObjectType::Indicator:
@@ -371,8 +377,11 @@ void from_json(const nlohmann::json& j, Object& v)
     json::read_object(j, "paragraph", v.paragraph);
     json::read_object(j, "picture", v.picture);
     json::read_object(j, "video", v.video);
-    // Only a table has cells: what another object's stored form says of
-    // them is not read.
+    // Only words of a text box scroll, and only a table has cells: what
+    // another object's stored form says of them is not read.
+    if (v.type == ObjectType::Text) {
+        json::read_object(j, "scroll", v.scroll);
+    }
     if (v.type == ObjectType::Table) {
         v.table = json::object_or_empty(j, "table").get<Table>();
     }

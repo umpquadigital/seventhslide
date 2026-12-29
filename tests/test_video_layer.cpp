@@ -282,6 +282,15 @@ TEST_CASE("A video is a layer when it is the one thing that moves", "[render][vi
             CHECK(layered(under, res) == (mode != ClockMode::Countdown));
         }
     }
+    SECTION("not one with words that scroll over it")
+    {
+        SceneFrame ticker = song;
+        auto& words = ticker.objects.emplace_back().text.emplace();
+        words.lines = {{{"Hello", {}}}};
+        CHECK(layered(ScenePresentation::still(ticker), res));
+        words.scroll.on = true;
+        CHECK_FALSE(layered(ScenePresentation::still(ticker), res));
+    }
     SECTION("a video under a stack of words")
     {
         SceneFrame words = song;

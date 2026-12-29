@@ -1,5 +1,6 @@
 #include <seventhslide/render/scene_presenter.hpp>
 
+#include <seventhslide/layout/scroll.hpp>
 #include <seventhslide/model/transition.hpp>
 #include <seventhslide/render/css_color.hpp>
 #include <seventhslide/render/effects_painter.hpp>
@@ -23,6 +24,20 @@
 #include <utility>
 
 namespace seventhslide::render {
+namespace {
+
+/// The beat of ``grid`` that ``now`` is in. Two destinations ticking a few
+/// milliseconds after one beat agree on where things are, which is what lets
+/// them share one composited surface.
+[[nodiscard]] std::chrono::steady_clock::time_point beat_of(
+    std::chrono::steady_clock::time_point now, std::chrono::nanoseconds grid)
+{
+    return now
+           - std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+               now.time_since_epoch() % grid);
+}
+
+}  // namespace
 
 void ScenePresenter::FadeClock::start(int ms, double from)
 {
@@ -41,11 +56,7 @@ double ScenePresenter::FadeClock::fraction(std::chrono::nanoseconds grid)
     if (now - started >= duration) {
         return 1.0;  // land exactly on time rather than a step late
     }
-    // Where it was on the beat. Two destinations ticking a few milliseconds
-    // after one beat agree on progress, which is what lets them share one
-    // composited surface.
-    const auto beat = now - now.time_since_epoch() % grid;
-    reached = std::max(reached, (beat - started) / duration);
+    reached = std::max(reached, (beat_of(now, grid) - started) / duration);
     return reached;
 }
 
@@ -65,6 +76,8 @@ struct ScenePresenter::LayerSnap {
     bool hides_below = false;
     /// How far into the change: what each object's build plays by.
     double elapsed_ms = 0.0;
+    ScrollTimes scrolls;
+    ScrollTimes outgoing_scrolls;
     model::TransitionType content_type = model::TransitionType::Fade;
     model::TransitionType background_type = model::TransitionType::Fade;
 };
@@ -547,6 +560,8 @@ private:
         one.content_type = snap.content_type;
         one.background_type = snap.background_type;
         one.elapsed_ms = snap.elapsed_ms;
+        one.scrolls = &snap.scrolls;
+        one.outgoing_scrolls = &snap.outgoing_scrolls;
         if (one.outgoing != nullptr) {
             Change& change = surface.changes[snap.key];
             if (change.generation != snap.generation) {
@@ -624,10 +639,16 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
     snap.content_type = snap.current ? snap.current->content_transition.type
                                      : model::TransitionType::Fade;
     snap.background_type = layer.background.last_spec().type;
+    for (const auto& scrolling : layer.scrolls) {
+        snap.scrolls[scrolling.id] = layer.scroll_ms - scrolling.began;
+    }
     if (layer.content.is_fading()) {
         snap.outgoing = layer.content.outgoing();
         snap.content_progress = layer.content.progress();
         snap.elapsed_ms = layer.elapsed_ms;
+        for (const auto& scrolling : layer.outgoing_scrolls) {
+            snap.outgoing_scrolls[scrolling.id] = layer.scroll_ms - scrolling.began;
+        }
         // A slide that moves would carry an object a blank leaves up off and
         // back in: it fades instead.
         const auto keeps = [](const scene::SceneFrame& frame) {
@@ -677,6 +698,65 @@ bool ScenePresenter::is_fading() const noexcept
 {
     return std::any_of(layers_.begin(), layers_.end(),
                        [](const Layer& layer) { return layer.fading(); });
+}
+
+bool ScenePresenter::is_moving() const
+{
+    return is_fading() || !scrolling_layers().empty();
+}
+
+std::vector<ScenePresenter::Scrolling> ScenePresenter::scrolls_of(const scene::SceneFrame& frame,
+                                                                  const Layer& layer)
+{
+    std::vector<Scrolling> out;
+    const auto add = [&](const layout::OverlayBox& box, double wait_ms) {
+        if (!box.scroll.on || !box.layout) {
+            return;
+        }
+        Scrolling one{.id = box.id, .box = box, .began = layer.scroll_ms + wait_ms};
+        one.box.id.clear();
+        one.box.z = 0;
+        if (const auto it = std::ranges::find(layer.scrolls, one.box, &Scrolling::box);
+            it != layer.scrolls.end()) {
+            one.began = it->began;
+        }
+        out.push_back(std::move(one));
+    };
+    for (const auto& box : frame.overlay.boxes) {
+        add(box, 0.0);
+    }
+    for (const auto& object : frame.objects) {
+        if (object.text) {
+            // One still to build in sets off as it does.
+            const bool enters = layer.content.is_fading() && !object.builds.empty()
+                                && object.builds.front().kind() == canvas::AnimationKind::Entrance;
+            add(*object.text,
+                enters ? std::max(0.0, object.builds.front().start_ms - layer.elapsed_ms) : 0.0);
+        }
+    }
+    return out;
+}
+
+std::vector<std::size_t> ScenePresenter::scrolling_layers() const
+{
+    std::vector<std::size_t> out;
+    for (std::size_t i = layers_.size(); i-- > 0;) {
+        const Layer& layer = layers_[i];
+        const scene::SceneFrame& frame = *layer.content.current();
+        const auto goes_on = [&](const Scrolling& one) {
+            return !layout::scroll_over(one.box, *one.box.layout, layer.scroll_ms - one.began);
+        };
+        if (!frame.is_frozen
+            && (std::ranges::any_of(layer.scrolls, goes_on)
+                || (layer.content.is_fading()
+                    && std::ranges::any_of(layer.outgoing_scrolls, goes_on)))) {
+            out.push_back(i);
+        }
+        if (!layer.fading() && covers_output(frame)) {
+            break;
+        }
+    }
+    return out;
 }
 
 std::vector<std::pair<std::string, scene::SharedSceneFrame>> ScenePresenter::split_layers(
@@ -761,6 +841,7 @@ void ScenePresenter::bump(Moved moved)
 bool ScenePresenter::present(scene::SharedSceneFrame frame)
 {
     whole_ = frame;
+    const bool was_moving = is_moving();
     // Each stack changes by its own transition; a stack that comes or goes
     // cuts.
     std::vector<Layer> previous = std::move(layers_);
@@ -799,6 +880,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.elapsed_ms = 0.0;
             layer.content_clock.start(layer.content.duration_ms());
         }
+        if (content_action != FadePresentAction::Noop) {
+            layer.outgoing_scrolls =
+                std::exchange(layer.scrolls, scrolls_of(*layer_frame, layer));
+        }
         // One a blank takes, or gives back, changes as the content does.
         const bool blanking =
             was.current && was.current->is_blank != layer_frame->is_blank
@@ -825,6 +910,13 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
     // worker's next composite).
     changed = changed || std::find(kept.begin(), kept.end(), false) != kept.end();
 
+    if (!was_moving && is_moving()) {
+        // Words set off, or go on after a freeze or from under a slide: the
+        // destinations asleep are woken for them.
+        scroll_beat_ = beat_of(std::chrono::steady_clock::now(), grid());
+        changed = true;
+    }
+
     // Thawing shows the sources as they are now.
     const bool sources_moved = take_source_frames();
     // A clock's text is only known at paint time: the session re-presents an
@@ -838,11 +930,20 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
 
 void ScenePresenter::advance()
 {
-    if (!is_fading()) {
+    const auto scrolling = scrolling_layers();
+    if (!is_fading() && scrolling.empty()) {
         return;
     }
     bool moved = false;
     const auto step = grid();
+    if (const auto beat = beat_of(std::chrono::steady_clock::now(), step); beat > scroll_beat_) {
+        const std::chrono::duration<double, std::milli> on = beat - scroll_beat_;
+        for (const std::size_t i : scrolling) {
+            layers_[i].scroll_ms += on.count();
+            moved = true;
+        }
+        scroll_beat_ = beat;
+    }
     for (Layer& layer : layers_) {
         if (layer.content.is_fading() && layer.content_clock.running) {
             // The change's clock: its transition over the first part, the
@@ -923,6 +1024,14 @@ void ScenePresenter::set_fade_progress_for_test(double t)
         layer.background_clock.reached = t;
     }
     take_source_frames();
+    bump();
+}
+
+void ScenePresenter::scroll_for_test(double ms)
+{
+    for (const std::size_t i : scrolling_layers()) {
+        layers_[i].scroll_ms += ms;
+    }
     bump();
 }
 

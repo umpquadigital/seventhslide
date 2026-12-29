@@ -4,7 +4,10 @@
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/layout/shrink_fit.hpp"
 #include "seventhslide/layout/word_wrap.hpp"
+#include "seventhslide/util/strings.hpp"
 #include "seventhslide/util/text_encoding.hpp"
+
+#include <QString>
 
 #include <algorithm>
 #include <span>
@@ -185,6 +188,33 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     out.height = height;
 }
 
+/// Give ``row`` the height of ``pieces`` in the box's font at the largest size
+/// among them, as in a song's box. Returns their baseline in it.
+[[nodiscard]] double set_row_height(OverlayRow& row, const OverlayBox& box, const model::RichLine& pieces,
+                                    double line_height, ITextMeasurer& measurer)
+{
+    double size = 1.0;
+    for (const auto& piece : pieces) {
+        size = std::max(size, run_size_px(box, piece.style));
+    }
+    row.height = line_box_height_px(size, line_height);
+    const auto metrics = measurer.font_metrics(overlay_font(box, size));
+    const double baseline = baseline_in_line_box(row.height, metrics);
+    row.overhang = std::max(0.0, baseline + metrics.descent - row.height);
+    return baseline;
+}
+
+/// Add ``pieces`` at the end of ``row``, on one baseline.
+void add_runs(OverlayRow& row, const OverlayBox& box, const model::RichLine& pieces, double baseline,
+              const RunMeasurer& measure)
+{
+    for (const auto& piece : pieces) {
+        const double rise = box.font_size * (std::max(0, piece.style.baseline_rise_pct) / 100.0);
+        row.runs.push_back({piece.text, piece.style, row.width, baseline - rise});
+        row.width += measure(piece.text, piece.style);
+    }
+}
+
 /// ``box`` laid out at its own size. With ``cuts_a_word``, it stops at the
 /// first word cut across rows and sets that.
 [[nodiscard]] OverlayLayout lay_out_overlay_as_is(const OverlayBox& box,
@@ -279,28 +309,13 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
             OverlayRow row;
             row.y = y;
             row.align = format.align;
-            // Every run on one baseline, set by the box's font at the row's
-            // largest size, as in a song's box.
-            double size = 1.0;
-            for (const auto& piece : pieces) {
-                size = std::max(size, run_size_px(box, piece.style));
-            }
-            row.height = line_box_height_px(size, line_height);
-            const auto metrics = measurer.font_metrics(overlay_font(box, size));
-            const double baseline = baseline_in_line_box(row.height, metrics);
-            row.overhang = std::max(0.0, baseline + metrics.descent - row.height);
-            double x = ri == 0 ? first_offset : hang;
+            const double baseline = set_row_height(row, box, pieces, line_height, measurer);
+            row.width = ri == 0 ? first_offset : hang;
             row.runs.reserve(pieces.size() + 1);
             if (ri == 0 && !mark.empty()) {
                 row.runs.push_back({mark, mark_style, indent, baseline});
             }
-            for (const auto& piece : pieces) {
-                const double rise =
-                    box.font_size * (std::max(0, piece.style.baseline_rise_pct) / 100.0);
-                row.runs.push_back({piece.text, piece.style, x, baseline - rise});
-                x += measure(piece.text, piece.style);
-            }
-            row.width = x;
+            add_runs(row, box, pieces, baseline, measure);
             y += row.height;
             out.rows.push_back(std::move(row));
         }
@@ -357,6 +372,63 @@ void flow_into_columns(const OverlayBox& box, OverlayLayout& out)
     return laid;
 }
 
+/// The widest piece a row that scrolls sideways is cut into: paint keeps a
+/// picture of each piece, and draws only those in the box.
+constexpr double k_scroll_piece_px = 1000.0;
+
+/// ``box``'s lines on one row, its separator between them, cut into pieces side
+/// by side: each an ``OverlayRow`` with its place in ``x``.
+[[nodiscard]] OverlayLayout lay_out_in_a_row(const OverlayBox& box, ITextMeasurer& measurer)
+{
+    OverlayLayout out;
+    if (box.w <= 0 || box.h <= 0) {
+        return out;
+    }
+    model::RichLine joined;
+    for (const auto& line : box.lines) {
+        if (util::trim_view(model::plain_text(line)).empty()) {
+            continue;
+        }
+        if (!joined.empty()) {
+            model::append_styled(joined, styled_line({{box.scroll.separator, {}}}, box.bold,
+                                                     box.italic, false));
+        }
+        model::append_styled(joined, line);
+    }
+    auto base = overlay_font(box, box.font_size);
+    base.bold = false;
+    base.italic = false;
+    const auto measure = bind_run_measurer(measurer, base);
+    const auto typed = StyledWords::spans(joined);
+    const auto words = typed.cut(measure, k_scroll_piece_px, {0, typed.size()});
+    const double line_height = box.line_height > 0 ? box.line_height : canvas::k_default_line_height;
+
+    double across = 0.0;
+    for (const auto& [begin, end] :
+         wrap_word_runs(words, 0, words.size(), measure, k_scroll_piece_px)) {
+        // The space after its last word is its own, so an underline goes on.
+        model::RichLine pieces;
+        for (std::size_t i = begin; i < end; ++i) {
+            model::append_styled(pieces, words.pieces(i));
+            if (i + 1 < words.size()) {
+                model::append_styled(pieces, words.gap_before(i + 1));
+            }
+        }
+        OverlayRow row;
+        row.x = across;
+        add_runs(row, box, pieces, set_row_height(row, box, joined, line_height, measurer), measure);
+        across += row.width;
+        out.height = row.height;
+        out.rows.push_back(std::move(row));
+    }
+    if (QString::fromStdString(model::plain_text(joined)).isRightToLeft()) {
+        for (auto& row : out.rows) {
+            row.x = across - row.x - row.width;
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 double overlay_column_width(const OverlayBox& box) noexcept
@@ -375,6 +447,15 @@ double overlay_line_gap_px(const OverlayBox& box) noexcept
 
 OverlayLayout lay_out_overlay(const OverlayBox& box, ITextMeasurer& measurer)
 {
+    if (box.scroll.on) {
+        if (box.scroll.sideways()) {
+            return lay_out_in_a_row(box, measurer);
+        }
+        // As long as it is: nothing to fit it to.
+        OverlayBox column = box;
+        column.paragraph.columns = 1;
+        return lay_out_overlay_as_is(column, measurer);
+    }
     OverlayLayout out = lay_out_overlay_as_is(box, measurer);
     if (out.rows.empty() || box.font_size <= 0) {
         return out;

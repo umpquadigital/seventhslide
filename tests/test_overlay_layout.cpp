@@ -10,6 +10,7 @@
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_text_measurer.hpp>
+#include <seventhslide/layout/scroll.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/model/content.hpp>
@@ -858,4 +859,129 @@ TEST_CASE("A word that keeps its case in a box of capitals is measured as it sho
     REQUIRE(lay_out_overlay(box, measurer).rows.at(0).width > as_typed + 2);
     box.lines[0][0].style.keep_case = true;
     CHECK(lay_out_overlay(box, measurer).rows.at(0).width == as_typed);
+}
+
+TEST_CASE("Words that scroll sideways are on one row, in pieces side by side", "[layout][overlay][scroll]")
+{
+    ApproxTextMeasurer measurer;
+    auto box = box_of({"one two", "", "<size=200>three</size>"}, 100);
+    box.scroll = {.on = true, .separator = " - "};
+    const auto laid = lay_out_overlay(box, measurer);
+    REQUIRE(row_texts(laid) == std::vector<std::string>{"one two - three"});
+    // Ten characters of the box's size and five of twice it, on one baseline.
+    CHECK(laid.rows[0].width == 10 * 20.0 + 5 * 40.0);
+    CHECK(laid.rows[0].runs.front().baseline == laid.rows[0].runs.back().baseline);
+    CHECK(laid.height == laid.rows[0].height);
+
+    // 300 words of 5 characters with a space after each: pieces no wider than
+    // 1000 px and a space, side by side.
+    std::string many;
+    for (int i = 0; i < 300; ++i) {
+        many += "words ";
+    }
+    const auto across = [&](const std::string& text) {
+        auto ticker = box_of({text.c_str()}, 400);
+        ticker.scroll.on = true;
+        return lay_out_overlay(ticker, measurer);
+    };
+    const auto pieces = across(many);
+    REQUIRE(pieces.rows.size() > 10);
+    double next = 0;
+    for (const auto& row : pieces.rows) {
+        CHECK(row.width <= 1020.0);
+        CHECK(row.x == next);
+        next = row.x + row.width;
+    }
+    CHECK(next == 300 * 6 * 20.0 - 20.0);
+    // The same of one long word.
+    const auto word = across(std::string(500, 'x'));
+    REQUIRE(word.rows.size() == 10);
+    CHECK(word.rows.back().x == 9000.0);
+    CHECK(word.rows.back().width == 1000.0);
+
+    // Hebrew reads from the right: its first piece is the last across.
+    std::string hebrew;
+    for (int i = 0; i < 100; ++i) {
+        hebrew += "\u05E9\u05DC\u05D5\u05DD ";
+    }
+    const auto from_right = across(hebrew);
+    REQUIRE(from_right.rows.size() > 1);
+    CHECK(from_right.rows.back().x == 0.0);
+    CHECK(from_right.rows.front().x > from_right.rows.back().x);
+}
+
+TEST_CASE("Words that scroll up are one column at their own size", "[layout][overlay][scroll]")
+{
+    ApproxTextMeasurer measurer;
+    auto box = box_of({"one", "two", "three"}, 400);
+    box.h = 50;
+    const auto plain = lay_out_overlay(box, measurer);
+    box.paragraph.columns = 3;
+    box.paragraph.shrink_to_fit = true;
+    box.scroll = {.on = true, .direction = seventhslide::canvas::ScrollDirection::Up};
+    CHECK(lay_out_overlay(box, measurer) == plain);
+}
+
+TEST_CASE("Words that scroll cross their box and come round again", "[layout][overlay][scroll]")
+{
+    using seventhslide::canvas::ScrollDirection;
+    using seventhslide::canvas::ScrollStart;
+    using seventhslide::layout::scroll_offsets;
+    using seventhslide::layout::scroll_over;
+    using Offsets = std::vector<double>;
+
+    ApproxTextMeasurer measurer;
+    auto box = box_of({"0123456789"}, 500);  // 200 px of words
+    const auto at = [&](double ms) {
+        return scroll_offsets(box, lay_out_overlay(box, measurer), ms);
+    };
+    const auto over = [&](double ms) {
+        return scroll_over(box, lay_out_overlay(box, measurer), ms);
+    };
+    box.scroll = {.on = true, .speed = 100, .distance = 50};
+
+    // In from the right edge, the next copy 50 px behind the end of the first.
+    CHECK(at(0) == Offsets{500});
+    CHECK(at(1000) == Offsets{400});
+    CHECK(at(3000) == Offsets{200, 450});
+    // The first is out after 700 px and the 20 a letter may lean; from then on
+    // it is the same every 250.
+    CHECK(at(7000) == Offsets{-200, 50, 300});
+    CHECK(at(7200) == Offsets{30, 280});
+    CHECK(at(7000 + 1000 * 2500.0) == Offsets{-200, 50, 300});
+    CHECK_FALSE(over(1e9));
+
+    // Not moving, they stand at the edge they leave by.
+    CHECK(scroll_offsets(box, lay_out_overlay(box, measurer), std::nullopt) == Offsets{0, 250, 500});
+    box.scroll.start = ScrollStart::Inside;
+    CHECK(at(0) == Offsets{0, 250, 500});
+
+    box.scroll.direction = ScrollDirection::Right;
+    CHECK(at(0) == Offsets{300, 50, -200});
+    CHECK(at(1000) == Offsets{400, 150, -100});
+
+    box.scroll = {.on = true, .speed = 100, .repeat = false};
+    CHECK(at(3000) == Offsets{200});
+    CHECK_FALSE(over(7199));
+    CHECK(over(7200));
+    CHECK(at(7200).empty());
+    // Their shadow goes out after them.
+    box.effects.text_shadow = {.on = true, .blur = 10, .distance = 30};
+    CHECK(at(7500) == Offsets{-250});
+    CHECK_FALSE(over(7500));
+    CHECK(over(7700));
+    box.effects = {};
+
+    // Down, a line 46 px high in a box of 1000.
+    box.scroll.direction = ScrollDirection::Down;
+    const double line = lay_out_overlay(box, measurer).height;
+    CHECK(at(1000) == Offsets{100 - line});
+    CHECK_FALSE(over(10 * (1020 + line) - 1));
+    CHECK(over(10 * (1020 + line) + 1));
+
+    // No words, and no room between copies: nothing, which is over.
+    box = box_of({" "}, 500);
+    box.scroll = {.on = true, .distance = 0};
+    CHECK(at(5000).empty());
+    CHECK(over(0));
 }

@@ -11,6 +11,7 @@
 #include <seventhslide/layout/box_font.hpp>
 #include <seventhslide/layout/overlay_layout.hpp>
 #include <seventhslide/layout/qt_font_faces.hpp>
+#include <seventhslide/layout/scroll.hpp>
 #include <seventhslide/layout/word_wrap.hpp>
 #include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
@@ -558,6 +559,109 @@ void paint_overlay_box_live(QPainter& painter,
     painter.restore();
 }
 
+/// Make the point ``by`` from ``from``, each moved to the nearest whole device
+/// pixel, ``painter``'s origin. What is drawn there then lands on the same part
+/// of a pixel wherever ``from`` is, so one raster of it serves
+/// (``ElementRasterCache``), and rows ``by`` apart stay as far apart. For a
+/// painter that is not turned.
+void move_to_whole_pixels(QPainter& painter, const QPointF& from, const QPointF& by)
+{
+    const QTransform device = painter.deviceTransform();
+    const QPointF start = device.map(from);
+    const qreal dpr = painter.device()->devicePixelRatioF();
+    painter.setWorldTransform(QTransform(device.m11(), 0, 0, device.m22(),
+                                         std::round(start.x()) + std::round(by.x() * device.m11()),
+                                         std::round(start.y()) + std::round(by.y() * device.m22()))
+                              * QTransform::fromScale(1.0 / dpr, 1.0 / dpr));
+}
+
+/// A box whose words scroll: each row in the box now is a box of its own, moved
+/// to where it is.
+void paint_scrolling_box(QPainter& painter, const layout::OverlayBox& box, const PaintContext& ctx)
+{
+    std::optional<layout::OverlayLayout> measured;
+    if (!box.layout) {
+        PaintTextMeasurer measurer(ctx.faces);
+        measured = layout::lay_out_overlay(box, measurer);
+    }
+    const auto& laid = box.layout ? *box.layout : *measured;
+    std::optional<double> at_ms;
+    if (ctx.scrolls != nullptr) {
+        if (const auto it = ctx.scrolls->find(box.id); it != ctx.scrolls->end()) {
+            at_ms = it->second;
+        }
+    }
+
+    const bool sideways = box.scroll.sideways();
+    const auto& margins = box.paragraph.margins;
+    const QRectF outer(box.x, box.y, box.w, box.h);
+    const QRectF inner =
+        outer.adjusted(margins.left, margins.top, -margins.right, -margins.bottom);
+    // Room for what a row paints past its own edges: an outline, a letter that
+    // leans or hangs out of its line.
+    const double pad = std::ceil(box.font_size * 0.5 + box.effects.text_outline.width);
+
+    layout::OverlayBox one;
+    static_cast<canvas::BoxType&>(one) = box;
+    one.text_align = "left";
+    one.vertical_align = "top";
+    one.effects = box.effects;
+    one.paragraph.margins = {.left = pad, .top = pad, .right = pad, .bottom = pad};
+    one.lines.emplace_back();
+
+    painter.save();
+    painter.setTransform(overlay_turn(box), true);
+    // The words go out of sight at the ends they pass; on the other two sides
+    // their shadow falls past the box as another's does.
+    const double reach = overlay_reach(box);
+    painter.setClipRect(sideways ? outer.adjusted(0, -reach, 0, reach)
+                                 : outer.adjusted(-reach, 0, reach, 0),
+                        Qt::IntersectClip);
+    PaintContext res = ctx;
+    const bool turned = painter.deviceTransform().type() > QTransform::TxScale;
+    if (turned) {
+        res.rasters = nullptr;  // somewhere new between the pixels on each frame
+    }
+    const double top = sideways ? block_top(inner, box.vertical_align, laid.height) : 0.0;
+    const double hangs = pad + reach;
+    for (const double offset : layout::scroll_offsets(box, laid, at_ms)) {
+        const QPointF from = sideways ? QPointF(outer.left() + offset, top)
+                                      : QPointF(inner.left(), outer.top() + offset);
+        for (const auto& row : laid.rows) {
+            QPointF by(row.x, row.y);
+            if (!sideways) {
+                const std::string_view align =
+                    row.align.empty() ? std::string_view(box.text_align) : row.align;
+                const double room = inner.width() - row.width;
+                by.setX(align == "right" ? room : align == "center" ? room * 0.5 : 0.0);
+            }
+            const QRectF covers = QRectF(from + by, QSizeF(row.width, row.height + row.overhang))
+                                      .adjusted(-hangs, -hangs, hangs, hangs);
+            if (row.runs.empty() || !covers.intersects(outer)) {
+                continue;
+            }
+            one.w = row.width + 2 * pad;
+            one.h = row.height + row.overhang + 2 * pad;
+            auto& alone = one.layout.emplace();
+            alone.rows.push_back(row);
+            alone.rows.front().x = 0;
+            alone.rows.front().y = 0;
+            alone.rows.front().align.clear();
+            alone.height = row.height;
+            painter.save();
+            by -= QPointF(pad, pad);
+            if (turned) {
+                painter.translate(from + by);
+            } else {
+                move_to_whole_pixels(painter, from, by);
+            }
+            paint_overlay_box(painter, one, res);
+            painter.restore();
+        }
+    }
+    painter.restore();
+}
+
 }  // namespace
 
 void paint_text_content(QPainter& painter,
@@ -577,6 +681,10 @@ void paint_text_content(QPainter& painter,
 void paint_overlay_box(QPainter& painter, const layout::OverlayBox& box, const PaintContext& ctx)
 {
     if (box.lines.empty() || box.w <= 0 || box.h <= 0) {
+        return;
+    }
+    if (box.scroll.on) {
+        paint_scrolling_box(painter, box, ctx);
         return;
     }
     const double reach = overlay_reach(box);

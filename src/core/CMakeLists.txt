@@ -128,6 +128,7 @@ add_library(seventhslide_core STATIC
     canvas/interact.cpp
     canvas/layout.cpp
     canvas/clock_timer.cpp
+    canvas/scroll.cpp
     canvas/object.cpp
     canvas/parts.cpp
 
@@ -135,6 +136,7 @@ add_library(seventhslide_core STATIC
     layout/chords.cpp
     layout/editor_html.cpp
     layout/overlay_layout.cpp
+    layout/scroll.cpp
     layout/overlays.cpp
     layout/qt_font_faces.cpp
     layout/qt_text_measurer.cpp

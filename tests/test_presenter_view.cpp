@@ -17,6 +17,7 @@
 #include <seventhslide/render/presenter_view.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
+#include <seventhslide/scene/text_metrics.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QCoreApplication>
@@ -138,6 +139,27 @@ TEST_CASE("An output view with nothing moving stops waking, and wakes for a chan
     REQUIRE(out.shows_it());
     CHECK(qRed(centre(out.window)) > 200);  // the square, white
     REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
+}
+
+TEST_CASE("An output view moves words that scroll, and sleeps once they are through",
+          "[render][window][view][scroll]")
+{
+    Shown out;
+    auto frame = still("#2040a0");
+    auto& words = frame.objects.emplace_back().text.emplace();
+    words.w = k_view_w;
+    words.h = 40;
+    words.id = "ticker";
+    words.lines = {{{"Hello", {}}}};
+    words.scroll = {.on = true, .speed = 200, .repeat = false};
+    seventhslide::layout::ApproxTextMeasurer measurer;
+    seventhslide::scene::lay_out_frame_text(frame, measurer);
+    out.presenter.present(seventhslide::scene::share_frame(std::move(frame)));
+    const auto painted = out.presenter.composites_painted_for_test();
+    REQUIRE(wait_until([&] { return out.presenter.composites_painted_for_test() > painted + 3; }));
+    REQUIRE(wait_until([&] { return !out.presenter.is_moving(); }));
+    REQUIRE(wait_until([&] { return !out.view->is_ticking(); }));
+    CHECK(out.shows_it());
 }
 
 TEST_CASE("An output view shows each change as its presenter composites it", "[render][window][view]")
