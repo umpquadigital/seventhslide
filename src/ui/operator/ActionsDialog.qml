@@ -6,9 +6,9 @@ import SeventhSlide
 import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
-// item or section, clears a stack, works a timer, blanks or freezes what the
-// outputs show, or sends the stage message. A section's run as it starts, or
-// for its header alone.
+// item or section, clears a stack, works a timer or a stack's video or audio,
+// blanks or freezes what the outputs show, or sends the stage message. A
+// section's run as it starts, or for its header alone.
 AppDialog {
     id: root
 
@@ -16,21 +16,24 @@ AppDialog {
     property var itemId: -1
     /// The row is a section's header.
     property bool section: false
-    /// The actions as edited: ``[{type, kind, target, headerOnly}]``, as
-    /// RundownController.itemActions lists them, each "" until chosen.
+    /// The actions as edited: ``[{type, kind, target, seconds, headerOnly}]``, as
+    /// RundownController.itemActions lists them, each "" until chosen, and
+    /// ``seconds`` below 0 or none.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
     readonly property int typeW: 130
     readonly property int kindW: 130
     readonly property int whenW: 140
+    readonly property int timeW: 74
     /// What an action works on.
     readonly property var types: [{ value: "item", label: qsTr("Item"), icon: "list" },
                                   { value: "stack", label: qsTr("Stack"), icon: "layers" },
                                   { value: "output", label: qsTr("Output"), icon: "display" },
                                   { value: "all", label: qsTr("All outputs"), icon: "display" },
                                   { value: "message", label: qsTr("Message"), icon: "message" },
-                                  { value: "timer", label: qsTr("Timer"), icon: "timer" }]
+                                  { value: "timer", label: qsTr("Timer"), icon: "timer" },
+                                  { value: "media", label: qsTr("Media"), icon: "play" }]
     readonly property var displayKinds: [{ value: "blank", label: qsTr("Blank") },
                                          { value: "unblank", label: qsTr("Unblank") },
                                          { value: "freeze", label: qsTr("Freeze") },
@@ -45,7 +48,13 @@ AppDialog {
                   { value: "clear", label: qsTr("Clear") }],
         timer: [{ value: "start_timer", label: qsTr("Start") },
                 { value: "pause_timer", label: qsTr("Pause") },
-                { value: "reset_timer", label: qsTr("Reset") }]
+                { value: "reset_timer", label: qsTr("Reset") }],
+        media: [{ value: "play_media", label: qsTr("Play") },
+                { value: "pause_media", label: qsTr("Pause") },
+                { value: "restart_media", label: qsTr("Restart") },
+                { value: "seek_media", label: qsTr("Go to") },
+                { value: "skip_forward", label: qsTr("Skip forward") },
+                { value: "skip_back", label: qsTr("Skip back") }]
     })
     /// When a section's runs, by its ``headerOnly``.
     readonly property var whens: [{ value: false, label: qsTr("Section starts") },
@@ -60,7 +69,7 @@ AppDialog {
     title: qsTr("Actions")
     acceptLabel: qsTr("Save")
     acceptEnabled: root.draft.every(root.finished)
-    cardWidth: Style.modalWidestW
+    cardWidth: Style.modalWidestW + (root.section ? root.whenW : 0)
 
     function openFor(which) {
         const found = root.show.rundown.itemActions(which)
@@ -81,7 +90,8 @@ AppDialog {
             })),
             stack: named(found.stacks),
             output: named(found.outputs),
-            timer: timers
+            timer: timers,
+            media: named(found.stacks)
         }
         root.section = found.section
         root.draft = found.actions
@@ -91,7 +101,7 @@ AppDialog {
 
     /// What ``action`` can name.
     function targetsOf(action) {
-        const own = action.type === "stack" && ["clear", "freeze"].includes(action.kind)
+        const own = action.type === "media" || (action.type === "stack" && ["clear", "freeze"].includes(action.kind))
         return (root.targets[action.type] ?? []).filter(one => !own || !one.own)
     }
 
@@ -99,8 +109,14 @@ AppDialog {
         return action.type !== "all" && !(action.type === "message" && action.kind === "clear")
     }
 
+    /// It goes to a time, or skips by one.
+    function takesTime(action) {
+        return ["seek_media", "skip_forward", "skip_back"].includes(action.kind)
+    }
+
     function finished(action) {
         return action.kind.length > 0 && (!root.takesTarget(action) || action.target.trim().length > 0)
+            && (!root.takesTime(action) || action.seconds >= (action.kind === "seek_media" ? 0 : 1))
     }
 
     /// Give action ``index`` these ``fields``; the rest stay.
@@ -131,7 +147,7 @@ AppDialog {
     }
 
     function add() {
-        root.draft = root.draft.concat([{ type: "", kind: "", target: "", headerOnly: false }])
+        root.draft = root.draft.concat([{ type: "", kind: "", target: "", seconds: -1, headerOnly: false }])
         root.pick(root.draft.length - 1)
     }
 
@@ -231,7 +247,7 @@ AppDialog {
                 delegate: TableRow {
                     id: line
                     required property int index
-                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "", headerOnly: false }
+                    readonly property var action: root.draft[line.index] ?? { type: "", kind: "", target: "", seconds: -1, headerOnly: false }
 
                     implicitHeight: Style.groupRowH
                     selected: root.picked === line.index
@@ -304,6 +320,25 @@ AppDialog {
                         emptyText: !line.action.type ? "" : options.length ? qsTr("Choose…") : qsTr("None to choose")
                         onPressed: root.picked = line.index
                         onPicked: target => root.chooseTarget(line.index, target)
+                    }
+                    DialogField {
+                        objectName: "actionTime"
+                        visible: root.takesTime(line.action)
+                        Layout.preferredWidth: root.timeW
+                        Layout.rightMargin: 6
+                        accessibleName: qsTr("Time")
+                        placeholder: "0:00"
+                        text: visible && line.action.seconds >= 0 ? root.show.rundown.mediaTimeText(line.action.seconds) : ""
+                        onVisibleChanged: {
+                            if (!visible)
+                                clearFocus()
+                        }
+                        onInputFocusedChanged: {
+                            if (inputFocused)
+                                root.picked = line.index
+                        }
+                        onEdited: text => root.change(line.index, { seconds: root.show.rundown.parseMediaTime(text) })
+                        onSubmitted: root.submit()
                     }
                     // Keeps the columns' widths where there is no target.
                     Item {

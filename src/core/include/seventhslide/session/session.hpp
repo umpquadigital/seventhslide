@@ -581,8 +581,9 @@ private:
     /// with the actions that run then (``section``).
     [[nodiscard]] std::optional<model::ServiceItem> section_started_by(const model::ServiceItem& item,
                                                                       const Stack& stack);
-    /// Whether ``action`` clears or freezes stack ``stack_id``, or plays an item
-    /// planned on it, alone or in a section. The row it plays is in the service.
+    /// Whether ``action`` clears or freezes stack ``stack_id``, works its media, or
+    /// plays an item planned on it, alone or in a section. The row it plays is in
+    /// the service.
     [[nodiscard]] bool action_changes(const model::Action& action, std::string_view stack_id) const;
     /// Whether ``action`` runs as ``item`` goes live on ``own_stack``. An output
     /// that is off is not blanked or frozen.

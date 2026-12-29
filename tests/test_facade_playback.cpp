@@ -1667,6 +1667,52 @@ TEST_CASE("Play after audio reached its end starts it over", "[app][audio]")
     REQUIRE(facade.library_show().program()->mediaPlaying());
 }
 
+TEST_CASE("An item's actions pause, move and play the sound and the video on other stacks",
+          "[app][audio][mpv][actions]")
+{
+    using seventhslide::model::MediaAction;
+    using seventhslide::model::MediaWork;
+    using seventhslide::model::PlayAction;
+    AudioFacade t;
+    t.add_tone("long.wav", 60.0);
+    t.add_videos({"clip.mp4"});
+    auto& show = t.facade.library_show();
+    const auto lower = new_stack(t.facade, "Lower", "info");
+    REQUIRE(t.facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Cues")));
+    REQUIRE(add_audio(*show.rundown(), QStringLiteral("long.wav")));
+    const auto id = [&show](std::size_t row) { return *show.session().service_items()[row].item_id; };
+    const auto used = [&](std::vector<seventhslide::model::Action> actions) {
+        REQUIRE(show.rundown()->set_item_actions(id(0), actions).isEmpty());
+        REQUIRE(show.live()->selectServiceItem(0));
+    };
+    const auto sound = t.audio_stack.toStdString();
+    const auto& heard = t.stack(t.audio_stack);
+
+    // Put on by one action and moved by the next, before its file is open.
+    used({PlayAction{id(1)}, MediaAction{MediaWork::Seek, sound, 20}});
+    REQUIRE(QTest::qWaitFor([&] { return heard.media_position_sec() > 20.05; }, 5000));
+    CHECK(heard.is_playing());
+    used({MediaAction{MediaWork::Pause, sound}, MediaAction{MediaWork::Skip, sound, 10}});
+    CHECK_FALSE(heard.is_playing());
+    const double at = heard.media_position_sec();
+    CHECK(at > 30.0);
+    used({MediaAction{MediaWork::Play, sound}});
+    REQUIRE(QTest::qWaitFor([&] { return heard.media_position_sec() > at + 0.1; }, 5000));
+
+    // A video held paused is given the picture where it is moved to.
+    REQUIRE(show.live()->playVideo(QStringLiteral("clip.mp4"), false, true, lower));
+    const auto& seen = t.stack(lower);
+    REQUIRE(QTest::qWaitFor([&] { return seen.media_position_sec() > 0.2; }, 5000));
+    used({MediaAction{MediaWork::Pause, lower.toStdString()}, MediaAction{MediaWork::Seek, lower.toStdString(), 5}});
+    REQUIRE(QTest::qWaitFor([&] {
+        const auto& pictures = show.playback()->content_frames();
+        const auto found = pictures.find(seventhslide::scene::content_video_key(seen.media_instance()));
+        return found != pictures.end() && found->second.clock && found->second.clock->position_sec > 4.9;
+    }, 5000));
+    CHECK_FALSE(seen.is_playing());
+}
+
 TEST_CASE("A sound played to its end on a Program is media.ended, once, naming its stack", "[app][audio]")
 {
     using seventhslide::app::SessionRemoteBridge;

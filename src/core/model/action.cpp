@@ -4,6 +4,7 @@
 
 #include <QString>
 
+#include <limits>
 #include <optional>
 
 namespace seventhslide::model {
@@ -37,6 +38,18 @@ std::optional<Action> read_action(const nlohmann::json& entry)
         action.of = entry.contains("output") ? DisplayAction::Of::Output : DisplayAction::Of::Stack;
         action.id = json::str_or(entry, action.of == DisplayAction::Of::Output ? "output" : "stack");
         return entry.size() == 2 && !action.id.empty() ? std::optional<Action>(std::move(action)) : std::nullopt;
+    }
+    for (const auto& [work, name] : k_media_works) {
+        auto stack = json::str_or(entry, name);
+        if (stack.empty()) {
+            continue;
+        }
+        const auto* seconds = json::find(entry, "seconds");
+        const int length = seconds != nullptr ? json::int_value(*seconds, std::numeric_limits<int>::min()) : 0;
+        if (takes_seconds(work) != (seconds != nullptr) || !seconds_fit(work, length)) {
+            return std::nullopt;
+        }
+        return MediaAction{work, std::move(stack), length};
     }
     if (const auto* text = json::find(entry, "message"); text != nullptr && text->is_string()) {
         if (auto message = text->get<std::string>(); message_fits(message)) {
@@ -98,6 +111,12 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
             list.push_back(std::move(entry));
         } else if (const auto* message = std::get_if<MessageAction>(&action)) {
             list.push_back({{"message", message->text}});
+        } else if (const auto* media = std::get_if<MediaAction>(&action)) {
+            nlohmann::json entry{{util::name_of(k_media_works, media->work), media->stack_id}};
+            if (takes_seconds(media->work)) {
+                entry["seconds"] = media->seconds;
+            }
+            list.push_back(std::move(entry));
         }
         if (action.header_only) {
             list.back()["header_only"] = true;

@@ -63,6 +63,15 @@ inline constexpr std::pair<const char*, model::TimerWork> k_timer_works_sent[] =
     {"resetTimer", model::TimerWork::Reset},
 };
 
+/// The same for the actions that work a stack's media.
+inline constexpr std::pair<const char*, model::MediaWork> k_media_works_sent[] = {
+    {"playMedia", model::MediaWork::Play},
+    {"pauseMedia", model::MediaWork::Pause},
+    {"restartMedia", model::MediaWork::Restart},
+    {"seekMedia", model::MediaWork::Seek},
+    {"skipMedia", model::MediaWork::Skip},
+};
+
 /// The table a service's items are rows of.
 inline constexpr std::string_view k_items = "service_items";
 

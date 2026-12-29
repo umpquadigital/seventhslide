@@ -569,6 +569,7 @@ private:
                 actions.emplace_back(
                     model::DisplayAction{.of = model::DisplayAction::Of::Output, .id = "out-main"});
                 actions.emplace_back(model::MessageAction{"Please stand"}).header_only = true;
+                actions.emplace_back(model::MediaAction{model::MediaWork::Skip, "main", -10});
             }
             model::set_actions(row, actions);
             services.replace_item_data(*row.item_id, row.data);

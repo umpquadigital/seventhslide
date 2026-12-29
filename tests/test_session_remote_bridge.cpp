@@ -3157,7 +3157,9 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
         nlohmann::json action{{"play", nullptr}, {"clear", nullptr}, {"startTimer", nullptr},
                               {"pauseTimer", nullptr}, {"resetTimer", nullptr}, {"blank", nullptr},
                               {"freeze", nullptr}, {"output", nullptr}, {"stack", nullptr},
-                              {"sendMessage", nullptr}, {"clearMessage", nullptr}, {"headerOnly", nullptr}};
+                              {"sendMessage", nullptr}, {"clearMessage", nullptr}, {"playMedia", nullptr},
+                              {"pauseMedia", nullptr}, {"restartMedia", nullptr}, {"seekMedia", nullptr},
+                              {"skipMedia", nullptr}, {"seconds", nullptr}, {"headerOnly", nullptr}};
         action[kind] = id;
         return action;
     };
@@ -3281,6 +3283,58 @@ TEST_CASE("Bridge: an item's actions blank, freeze and send the message", "[app]
     CHECK(fx.items().back()["actions"] == header);
     REQUIRE(fx.run(Command::RundownSetActions, {{"item", divider}, {"actions", kept}}));
     CHECK(fx.items().back()["actions"][0]["headerOnly"] == false);
+}
+
+TEST_CASE("Bridge: an item's actions work a stack's media", "[app][remote][bridge][actions]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    auto& session = fx.facade.library_show().session();
+    const std::string own = session.focused_stack_id();
+    const auto act = [&](const nlohmann::json& action) {
+        return fx.bridge.invoke(Command::RundownSetActions,
+                                {{"item", grace}, {"actions", nlohmann::json::array({action})}});
+    };
+    const auto listed = [&] { return fx.items()[0]["actions"]; };
+
+    REQUIRE(fx.run(Command::RundownSetActions,
+                   {{"item", grace},
+                    {"actions", {{{"pauseMedia", lower}}, {{"seekMedia", lower}, {"seconds", 0}},
+                                 {{"skipMedia", lower}, {"seconds", -10}}}}}));
+    const auto kept = listed();
+    REQUIRE(kept.size() == 3);
+    CHECK(kept[0]["pauseMedia"] == lower);
+    CHECK(kept[0]["seconds"] == nullptr);
+    CHECK(kept[0]["playMedia"] == nullptr);
+    CHECK(kept[1]["seekMedia"] == lower);
+    CHECK(kept[1]["seconds"] == 0);
+    CHECK(kept[2]["seconds"] == -10);
+    // As it lists them, it takes them back.
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", kept}}));
+    CHECK(listed() == kept);
+
+    for (const auto& refused : std::vector<nlohmann::json>{
+             {{"playMedia", own}},
+             {{"playMedia", lower}, {"pauseMedia", lower}},
+             {{"playMedia", lower}, {"clear", lower}},
+             {{"playMedia", lower}, {"seconds", 5}},
+             {{"playMedia", lower}, {"stack", lower}},
+             {{"clear", lower}, {"seconds", 5}},
+             {{"seekMedia", lower}},
+             {{"seekMedia", lower}, {"seconds", -1}},
+             {{"skipMedia", lower}, {"seconds", 0}},
+             {{"skipMedia", lower}, {"seconds", 360000}}}) {
+        INFO(refused.dump());
+        CHECK_FALSE(act(refused).ok);
+    }
+    CHECK(act({{"playMedia", "gone"}}).code == ErrorCode::NotFound);
+    CHECK(listed() == kept);
+
+    REQUIRE(fx.run(Command::VideoPlay, {{"filename", "welcome loop.mp4"}, {"stack", lower}}));
+    REQUIRE(session.find_stack(lower)->program.is_playing());
+    REQUIRE(fx.run(Command::RundownPlay, {{"item", grace}, {"live", true}}));
+    CHECK_FALSE(session.find_stack(lower)->program.is_playing());
 }
 
 TEST_CASE("Bridge: a command that names a stack works it without moving any tab",
@@ -4549,7 +4603,9 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
                                  {{"pauseTimer", sermon}}, {{"resetTimer", sermon}}, {{"blank", false}},
                                  {{"freeze", false}, {"stack", lower}},
                                  {{"freeze", false}, {"output", fx.facade.library_show().session().outputs().front().id}},
-                                 {{"sendMessage", "Welcome"}}, {{"clearMessage", true}}}}}));
+                                 {{"sendMessage", "Welcome"}}, {{"clearMessage", true}},
+                                 {{"playMedia", lower}}, {{"pauseMedia", lower}}, {{"restartMedia", lower}},
+                                 {{"seekMedia", lower}, {"seconds", 5}}, {{"skipMedia", lower}, {"seconds", 5}}}}}));
     const auto section = fx.bridge.answer(Command::RundownAddDivider, {{"title", "Sermon"}})["items"][0];
     REQUIRE(fx.run(Command::RundownSetActions,
                    {{"item", section}, {"actions", {{{"clearMessage", true}, {"headerOnly", true}}}}}));

@@ -464,6 +464,13 @@ json to_json(const Rundown& r)
                 }
             } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
                 out["message"] = message->text;
+            } else if (const auto* media = std::get_if<RowMedia>(&action)) {
+                const auto& [work, stack_id, seconds] = media->action;
+                out[std::string(util::name_of(model::k_media_works, work))] = {{"id", stack_id},
+                                                                               {"name", media->stack_name}};
+                if (model::takes_seconds(work)) {
+                    out["seconds"] = seconds;
+                }
             }
             if (action.header_only) {
                 out["header_only"] = true;
@@ -625,6 +632,19 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                 if (v.at(shown->name).is_boolean()
                     && v.size() - v.count("header_only") == (display.action.of == Of::All ? 1U : 2U)) {
                     row.actions.push_back(std::move(display));
+                }
+            } else if (const auto* works = std::ranges::find_if(
+                           model::k_media_works, [&v](const auto& known) { return v.contains(known.name); });
+                       works != std::end(model::k_media_works)) {
+                RowMedia media{.action = {.work = works->value}};
+                if (const json* on = a.object(std::string(works->name).c_str())) {
+                    read_stack(*on, media.action.stack_id, media.stack_name);
+                }
+                if (model::takes_seconds(works->value)) {
+                    media.action.seconds = a.number("seconds", -model::k_longest_seek_s, model::k_longest_seek_s);
+                }
+                if (model::seconds_fit(works->value, media.action.seconds)) {
+                    row.actions.emplace_back(std::move(media));
                 }
             } else {
                 for (const auto& [work, name] : model::k_timer_works) {

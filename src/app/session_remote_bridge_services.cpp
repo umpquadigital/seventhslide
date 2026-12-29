@@ -292,9 +292,19 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
             for (const char* arg : {"sendMessage", "clearMessage"}) {
                 kinds += sent(action, arg) ? 1 : 0;
             }
+            std::optional<model::MediaAction> media;
+            for (const auto& [arg, work] : k_media_works_sent) {
+                if (sent(action, arg)) {
+                    ++kinds;
+                    media = model::MediaAction{work, json::str_or(action, arg), json::int_or(action, "seconds", 0)};
+                }
+            }
             if (kinds != 1) {
-                return refused(tr("Each action does one thing: it plays an item, clears a stack, works a timer, "
-                                  "blanks, freezes, or sends or clears the message."));
+                return refused(tr("Each action does one thing: it plays an item, clears a stack, works a timer or "
+                                  "a stack's media, blanks, freezes, or sends or clears the message."));
+            }
+            if (sent(action, "seconds") != (media && model::takes_seconds(media->work))) {
+                return refused(tr("Send seconds with seekMedia and skipMedia, and only with them."));
             }
             const bool of_output = sent(action, "output");
             const bool of_stack = sent(action, "stack");
@@ -316,6 +326,13 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                     }
                 }
                 actions.emplace_back(*std::move(display));
+                continue;
+            }
+            if (media) {
+                if (session.find_stack(media->stack_id) == nullptr) {
+                    return not_found(refusal::stack_gone());
+                }
+                actions.emplace_back(*std::move(media));
                 continue;
             }
             if (sent(action, "sendMessage")) {

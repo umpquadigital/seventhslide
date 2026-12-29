@@ -2,13 +2,14 @@
 
 // A rundown row's actions: what else happens as it is played. Each plays
 // another row of the same service (a divider: the section under it), clears a
-// stack, works a timer, blanks or freezes what outputs show, or sends the stage
-// message.
+// stack, works a timer or the video or audio on a stack, blanks or freezes what
+// outputs show, or sends the stage message.
 //
 // A divider's run as its section starts: its header is used, it is played, or an
 // item in it goes live after another section's (Session::section).
 
 #include "seventhslide/model/content.hpp"
+#include "seventhslide/model/timer.hpp"
 #include "seventhslide/util/enum_names.hpp"
 
 #include <cstddef>
@@ -89,7 +90,44 @@ inline constexpr int k_longest_message = 500;
 /// (``QString::simplified``).
 [[nodiscard]] bool message_fits(std::string_view text);
 
-struct Action : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction> {
+enum class MediaWork : std::uint8_t { Play, Pause, Restart, Seek, Skip };
+
+/// What an action that works a stack's media is called where one is stored.
+inline constexpr util::Named<MediaWork> k_media_works[] = {
+    {MediaWork::Play, "play_media"},
+    {MediaWork::Pause, "pause_media"},
+    {MediaWork::Restart, "restart_media"},
+    {MediaWork::Seek, "seek_media"},
+    {MediaWork::Skip, "skip_media"},
+};
+
+/// Works the video or audio live on a stack.
+struct MediaAction {
+    MediaWork work = MediaWork::Play;
+    std::string stack_id;
+    /// Where Seek goes, or how far Skip does: below 0 goes back. 0 for the rest.
+    int seconds = 0;
+
+    [[nodiscard]] bool operator==(const MediaAction&) const = default;
+};
+
+/// The latest time an action goes to, and the farthest it skips: what fits in
+/// 99:59:59.
+inline constexpr int k_longest_seek_s = k_timer_max_length_s;
+[[nodiscard]] constexpr bool takes_seconds(MediaWork work) noexcept
+{
+    return work == MediaWork::Seek || work == MediaWork::Skip;
+}
+/// Whether ``seconds`` is within that, for ``work``. A skip of 0 is none.
+[[nodiscard]] constexpr bool seconds_fit(MediaWork work, int seconds) noexcept
+{
+    return work == MediaWork::Seek   ? seconds >= 0 && seconds <= k_longest_seek_s
+           : work == MediaWork::Skip ? seconds != 0 && seconds >= -k_longest_seek_s && seconds <= k_longest_seek_s
+                                     : seconds == 0;
+}
+
+struct Action
+    : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction, MediaAction> {
     using variant::variant;
 
     /// A divider's: an item going live does not run it.
@@ -108,8 +146,9 @@ inline constexpr std::size_t k_max_actions = 100;
 
 /// ``item`` keeping ``actions``, in ``data["actions"]``: ``{"play": 12}``,
 /// ``{"clear": "main"}``, ``{"start_timer": "<uid>"}`` (``k_timer_works``),
-/// ``{"message": "text"}``, and ``{"blank": true}`` (``k_displays``; false lifts
-/// it) with ``"output"`` or ``"stack"`` for one alone. Each has
+/// ``{"message": "text"}``, ``{"pause_media": "main"}`` (``k_media_works``) with
+/// ``"seconds"`` where it takes them, and ``{"blank": true}`` (``k_displays``;
+/// false lifts it) with ``"output"`` or ``"stack"`` for one alone. Each has
 /// ``"header_only": true`` too when it is. With none it keeps no list.
 void set_actions(ServiceItem& item, const std::vector<Action>& actions);
 

@@ -1172,6 +1172,11 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
                            {QStringLiteral("headerOnly"), false}};
     };
 
+    const auto at = [](QVariantMap one, int seconds) {
+        one[QStringLiteral("seconds")] = seconds;
+        return one;
+    };
+
     // A song's: neither itself nor an item or section on its stack, by the
     // numbers the rundown shows.
     const auto offered = rundown.itemActions(ids[1]);
@@ -1192,10 +1197,13 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
                                action("stack", "blank", main), action("stack", "freeze", lobby),
                                action("output", "unfreeze", output), action("all", "unblank", {}),
                                action("message", "send", QStringLiteral("Please stand")),
-                               action("message", "clear", {})};
+                               action("message", "clear", {}), action("media", "pause_media", lobby),
+                               at(action("media", "seek_media", lobby), 0),
+                               at(action("media", "skip_forward", lobby), 90),
+                               at(action("media", "skip_back", lobby), 10)};
     REQUIRE(rundown.setItemActions(ids[1], actions).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
-    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 8);
+    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 12);
 
     // One that cannot be had is refused, and the rest with it.
     CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("item", "play", QString::number(ids[2]))}).isEmpty());
@@ -1205,6 +1213,12 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("stack", "freeze", main)}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("output", "blank", {})}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("message", "send", QStringLiteral(" "))}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("media", "play_media", main)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("media", "play_media", {})}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("media", "start_media", lobby)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {action("stack", "pause_media", lobby)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {at(action("media", "seek_media", lobby), -1)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {at(action("media", "skip_back", lobby), 0)}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("stack", "clear", lobby))).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
 
@@ -1231,7 +1245,15 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     CHECK(show.live()->selectServiceItem(0));
     CHECK(show.session().message() == "Please stand");
 
-    // Moved to the Lobby, the song can no longer clear it, freeze it or play what is on it.
+    CHECK(rundown.parseMediaTime(QStringLiteral(" 90 ")) == 90);
+    CHECK(rundown.parseMediaTime(QStringLiteral("1:30")) == 90);
+    CHECK(rundown.parseMediaTime(QStringLiteral("1:15:00")) == 4500);
+    for (const char* text : {"", "-5", "1:", "1:75", "soon", "360000"}) {
+        CHECK(rundown.parseMediaTime(QString::fromLatin1(text)) == -1);
+    }
+    CHECK(rundown.mediaTimeText(4500) == QStringLiteral("1:15:00"));
+
+    // Moved to the Lobby, the song can no longer clear it, freeze it, work its media or play what is on it.
     REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList()
           == QVariantList{actions[2], actions[4], actions[5], actions[6], actions[7]});

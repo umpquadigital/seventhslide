@@ -243,6 +243,9 @@ public:
     [[nodiscard]] bool media_pause();
     [[nodiscard]] bool media_seek(double position_sec);
     [[nodiscard]] bool media_restart();
+    /// Seek ``by_sec`` from where it stands, back when below 0: no further than
+    /// its start, or its end once its length is known.
+    [[nodiscard]] bool media_skip(double by_sec);
     /// Its video or audio played to its end and stopped there (never while
     /// it loops). False with none, or before it has a player.
     [[nodiscard]] bool media_ended() const;

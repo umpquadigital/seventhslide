@@ -19,12 +19,14 @@
 #include <seventhslide/model/content.hpp>
 #include <seventhslide/model/section.hpp>
 #include <seventhslide/parse/song_sections.hpp>
+#include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
 #include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <exception>
 #include <iterator>
 #include <optional>
@@ -66,6 +68,29 @@ constexpr util::Named<model::DisplayAction::Of> k_display_types[] = {
     {model::DisplayAction::Of::Output, "output"},
     {model::DisplayAction::Of::Stack, "stack"},
 };
+
+/// The type of action that works a stack's media. Its kinds are
+/// ``k_media_works``, but a skip is one of these, its seconds above 0.
+constexpr std::string_view k_media_type = "media";
+constexpr std::string_view k_skip_forward = "skip_forward";
+constexpr std::string_view k_skip_back = "skip_back";
+
+/// The action these name; none when it works no media.
+std::optional<model::MediaAction> media_action(std::string_view type, std::string_view kind,
+                                               const QString& target, int seconds)
+{
+    if (type != k_media_type) {
+        return std::nullopt;
+    }
+    const bool back = kind == k_skip_back;
+    const auto work = back || kind == k_skip_forward ? std::optional(model::MediaWork::Skip)
+                                                     : util::find_value(model::k_media_works, kind);
+    if (!work) {
+        return std::nullopt;
+    }
+    return model::MediaAction{*work, target.toStdString(),
+                              !model::takes_seconds(*work) ? 0 : back ? -seconds : seconds};
+}
 
 std::string_view display_kind(const model::DisplayAction& action)
 {
@@ -782,6 +807,17 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
                  QString::fromStdString(display->id));
         } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
             list(k_message_type, message->text.empty() ? "clear" : "send", QString::fromStdString(message->text));
+        } else if (const auto* media = std::get_if<model::MediaAction>(&action)) {
+            list(k_media_type,
+                 media->work != model::MediaWork::Skip ? util::name_of(model::k_media_works, media->work)
+                 : media->seconds < 0                  ? k_skip_back
+                                                       : k_skip_forward,
+                 QString::fromStdString(media->stack_id));
+            if (model::takes_seconds(media->work)) {
+                auto listed = actions.back().toMap();
+                listed[QStringLiteral("seconds")] = std::abs(media->seconds);
+                actions.back() = listed;
+            }
         }
     }
     return {{QStringLiteral("actions"), actions},
@@ -806,6 +842,9 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
             kept.emplace_back(model::TimerAction{*work, target.toStdString()});
         } else if (const auto display = display_action(type, kind, target)) {
             kept.emplace_back(*display);
+        } else if (const auto media =
+                       media_action(type, kind, target, action.value(QStringLiteral("seconds")).toInt())) {
+            kept.emplace_back(*media);
         } else if (type == k_message_type && kind == "send") {
             const auto text = target.simplified();
             if (text.isEmpty()) {
@@ -852,6 +891,11 @@ try {
         if (message != nullptr && !model::message_fits(message->text)) {
             return refusal::message_too_long();
         }
+        const auto* media = std::get_if<model::MediaAction>(&action);
+        if (media != nullptr && !model::seconds_fit(media->work, media->seconds)) {
+            return media->work == model::MediaWork::Skip ? tr("Skip by 0:01 to 99:59:59.")
+                                                         : tr("Go to a time up to 99:59:59.");
+        }
         if (session_.takes_action(*item, action)) {
             continue;
         }
@@ -867,12 +911,32 @@ try {
                        ? refusal::stack_gone()
                        : tr("An item cannot freeze its own stack: it would not show.");
         }
+        if (media != nullptr) {
+            return session_.find_stack(media->stack_id) == nullptr
+                       ? refusal::stack_gone()
+                       : tr("An item's actions cannot work the media on its own stack.");
+        }
         return tr("An item cannot play itself or another item on its stack, or clear that stack.");
     }
     model::set_actions(*item, actions);
     return persist_item_data({{item_id, std::move(item->data)}});
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
+}
+
+int RundownController::parseMediaTime(const QString& text) const
+{
+    bool number = false;
+    const int seconds = text.trimmed().toInt(&number);
+    if (number) {
+        return seconds >= 0 && seconds <= model::k_longest_seek_s ? seconds : -1;
+    }
+    return scene::parse_timer(text.toStdString()).value_or(-1);
+}
+
+QString RundownController::mediaTimeText(int seconds) const
+{
+    return QString::fromStdString(scene::format_timer(seconds));
 }
 
 }  // namespace seventhslide::app

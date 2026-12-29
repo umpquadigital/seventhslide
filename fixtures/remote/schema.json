@@ -2654,7 +2654,7 @@
           "description": "Its actions, in order, at most 100. Each does one thing.",
           "fields": [
             {
-              "description": "The id of the item to play. A divider plays its section.",
+              "description": "The id of the item to play. A divider plays its section, which starts after the other actions.",
               "name": "play",
               "required": false,
               "type": "string"
@@ -2718,6 +2718,42 @@
               "name": "clearMessage",
               "required": false,
               "type": "bool"
+            },
+            {
+              "description": "The id of the stack whose video or audio to play.",
+              "name": "playMedia",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack whose video or audio to pause.",
+              "name": "pauseMedia",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack whose video or audio to play from its start.",
+              "name": "restartMedia",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack whose video or audio to move to `seconds`.",
+              "name": "seekMedia",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the stack whose video or audio to move by `seconds`.",
+              "name": "skipMedia",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back.",
+              "name": "seconds",
+              "required": false,
+              "type": "int"
             },
             {
               "description": "A divider's only. true to run it when the section's header is used or the section is played, and not when an item starts the section.",
@@ -3475,7 +3511,7 @@
               "type": "string"
             },
             {
-              "description": "What else happens when it is played, or its section starts, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears or freezes the item's own stack, or its timer now counts to a time of day.",
+              "description": "What else happens when it is played, or its section starts, in order. Each does one thing, and what it does not do is null. One that cannot run is left out: its stack, item, timer or output is gone, it now plays on, clears, freezes or works the media of the item's own stack, or its timer now counts to a time of day.",
               "fields": [
                 {
                   "description": "The id of the item it plays. A divider plays its section.",
@@ -3542,6 +3578,42 @@
                   "name": "clearMessage",
                   "nullable": true,
                   "type": "bool"
+                },
+                {
+                  "description": "The id of the stack whose video or audio it plays.",
+                  "name": "playMedia",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack whose video or audio it pauses.",
+                  "name": "pauseMedia",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack whose video or audio it plays from its start.",
+                  "name": "restartMedia",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack whose video or audio it moves to `seconds`.",
+                  "name": "seekMedia",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the stack whose video or audio it moves by `seconds`.",
+                  "name": "skipMedia",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back.",
+                  "name": "seconds",
+                  "nullable": true,
+                  "type": "int"
                 },
                 {
                   "description": "An item that starts the section does not run it; null for an item that is not a divider.",
