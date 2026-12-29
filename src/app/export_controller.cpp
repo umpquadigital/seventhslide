@@ -118,18 +118,6 @@ namespace {
 /// encoding them is the rest.
 constexpr double k_layout_share = 0.15;
 
-/// What ``dir`` already holds, by lower-case name, for ``unique_file_name``
-/// and ``place_at_free_name``: a first guess at the names taken.
-[[nodiscard]] std::unordered_set<std::string> names_in(const fs::path& dir)
-{
-    std::unordered_set<std::string> taken;
-    std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(dir, ec)) {
-        taken.insert(util::to_lower(entry.path().filename().string()));
-    }
-    return taken;
-}
-
 /// The folder an export writes into: ``raw`` when it is one.
 [[nodiscard]] std::optional<fs::path> export_folder(const QString& raw)
 {
@@ -390,7 +378,7 @@ struct LaidOut {
 {
     ExportOutcome out;
     const std::string created_in = "SeventhSlide " + std::string(version_string());
-    auto taken = names_in(dir);
+    auto taken = util::names_in_folder(dir);
     for (std::size_t i = 0; i < songs.size(); ++i) {
         if (progress.stopped()) {
             break;
@@ -477,7 +465,7 @@ struct SheetsJob {
         return out;
     }
 
-    auto taken = names_in(job.target);
+    auto taken = util::names_in_folder(job.target);
     for (std::size_t i = 0; i < sheets.size(); ++i) {
         if (progress.stopped()) {
             return out;
@@ -542,7 +530,7 @@ public:
     /// Copy ``folder``'s files and folders into ``dir``. False once stopped.
     bool copy_into(const fs::path& dir, const MediaExportFolder& folder)
     {
-        auto taken = names_in(dir);
+        auto taken = util::names_in_folder(dir);
         for (const auto& file : folder.files) {
             if (!copy_file(dir, file, taken)) {
                 return false;

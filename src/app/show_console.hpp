@@ -21,6 +21,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 
 #include <array>
@@ -182,6 +183,9 @@ public:
     /// Tell the output host every output's display name, by id, and have the
     /// lists of outputs ask it again which are open.
     void sync_output_host_state();
+    /// Say which recordings have stopped by themselves since this was last
+    /// asked: nobody watches them, as they do a screen.
+    void tell_failed_recordings(const render::OutputWindowHost& host);
     /// Hand the output host the destinations this computer keeps for the
     /// show. Nothing without a store or a key to keep them under.
     void load_output_destinations();
@@ -257,6 +261,8 @@ private:
 
     PointerConfinement* pointer_confinement_ = nullptr;
     QVariantList live_arrivals_;
+    /// Those ``tell_failed_recordings`` last found, by destination id.
+    QStringList failed_recordings_;
 
     /// Set while ``run_in_view`` runs a command for another view.
     struct ViewScope {

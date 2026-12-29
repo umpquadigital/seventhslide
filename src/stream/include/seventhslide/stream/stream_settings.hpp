@@ -1,10 +1,10 @@
 #pragma once
 
 // How a destination streams: over SRT or RTMP, where to (or which port to wait
-// on), how much delay it may trade for reliability, which video codec, and at
-// what bitrate. The rules that turn those few choices into encoder and
-// connection settings live here, so the editor offers and the streamer uses
-// the same.
+// on), or into which file, how much delay it may trade for reliability, which
+// video codec, and at what bitrate. The rules that turn those few choices into
+// encoder and connection settings live here, so the editor offers and the
+// streamer uses the same.
 
 #include <optional>
 #include <string>
@@ -22,6 +22,8 @@ enum class StreamKind {
     Srt,
     /// RTMP or RTMPS, to a service (YouTube, Facebook) or a server.
     Rtmp,
+    /// Into a file on this computer.
+    Recording,
 };
 
 /// SRT: who opens the connection.
@@ -46,6 +48,8 @@ enum class StreamPreset {
 
 enum class VideoCodec { H265, H264 };
 
+enum class RecordingFormat { Mp4, Mkv };
+
 struct StreamSettings {
     /// Its destination's, not a choice.
     StreamKind kind = StreamKind::Srt;
@@ -68,6 +72,12 @@ struct StreamSettings {
     /// nor put in an error.
     std::string stream_key;
 
+    // ---- Recording ------------------------------------------------------
+    std::string folder;
+    /// Without the number and the extension each recording's file is given.
+    std::string file_name = "Recording";
+    RecordingFormat format = RecordingFormat::Mp4;
+
     // ---- Every kind -----------------------------------------------------
     StreamPreset preset = StreamPreset::LowDelay;
     VideoCodec codec = VideoCodec::H265;
@@ -77,8 +87,8 @@ struct StreamSettings {
     [[nodiscard]] bool operator==(const StreamSettings&) const = default;
 };
 
-/// What a new destination of ``kind`` streams with. RTMP: H.264, the one codec
-/// every service takes.
+/// What a new destination of ``kind`` streams with. RTMP and a recording:
+/// H.264, which every service takes and every player opens.
 [[nodiscard]] StreamSettings new_stream(StreamKind kind);
 
 [[nodiscard]] std::string_view mode_name(SrtMode mode);
@@ -87,6 +97,9 @@ struct StreamSettings {
 [[nodiscard]] std::optional<StreamPreset> preset_from_name(std::string_view name);
 [[nodiscard]] std::string_view codec_name(VideoCodec codec);
 [[nodiscard]] std::optional<VideoCodec> codec_from_name(std::string_view name);
+/// Its files' extension, without the dot.
+[[nodiscard]] std::string_view format_name(RecordingFormat format);
+[[nodiscard]] std::optional<RecordingFormat> format_from_name(std::string_view name);
 
 /// What is wrong with ``settings``, for the operator; empty when nothing.
 /// Settings may be right and still not be enough to send: see
@@ -115,7 +128,7 @@ struct StreamSettings {
 /// Where the stream goes or waits: "srt://studio.local:9000" for a caller,
 /// "srt://:9000" for a listener (on every address), and an RTMP server's
 /// "rtmps://host", without what may be secret (its path and login); empty
-/// while it has none.
+/// while it has none. For a recording, what its files are named.
 [[nodiscard]] std::string address_text(const StreamSettings& settings);
 
 }  // namespace seventhslide::stream

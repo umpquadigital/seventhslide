@@ -51,6 +51,8 @@ public:
         std::string audio_codec;  // "aac"
         int sample_rate = 0;
         int channels = 0;
+        /// A file's length in seconds; 0 for a stream, which has none.
+        double seconds = 0.0;
     };
     struct Counts {
         int video = 0;
@@ -98,6 +100,8 @@ public:
                 info_.channels = p->ch_layout.nb_channels;
             }
         }
+        info_.seconds =
+            ctx_->duration > 0 ? static_cast<double>(ctx_->duration) / AV_TIME_BASE : 0.0;
         return true;
     }
 

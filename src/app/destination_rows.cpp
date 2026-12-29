@@ -1,6 +1,7 @@
 #include "destination_rows.hpp"
 
 #include "lan_addresses.hpp"
+#include "local_file_path.hpp"
 
 #include <seventhslide/audio/device_sink.hpp>
 #include <seventhslide/geom/canvas.hpp>
@@ -60,6 +61,15 @@ QVariantMap stream_row(const stream::StreamSettings& s)
         m.insert(QStringLiteral("server"), QString::fromStdString(s.server));
         m.insert(QStringLiteral("hasKey"), !s.stream_key.empty());
         break;
+    case stream::StreamKind::Recording: {
+        const QString folder = QString::fromStdString(s.folder);
+        m.insert(QStringLiteral("folder"), QDir::toNativeSeparators(folder));
+        m.insert(QStringLiteral("folderUrl"),
+                 folder.isEmpty() ? QUrl() : QUrl::fromLocalFile(folder));
+        m.insert(QStringLiteral("fileName"), QString::fromStdString(s.file_name));
+        m.insert(QStringLiteral("format"), QString::fromUtf8(stream::format_name(s.format)));
+        break;
+    }
     }
     return m;
 }
@@ -94,6 +104,19 @@ std::optional<stream::StreamSettings> stream_settings_from(const QVariantMap& ch
             return std::nullopt;
         }
         base.codec = *codec;
+    }
+    if (changes.contains(QStringLiteral("format"))) {
+        const auto format = stream::format_from_name(text("format"));
+        if (!format) {
+            return std::nullopt;
+        }
+        base.format = *format;
+    }
+    if (changes.contains(QStringLiteral("folder"))) {
+        base.folder = local_path_from_qml(changes.value(QStringLiteral("folder")).toString()).string();
+    }
+    if (changes.contains(QStringLiteral("fileName"))) {
+        base.file_name = pasted("fileName");
     }
     if (changes.contains(QStringLiteral("host"))) {
         base.host = pasted("host");
@@ -162,6 +185,8 @@ QVariantMap destination_kind_row(render::DestinationKind kind)
         return row(QCoreApplication::translate("DestinationRows", "SRT"), "cast");
     case render::DestinationKind::Rtmp:
         return row(QCoreApplication::translate("DestinationRows", "RTMP"), "globe");
+    case render::DestinationKind::Record:
+        return row(QCoreApplication::translate("DestinationRows", "Recording"), "record");
     case render::DestinationKind::Bmd:
         return row(QCoreApplication::translate("DestinationRows", "Blackmagic"), "bmd");
     case render::DestinationKind::Vcam:
@@ -263,6 +288,7 @@ QVariantMap destination_setting_row(const render::DestinationRegistry& registry,
         break;
     case render::DestinationKind::Srt:
     case render::DestinationKind::Rtmp:
+    case render::DestinationKind::Record:
         m.insert(QStringLiteral("stream"), stream_row(d.stream));
         break;
     case render::DestinationKind::Ndi:
@@ -326,10 +352,12 @@ QVariantList destination_rows(const render::OutputWindowHost& host, const QStrin
             break;
         case render::DestinationKind::Srt:
         case render::DestinationKind::Rtmp:
+        case render::DestinationKind::Record:
             m.insert(QStringLiteral("streamState"),
                      status.stream_state.isEmpty() ? QStringLiteral("stopped") : status.stream_state);
             m.insert(QStringLiteral("encoderText"), stream_encoder_text(status.encoder));
             m.insert(QStringLiteral("bitrateKbps"), status.bitrate_kbps);
+            m.insert(QStringLiteral("streamFile"), status.file);
             m.insert(QStringLiteral("streamError"), status.error);
             break;
         }

@@ -1,7 +1,7 @@
 #pragma once
 
-// SRT and RTMP destinations' sink: an output's pictures and its mix as one
-// stream.
+// SRT, RTMP and recording destinations' sink: an output's pictures and its mix
+// as one stream.
 
 #include "seventhslide/render/latest_frame.hpp"
 #include "seventhslide/render/offscreen_sink.hpp"
@@ -27,14 +27,15 @@ namespace seventhslide::render {
 [[nodiscard]] std::string system_certificates_file();
 
 /**
- * SceneFrame -> SRT or RTMP stream.
+ * SceneFrame -> SRT or RTMP stream, or a recording.
  *
  * Each changed picture is handed to the streamer, which sends the newest at
  * the stream's frame rate by its own clock; a keepalive tick hands over
  * nothing. The stream's format is fixed while it runs, so a new size or frame
- * rate starts it again (a receiver reconnects). Its sound is the output's
- * mix, joined to the mixer while live; with Send audio off the stream carries
- * silence, so a receiver keeps its sound track.
+ * rate starts it again (a receiver reconnects, a recording goes on in a new
+ * file). Its sound is the output's mix, joined to the mixer while live; with
+ * Send audio off the stream carries silence, so a receiver keeps its sound
+ * track.
  */
 class StreamSink final : public OffscreenSink, public audio::OutputAudioSink {
     Q_OBJECT

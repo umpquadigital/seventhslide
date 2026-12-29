@@ -67,6 +67,7 @@ OffscreenSink::Status StreamSink::status() const
     out.stream_state = QString::fromUtf8(stream::state_name(s.state));
     out.encoder = QString::fromStdString(s.encoder.name);
     out.bitrate_kbps = s.bitrate_kbps;
+    out.file = QString::fromStdString(s.file);
     out.error = QString::fromStdString(s.error);
     return out;
 }

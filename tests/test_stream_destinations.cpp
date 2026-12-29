@@ -1,6 +1,6 @@
-// SRT and RTMP destinations: what a new one is, how its stream settings are
-// checked and kept, and a live one whose row follows its stream (waiting,
-// sending).
+// SRT, RTMP and recording destinations: what a new one is, how its stream
+// settings are checked and kept, and a live one whose row follows its stream
+// (waiting, sending).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,12 +18,17 @@
 #include <seventhslide/scene/scene_frame.hpp>
 #include <seventhslide/stream/encoder_catalog.hpp>
 #include <seventhslide/stream/stream_settings.hpp>
+#include <seventhslide/stream/streamer.hpp>
 
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QSslCertificate>
 #include <QSslConfiguration>
 #include <QStringList>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QVariantMap>
 
 #include <chrono>
@@ -219,6 +224,82 @@ TEST_CASE("An RTMP destination's copy has its server, and needs a key of its own
     expected.stream_key.clear();
     CHECK(copy->stream == expected);
     CHECK(copy->target_key == QStringLiteral("rtmps://live.example.com"));
+}
+
+TEST_CASE("A recording destination's copy records to the same folder and name",
+          "[render][record][destinations]")
+{
+    OutputWindowHost host;
+    host.replace_destinations(nlohmann::json::array({destination_record(
+        "a", "record",
+        {{"stream", {{"folder", "/videos"}, {"file_name", "Sunday"}, {"format", "mkv"}}}})}));
+    const auto* copy = host.registry().find(host.duplicate_destination(QStringLiteral("a")));
+    REQUIRE(copy != nullptr);
+    // Its files are numbered past the other's.
+    CHECK(copy->stream == host.registry().find(QStringLiteral("a"))->stream);
+    CHECK(copy->stream.file_name == "Sunday");
+    CHECK(copy->target_key == QStringLiteral("Sunday"));
+}
+
+TEST_CASE("A recording destination records while its output is live", "[render][record][live]")
+{
+    namespace stream = seventhslide::stream;
+    if (stream::usable_encoders(stream::VideoCodec::H264).empty()) {
+        SKIP("no H.264 encoder opens here");
+    }
+    const QTemporaryDir folder;
+    OutputWindowHost host;
+    const QString id = added_destination(host, QStringLiteral("out-main"), QStringLiteral("record"));
+    const auto* d = host.registry().find(id);
+    // A new one records to a folder that is there.
+    CHECK(QDir(QString::fromStdString(d->stream.folder)).exists());
+    CHECK(d->audio);
+
+    // The folder dialog gives a URL.
+    const auto chosen = seventhslide::app::stream_settings_from(
+        {{QStringLiteral("folder"), QUrl::fromLocalFile(folder.path()).toString()},
+         {QStringLiteral("fileName"), QStringLiteral("Sunday ")},
+         {QStringLiteral("format"), QStringLiteral("mkv")}},
+        d->stream);
+    REQUIRE(chosen);
+    CHECK_FALSE(seventhslide::app::stream_settings_from(
+        {{QStringLiteral("format"), QStringLiteral("avi")}}, d->stream));
+    REQUIRE(host.set_destination_stream(id, *chosen));
+    const auto shown = row_of(host, id).value(QStringLiteral("stream")).toMap();
+    CHECK(shown.value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(folder.path()));
+    CHECK(shown.value(QStringLiteral("fileName")).toString() == QStringLiteral("Sunday"));
+    CHECK(shown.value(QStringLiteral("format")).toString() == QStringLiteral("mkv"));
+
+    seventhslide::scene::SceneFrame white{
+        .output_id = "out-main", .canvas_width = 640, .canvas_height = 360};
+    white.background.type = seventhslide::layout::BackgroundType::Color;
+    white.background.color = "#ffffff";
+    host.present(QStringLiteral("out-main"), seventhslide::scene::share_frame(white));
+
+    // One file for each time it goes live.
+    const auto recorded = [&] {
+        return wait_until([&] {
+            return row_of(host, id).value(QStringLiteral("streamState")).toString()
+                   == QStringLiteral("sending");
+        }, 10000)
+                   ? row_of(host, id).value(QStringLiteral("streamFile")).toString()
+                   : QString();
+    };
+    REQUIRE(host.set_destination_enabled(id, true));
+    CHECK(recorded() == QStringLiteral("Sunday.mkv"));
+    const QString first = folder.filePath(QStringLiteral("Sunday.mkv"));
+    REQUIRE(wait_until([&] { return QFileInfo(first).size() > 0; }, 10000));
+    host.set_live(false);
+    host.set_live(true);
+    host.restore();
+    CHECK(recorded() == QStringLiteral("Sunday 2.mkv"));
+    REQUIRE(host.set_destination_enabled(id, false));
+    REQUIRE(stream::Streamer::finish_stopped(10s));
+
+    // It opens on the output's picture.
+    seventhslide::test::StreamTestReceiver player;
+    REQUIRE(player.open("file:" + first.toStdString(), {}, 15s));
+    CHECK(player.first_picture_luma(5s).value_or(0) > 200);
 }
 
 TEST_CASE("The certificates the system trusts are there for FFmpeg to read", "[render][rtmp]")

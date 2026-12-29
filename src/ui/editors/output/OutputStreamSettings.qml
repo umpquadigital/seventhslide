@@ -1,8 +1,9 @@
 import QtQuick
+import QtQuick.Dialogs
 import SeventhSlide
 
-// An SRT or RTMP destination's Stream settings. The streamer turns each choice
-// into its encoder and connection settings (stream_settings.hpp).
+// An SRT, RTMP or recording destination's settings. The streamer turns each
+// choice into its encoder and connection settings (stream_settings.hpp).
 Column {
     id: stream
 
@@ -14,6 +15,7 @@ Column {
     readonly property var settings: (stream.dest && stream.dest.stream) || ({})
     readonly property bool srt: stream.dest?.type === "srt"
     readonly property bool rtmp: stream.dest?.type === "rtmp"
+    readonly property bool recording: stream.dest?.type === "record"
     readonly property bool listening: stream.settings.mode !== "caller"
     property bool encryptPending: false
     readonly property bool encryptOn: !!stream.settings.encrypted || stream.encryptPending
@@ -35,10 +37,55 @@ Column {
     readonly property string destId: (stream.dest && stream.dest.id) || ""
     onDestIdChanged: stream.encryptPending = false
 
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Record to a folder")
+        currentFolder: stream.settings.folderUrl || ""
+        onAccepted: stream.change({ folder: folderDialog.selectedFolder.toString() })
+    }
+
     GroupHeading {
-        text: qsTr("Stream")
+        text: stream.recording ? qsTr("Recording") : qsTr("Stream")
     }
     GroupList {
+        SettingRow {
+            visible: stream.recording
+            label: qsTr("Folder")
+            DropdownField {
+                width: stream.controlW
+                opensWindow: true
+                icon: "folder"
+                placeholder: !stream.settings.folder
+                text: stream.settings.folder || qsTr("Choose a folder")
+                onClicked: folderDialog.open()
+            }
+        }
+        SettingRow {
+            visible: stream.recording
+            label: qsTr("File name")
+            DialogField {
+                width: stream.controlW
+                text: stream.settings.fileName || ""
+                placeholder: qsTr("Recording")
+                onCommitted: function (v) {
+                    if (v !== (stream.settings.fileName || ""))
+                        stream.change({ fileName: v })
+                }
+            }
+        }
+        SettingRow {
+            visible: stream.recording
+            label: qsTr("File type")
+            OptionField {
+                width: stream.controlW
+                value: stream.settings.format
+                options: [
+                    { value: "mp4", label: qsTr("MP4") },
+                    { value: "mkv", label: qsTr("MKV") }
+                ]
+                onPicked: function (v) { stream.change({ format: v }) }
+            }
+        }
         SettingRow {
             visible: stream.rtmp
             label: qsTr("Server")
@@ -120,7 +167,7 @@ Column {
             }
         }
         SettingRow {
-            visible: stream.srt
+            visible: stream.srt || stream.recording
             label: qsTr("Video")
             OptionField {
                 // Said in the field while this computer's encoders are

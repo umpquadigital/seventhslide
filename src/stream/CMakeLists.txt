@@ -1,6 +1,6 @@
-# seventhslide_stream - live streams sent out over the network: pictures and
-# sound encoded with FFmpeg (H.264 / H.265 and AAC, hardware encoders first)
-# and sent as MPEG-TS over SRT. Plain C++20: no Qt in its code, so it is
+# seventhslide_stream - live streams and recordings: pictures and sound encoded
+# with FFmpeg (H.264 / H.265 and AAC, hardware encoders first) and sent over
+# SRT or RTMP, or written to a file. Plain C++20: no Qt in its code, so it is
 # tested headless. Depends on core and audio (the sound comes from the mixer
 # through a DriftBuffer); render links it.
 

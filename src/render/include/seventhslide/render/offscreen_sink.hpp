@@ -91,11 +91,12 @@ public:
         /// The transport's own keyer is on (Blackmagic).
         bool keying = false;
         /// A stream's: where it is ("waiting", "sending", ... as
-        /// stream::state_name says), the encoder it opened, its bitrate, and
-        /// why it is retrying or failed.
+        /// stream::state_name says), the encoder it opened, its bitrate, the
+        /// name of the file it records, and why it is retrying or failed.
         QString stream_state;
         QString encoder;
         int bitrate_kbps = 0;
+        QString file;
         QString error;
         /// The picture is keyed and nothing in it is see-through: keyed, it
         /// covers the whole program (``solid_key``). Filled by

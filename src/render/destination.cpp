@@ -20,13 +20,15 @@ namespace seventhslide::render {
 namespace {
 
 /// In ``DestinationKind`` order.
-constexpr std::array<DestinationKindInfo, 9> k_kinds{{
+constexpr std::array<DestinationKindInfo, 10> k_kinds{{
     {DestinationKind::Display, "display", "Display", true, true, true, false},
     {DestinationKind::Ndi, "ndi", "NDI", false, true, true, true},
     {DestinationKind::Bmd, "bmd", "Blackmagic", false, true, false, false},
     {DestinationKind::Vcam, "vcam", "Virtual camera", false, true, true, false},
     {DestinationKind::Srt, "srt", "SRT", false, true, true, false, stream::StreamKind::Srt},
     {DestinationKind::Rtmp, "rtmp", "RTMP", false, true, true, false, stream::StreamKind::Rtmp},
+    {DestinationKind::Record, "record", "Recording", false, true, true, false,
+     stream::StreamKind::Recording},
     {DestinationKind::Window, "window", "Window", true, true, true, false},
     {DestinationKind::Audio, "audio", "Sound device", false, false, false, false},
     {DestinationKind::Syphon, "syphon", "Syphon", false, true, true, false},
@@ -77,6 +79,7 @@ bool destination_kind_available(DestinationKind kind)
     case DestinationKind::Syphon:
         return syphon_implemented();
     case DestinationKind::Display:
+    case DestinationKind::Record:
     case DestinationKind::Window:
     case DestinationKind::Audio:
         break;

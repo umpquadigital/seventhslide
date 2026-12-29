@@ -4,6 +4,7 @@
 
 #include "show_console.hpp"
 
+#include "destination_rows.hpp"
 #include "destinations_controller.hpp"
 #include "open_library.hpp"
 #include "output_list_model.hpp"
@@ -31,14 +32,34 @@ void ShowConsole::set_output_host(render::OutputWindowHost* host)
     if (host == nullptr) {
         return;
     }
-    QObject::connect(host, &render::OutputWindowHost::changed, this, [this]() {
+    QObject::connect(host, &render::OutputWindowHost::changed, this, [this, host]() {
         emit destinations_->changed();
+        tell_failed_recordings(*host);
         sync_output_host_state();
     });
     QObject::connect(host, &render::OutputWindowHost::destinationsEdited, this,
                      &ShowConsole::save_output_destinations);
     QObject::connect(host, &render::OutputWindowHost::sinkStatusChanged, this,
-                     [this]() { emit destinations_->statusChanged(); });
+                     [this, host]() {
+                         emit destinations_->statusChanged();
+                         tell_failed_recordings(*host);
+                     });
+}
+
+void ShowConsole::tell_failed_recordings(const render::OutputWindowHost& host)
+{
+    QStringList failed;
+    for (const DestinationState& d : destination_states(host)) {
+        if (d.type != render::destination_kind_name(render::DestinationKind::Record)
+            || d.state != QLatin1String("failed")) {
+            continue;
+        }
+        failed.push_back(d.id);
+        if (!failed_recordings_.contains(d.id)) {
+            emit errorOccurred(tr("“%1” is not recording. %2").arg(d.name, d.problem));
+        }
+    }
+    failed_recordings_ = std::move(failed);
 }
 
 void ShowConsole::hand_out_output_host()

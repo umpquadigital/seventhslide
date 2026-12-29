@@ -275,6 +275,9 @@ TEST_CASE("A destination's record keeps its settings under their own keys", "[re
         destination_record("r", "rtmp", {{"stream", {{"server", "rtmps://live.example.com/app"},
                                                      {"stream_key", "abcd-efgh"},
                                                      {"bitrate_kbps", 5000}}}}),
+        destination_record("m", "record", {{"stream", {{"folder", "/recordings"}, {"file_name", "Sunday"},
+                                                       {"format", "mkv"}, {"codec", "h265"},
+                                                       {"bitrate_kbps", 20000}}}}),
     });
     OutputWindowHost host;
     host.replace_destinations(given);
@@ -291,6 +294,7 @@ TEST_CASE("A destination's record keeps its settings under their own keys", "[re
     CHECK(destination(host, "w").keep_aspect);
     CHECK(destination(host, "s").target_key == QStringLiteral("srt://studio.local:9100"));
     CHECK(destination(host, "r").target_key == QStringLiteral("rtmps://live.example.com"));
+    CHECK(destination(host, "m").target_key == QStringLiteral("Sunday"));
 }
 
 TEST_CASE("A stored format a kind cannot have is read back as it can",

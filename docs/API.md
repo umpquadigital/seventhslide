@@ -61,7 +61,7 @@ asyncio.run(main())
 |---|---|
 | Output | A picture made for an audience: the main screens, the stage display. |
 | Primary output | The first output that is on. |
-| Destination | Where an output goes: a screen, a window, a sound device, NDI, Syphon, SRT, RTMP, a Blackmagic card or a virtual camera. |
+| Destination | Where an output goes: a screen, a window, a sound device, NDI, Syphon, SRT, RTMP, a recording, a Blackmagic card or a virtual camera. |
 | Stack | A layer that things play on. An output can show several, one over the other. |
 | Live, or program | On the outputs. |
 | Cued, or preview | Waiting in a stack's Preview. A *take* puts it live. Not every stack has a Preview. |
@@ -413,7 +413,7 @@ read its `state` in `destinations` afterwards, and `problem` with it:
 | `closed` | Its window was closed. |
 | `missing` | Its screen, device or driver isn't there, or none is chosen. |
 | `waiting`, `connecting`, `retrying` | A stream isn't connected, and keeps trying. |
-| `failed` | A stream can't run, and has stopped trying. |
+| `failed` | A stream or a recording can't run, and has stopped trying. |
 | `stopped` | It should be sending, and isn't. |
 
 ### Songs
@@ -919,8 +919,8 @@ Where each output of this computer goes: its destinations, those of the outputs 
 | `outputs[].destinations` | object[] | Its destinations, in order. |
 | `outputs[].destinations[].id` | string | The destination's id. |
 | `outputs[].destinations[].name` | string | Its name. |
-| `outputs[].destinations[].type` | string | What it is: display (a full screen), window, audio (a sound device), ndi, syphon, srt, rtmp, bmd (Blackmagic) or vcam (a virtual camera). |
-| `outputs[].destinations[].target` | string or null | The screen, device, NDI or Syphon name, or stream's address it sends to; null for a window, and where none is chosen. |
+| `outputs[].destinations[].type` | string | What it is: display (a full screen), window, audio (a sound device), ndi, syphon, srt, rtmp, record (a recording), bmd (Blackmagic) or vcam (a virtual camera). |
+| `outputs[].destinations[].target` | string or null | The screen, device, NDI or Syphon name, or stream's address it sends to, or the name of its recordings; null for a window, and where none is chosen. |
 | `outputs[].destinations[].on` | bool | It is switched on. |
 | `outputs[].destinations[].ignoreLive` | bool | It sends whether Live is on or off. |
 | `outputs[].destinations[].state` | string | Its state: off, closed, missing, held, waiting, connecting, sending, retrying, failed or stopped. |
