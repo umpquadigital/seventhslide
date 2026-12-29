@@ -9,6 +9,7 @@
 #include <seventhslide/geom/canvas.hpp>
 #include <seventhslide/geom/canvas_presets.hpp>
 #include <seventhslide/model/output_library.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 #include <seventhslide/theme/theme_library.hpp>
@@ -18,7 +19,9 @@
 #include <QVariantMap>
 
 #include <exception>
+#include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -113,6 +116,40 @@ try {
     return out;
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+}
+
+void OutputSettingsController::work(const std::vector<model::OutputAction>& actions)
+{
+    using Work = model::OutputWork;
+    // The last to name a thing wins: a section's that its item undoes changes
+    // nothing.
+    std::map<std::tuple<std::string, bool, std::string>, bool> wanted;
+    for (const auto& [work, id, output_id] : actions) {
+        wanted[{output_id, model::works_stack(work), id}] = work == Work::ShowStack || work == Work::ShowContent;
+    }
+    auto outputs = session_.outputs();
+    bool changed = false;
+    for (const auto& [what, on] : wanted) {
+        const auto& [output_id, stack, id] = what;
+        auto* output = model::find_output_by_id(outputs, output_id);
+        if (output == nullptr) {
+            continue;
+        }
+        auto& disabled = stack ? output->disabled_stack_ids : output->disabled_content_types;
+        if (model::output_enables(disabled, id) == on) {
+            continue;
+        }
+        changed = true;
+        if (on) {
+            std::erase(disabled, id);
+        } else {
+            disabled.push_back(id);
+        }
+    }
+    if (changed) {
+        setup_.save_outputs(outputs);
+        session_.set_outputs_shown(std::move(outputs));
+    }
 }
 
 QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>& outputs,

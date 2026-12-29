@@ -3635,6 +3635,9 @@ std::vector<Scene> section_scenes()
         CHECK(rundown.set_item_actions(song, {clear_audio, seventhslide::model::PlayAction{*items[6].item_id},
                                               start_sermon,
                                               seventhslide::model::DisplayAction{.what = seventhslide::model::Display::Freeze},
+                                              seventhslide::model::OutputAction{
+                                                  seventhslide::model::OutputWork::HideStack, clear_audio.stack_id,
+                                                  show.session().outputs().front().id},
                                               seventhslide::model::MessageAction{"Please stand"}}).isEmpty());
         CHECK(rundown.set_item_actions(*items[2].item_id, {clear_audio}).isEmpty());
         call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(), "selectOnly",

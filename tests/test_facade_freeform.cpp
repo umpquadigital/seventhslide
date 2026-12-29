@@ -12,6 +12,7 @@
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
 #include "freeform_thumb_cache.hpp"
+#include "output_settings_controller.hpp"
 #include "overlay_text_item.hpp"
 #include "pixel_compare.hpp"
 #include "row_signals.hpp"
@@ -19,6 +20,8 @@
 #include "test_temp_dir.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
+#include <seventhslide/model/action.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/sync/changed.hpp>
 #include <seventhslide/theme/theme_elements.hpp>
 
@@ -37,6 +40,7 @@ using namespace seventhslide::test::facade;
 using seventhslide::app::FileArrival;
 using seventhslide::app::finish_preview;
 using seventhslide::app::FreeformSlideListModel;
+using seventhslide::model::OutputWork;
 using seventhslide::test::cell;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::linked_doc;
@@ -548,6 +552,15 @@ TEST_CASE("Freeform library tiles follow theme and canvas edits, the same in eve
                    {{QStringLiteral("canvasWidth"), 1080}, {QStringLiteral("canvasHeight"), 1920}});
         edited = freeform_tile_url(facade, QStringLiteral("Card"));
         CHECK(edited != themed);
+
+        // What the output leaves out changes no tile, as the next run finds.
+        const auto& outputs = facade.library_show().session().outputs();
+        const auto main = outputs.front().id;
+        facade.library_show().outputSettings()->work(
+            {{OutputWork::HideStack, std::string(seventhslide::model::k_default_stack_id), main},
+             {OutputWork::HideContent, "freeform", main}});
+        REQUIRE(outputs.front().disabled_stack_ids.size() == 1);
+        REQUIRE(outputs.front().disabled_content_types.size() == 1);
 
         REQUIRE_FALSE(finish_preview(facade.freeformLibrary()->prepare_library_thumb(id, QSize(160, 90)))
                           .isNull());

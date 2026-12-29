@@ -390,7 +390,14 @@ nlohmann::json SessionRemoteBridge::section_rundown() const
                        : mixer && mixer->of == mixer_of     ? nlohmann::json(mixer->id)
                                                             : nlohmann::json();
             };
-            listed_action["output"] = named(model::DisplayAction::Of::Output, model::MixerAction::Of::Output);
+            const auto* shows = std::get_if<model::OutputAction>(&action);
+            for (const auto& [name, work] : k_output_works_sent) {
+                listed_action[name] =
+                    shows && shows->work == work ? nlohmann::json(shows->id) : nlohmann::json();
+            }
+            listed_action["output"] =
+                shows ? nlohmann::json(shows->output_id)
+                      : named(model::DisplayAction::Of::Output, model::MixerAction::Of::Output);
             listed_action["stack"] = named(model::DisplayAction::Of::Stack, model::MixerAction::Of::Stack);
             const auto* message = std::get_if<model::MessageAction>(&action);
             listed_action["sendMessage"] = message ? or_null(message->text) : nlohmann::json();

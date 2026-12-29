@@ -63,6 +63,14 @@ nlohmann::json OutputConfig::to_persist_dict() const
     return out;
 }
 
+nlohmann::json OutputConfig::thumb_dict() const
+{
+    auto out = to_persist_dict();
+    out.erase("disabled_stack_ids");
+    out.erase("disabled_content_types");
+    return out;
+}
+
 OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
 {
     OutputConfig oc;

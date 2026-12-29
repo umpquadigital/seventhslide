@@ -161,7 +161,9 @@ public:
     /// - "stack": "clear", "blank", "unblank", "freeze", "unfreeze"; ``stacks``
     ///   (``[{id, name, icon, own}]``), but one that is the row's ``own`` cannot
     ///   be cleared or frozen
-    /// - "output": the same but "clear"; ``outputs`` (``[{id, name, icon}]``)
+    /// - "output": the same but "clear", and ``model::k_output_works``;
+    ///   ``outputs`` (``[{id, name, icon}]``). One of those has ``shown`` too: the
+    ///   id of any of ``stacks``, or a content type
     /// - "all", every output: as "output"; no target
     /// - "timer": ``model::k_timer_works``; ``timers`` (``[{id, name, ofService}]``)
     /// - "message": "send", the target its text, and "clear"

@@ -45,6 +45,8 @@ inline constexpr std::array<std::string_view, 8> k_stack_type_keys = {
     "live",
 };
 
+[[nodiscard]] bool is_stack_type(std::string_view item_type) noexcept;
+
 struct StackDef {
     std::string id;
     std::string name;

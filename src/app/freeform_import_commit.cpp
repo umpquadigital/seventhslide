@@ -528,6 +528,17 @@ private:
         return true;
     }
 
+    /// ``shows`` naming this library's output and stack; none when it lacks either.
+    std::optional<model::OutputAction> output_here(const exchange::RowOutput& shows) const
+    {
+        auto action = shows.action;
+        if (name_here(action.output_id, true, {})
+            && (!model::works_stack(action.work) || name_here(action.id, false, shows.stack_name))) {
+            return action;
+        }
+        return std::nullopt;
+    }
+
     TimerNames library_timers()
     {
         TimerNames out;
@@ -599,6 +610,10 @@ private:
                     auto here = mixer->action;
                     if (name_here(here.id, here.of == model::MixerAction::Of::Output, mixer->stack_name)) {
                         actions.emplace_back(std::move(here));
+                    }
+                } else if (const auto* shows = std::get_if<exchange::RowOutput>(&action)) {
+                    if (auto here = output_here(*shows)) {
+                        actions.emplace_back(*std::move(here));
                     }
                 }
                 if (actions.size() > had) {

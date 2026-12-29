@@ -17,7 +17,9 @@
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/audio_fades.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/output_library.hpp>
 #include <seventhslide/model/section.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/scene/chrome_text.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
@@ -852,6 +854,12 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
                  QString::fromStdString(display->id));
         } else if (const auto* message = std::get_if<model::MessageAction>(&action)) {
             list(k_message_type, message->text.empty() ? "clear" : "send", QString::fromStdString(message->text));
+        } else if (const auto* shows = std::get_if<model::OutputAction>(&action)) {
+            list("output", util::name_of(model::k_output_works, shows->work),
+                 QString::fromStdString(shows->output_id));
+            auto listed = actions.back().toMap();
+            listed[QStringLiteral("shown")] = QString::fromStdString(shows->id);
+            actions.back() = listed;
         } else if (const auto* media = std::get_if<model::MediaAction>(&action)) {
             list(k_media_type,
                  media->work != model::MediaWork::Skip ? util::name_of(model::k_media_works, media->work)
@@ -900,6 +908,9 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
             kept.emplace_back(*media);
         } else if (const auto mixer = mixer_action(type, kind, target, action.value(QStringLiteral("gainDb")))) {
             kept.emplace_back(*mixer);
+        } else if (const auto turns = util::find_value(model::k_output_works, kind); turns && type == "output") {
+            kept.emplace_back(model::OutputAction{
+                *turns, action.value(QStringLiteral("shown")).toString().toStdString(), target.toStdString()});
         } else if (type == k_message_type && kind == "send") {
             const auto text = target.simplified();
             if (text.isEmpty()) {
@@ -955,8 +966,17 @@ try {
         if (mixer != nullptr && !model::level_fits(mixer->gain_db)) {
             return tr("Set a level of 0 dB or lower, such as −12 dB.");
         }
+        const auto* shows = std::get_if<model::OutputAction>(&action);
+        if (shows != nullptr && !model::works_stack(shows->work) && !model::is_stack_type(shows->id)) {
+            return refusal::unknown_command();
+        }
         if (session_.takes_action(*item, action)) {
             continue;
+        }
+        if (shows != nullptr) {
+            return model::find_output_by_id(session_.outputs(), shows->output_id) == nullptr
+                       ? refusal::output_gone()
+                       : refusal::stack_gone();
         }
         if (std::holds_alternative<model::TimerAction>(action)) {
             return tr("An action can work a timer of this service or the library, but not one that counts to a "

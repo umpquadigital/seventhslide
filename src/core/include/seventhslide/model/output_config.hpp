@@ -98,6 +98,10 @@ struct OutputConfig {
 
     [[nodiscard]] nlohmann::json to_persist_dict() const;
 
+    /// What a thumbnail drawn for this output is keyed by: all that is saved but
+    /// the stacks and content types it leaves out, which no thumbnail shows.
+    [[nodiscard]] nlohmann::json thumb_dict() const;
+
     [[nodiscard]] static OutputConfig from_dict(const nlohmann::json& d);
 };
 

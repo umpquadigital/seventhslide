@@ -728,6 +728,32 @@ TEST_CASE("An item cannot work the media on its own stack", "[session][section][
     CHECK_FALSE(show.session.find_stack(show.main)->program.playback().is_playing);
 }
 
+TEST_CASE("An item's output action names an output and a stack there are", "[session][section][actions]")
+{
+    using seventhslide::model::OutputAction;
+    using seventhslide::model::OutputWork;
+    Show show;
+    const auto output = show.session.outputs().front().id;
+    // Its own stack too: another output may show it.
+    const OutputAction own{OutputWork::HideStack, show.main, output};
+    const OutputAction words{OutputWork::ShowContent, "song", output};
+    show.open({with(song(1, 1), {own, words, ClearAction{show.lobby}})});
+    const auto& row = show.session.service_items().front();
+    CHECK(show.session.takes_action(row, own));
+    CHECK(show.session.takes_action(row, words));
+    CHECK_FALSE(show.session.takes_action(row, OutputAction{OutputWork::HideStack, "gone", output}));
+    CHECK_FALSE(show.session.takes_action(row, OutputAction{OutputWork::HideStack, show.main, "gone"}));
+    CHECK_FALSE(show.session.takes_action(row, OutputAction{OutputWork::ShowContent, "song", "gone"}));
+
+    // It lands, and its other actions run.
+    show.session.play_media({.kind = seventhslide::model::ContentKind::Image, .data = {{"filename", "a.jpg"}}},
+                            show.lobby);
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(show.session.find_stack(show.main)->program.service_item_id() == 1);
+    CHECK(show.session.find_stack(show.lobby)->program.content_kind()
+          == seventhslide::model::ContentKind::Empty);
+}
+
 TEST_CASE("A divider's action does not play a section on its first item's stack", "[session][section][actions]")
 {
     Show show;

@@ -3,8 +3,8 @@
 // A rundown row's actions: what else happens as it is played. Each plays
 // another row of the same service (a divider: the section under it), clears a
 // stack, works a timer or the video or audio on a stack, blanks or freezes what
-// outputs show, sends the stage message, or sets a level or mute of the Audio
-// Mixer.
+// outputs show, sends the stage message, sets a level or mute of the Audio
+// Mixer, or turns a stack or a content type on or off on an output.
 //
 // A divider's run as its section starts: its header is used, it is played, or an
 // item in it goes live after another section's (Session::section).
@@ -151,8 +151,35 @@ struct MixerAction {
     return gain_db >= media::k_fader_floor_db && gain_db <= 0.0;
 }
 
-struct Action
-    : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction, MediaAction, MixerAction> {
+enum class OutputWork : std::uint8_t { ShowStack, HideStack, ShowContent, HideContent };
+
+/// What an action that turns something on or off on an output is called where one
+/// is stored.
+inline constexpr util::Named<OutputWork> k_output_works[] = {
+    {OutputWork::ShowStack, "show_stack"},
+    {OutputWork::HideStack, "hide_stack"},
+    {OutputWork::ShowContent, "show_content"},
+    {OutputWork::HideContent, "hide_content"},
+};
+
+/// Turns a stack or a content type on or off on an output, for good, as the
+/// output's settings do.
+struct OutputAction {
+    OutputWork work = OutputWork::ShowStack;
+    /// The stack's id, or one of ``k_stack_type_keys``.
+    std::string id;
+    std::string output_id;
+
+    [[nodiscard]] bool operator==(const OutputAction&) const = default;
+};
+
+[[nodiscard]] constexpr bool works_stack(OutputWork work) noexcept
+{
+    return work == OutputWork::ShowStack || work == OutputWork::HideStack;
+}
+
+struct Action : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction, MediaAction,
+                             MixerAction, OutputAction> {
     using variant::variant;
 
     /// A divider's: an item going live does not run it.
@@ -176,10 +203,11 @@ inline constexpr std::size_t k_max_actions = 100;
 /// ``item`` keeping ``actions``, in ``data["actions"]``: ``{"play": 12}``,
 /// ``{"clear": "main"}``, ``{"start_timer": "<uid>"}`` (``k_timer_works``),
 /// ``{"message": "text"}``, ``{"pause_media": "main"}`` (``k_media_works``) with
-/// ``"seconds"`` where it takes them, ``{"blank": true}`` (``k_displays``;
-/// false lifts it) with ``"output"`` or ``"stack"`` for one alone, and
-/// ``{"level": -12.5}`` or ``{"mute": true}`` (false unmutes) with either. Each
-/// has ``"header_only": true`` too when it is. With none it keeps no list.
+/// ``"seconds"`` where it takes them, ``{"show_stack": "main", "output": "<id>"}``
+/// (``k_output_works``), ``{"blank": true}`` (``k_displays``; false lifts it)
+/// with ``"output"`` or ``"stack"`` for one alone, and ``{"level": -12.5}`` or
+/// ``{"mute": true}`` (false unmutes) with either. Each has
+/// ``"header_only": true`` too when it is. With none it keeps no list.
 void set_actions(ServiceItem& item, const std::vector<Action>& actions);
 
 /// Have ``edit`` change each of ``item``'s actions, or drop it by returning

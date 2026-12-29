@@ -165,6 +165,7 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     using seventhslide::model::DisplayAction;
     using seventhslide::model::MediaWork;
     using Strip = seventhslide::model::MixerAction;
+    using seventhslide::model::OutputWork;
     std::string longest;
     for (int i = 0; i < seventhslide::model::k_longest_message; ++i) {
         longest += "\u3042";
@@ -198,7 +199,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
                     ex::RowMixer{{Strip::Work::Level, Strip::Of::Stack, "audio", -12.5}, "Audio"},
                     ex::RowMixer{{Strip::Work::Level, Strip::Of::Output, "9f3c", -96.0}, ""},
                     ex::RowMixer{{Strip::Work::Mute, Strip::Of::Output, "9f3c"}, ""},
-                    ex::RowMixer{{Strip::Work::Unmute, Strip::Of::Stack, "audio"}, "Audio"}};
+                    ex::RowMixer{{Strip::Work::Unmute, Strip::Of::Stack, "audio"}, "Audio"},
+                    ex::RowOutput{{OutputWork::HideStack, "audio", "9f3c"}, "Audio"},
+                    ex::RowOutput{{OutputWork::ShowContent, "video", "9f3c"}, ""}};
     auto video = row(ContentKind::Video, "Welcome loop");
     video.file = "Media/02 Welcome loop.mp4";
     video.data = {{"autoplay", true}, {"loop", true}};
@@ -255,6 +258,9 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
     REQUIRE(odd);
     CHECK(odd->rows[0].actions
           == std::vector<ex::RowAction>{ex::RowMixer{{Strip::Work::Level, Strip::Of::Stack, "audio", -6.0}, ""}});
+    CHECK(refused("/rows/0/actions", {{{"show_stack", "audio"}, {"output", "9f3c"}}}));
+    CHECK(refused("/rows/0/actions", {{{"show_stack", {{"id", "audio"}}}}}));
+    CHECK(refused("/rows/0/actions", {{{"show_content", 7}, {"output", "9f3c"}}}));
     CHECK(refused("/rows/5/actions", {{{"message", "x"}, {"header_only", 1}}}));
     CHECK(refused("/rows/0/kind", "nothing"));
     CHECK(refused("/rows/0/kind", "image_folder"));
@@ -266,7 +272,8 @@ TEST_CASE("A rundown of every kind of row reads back as it was written", "[freef
               {{"blank", true}, {"output", "9f3c"}, {"group", "x"}},
               {{"blank", true}, {"output", "9f3c"}, {"stack", {{"id", "audio"}}}},
               {{"freeze", true}, {"stack", nullptr}},
-              {{"freeze", nullptr}}}),
+              {{"freeze", nullptr}},
+              {{"show_content", "smell"}, {"output", "9f3c"}}}),
         m.items, refusal);
     REQUIRE(newer);
     CHECK(newer->rows[0].actions.empty());

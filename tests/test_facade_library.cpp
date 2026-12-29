@@ -1177,6 +1177,10 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
         one[QStringLiteral("seconds")] = seconds;
         return one;
     };
+    const auto of = [](QVariantMap one, const QString& shown) {
+        one[QStringLiteral("shown")] = shown;
+        return one;
+    };
 
     const auto level = [&action](const QString& strip, const QVariant& gain) {
         auto one = action("mixer", "level", strip);
@@ -1215,10 +1219,12 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
                                at(action("media", "skip_forward", lobby), 90),
                                at(action("media", "skip_back", lobby), 10),
                                level(stack_strip(main), -12.5), action("mixer", "mute", output_strip),
-                               action("mixer", "unmute", stack_strip(lobby))};
+                               action("mixer", "unmute", stack_strip(lobby)),
+                               of(action("output", "hide_stack", output), main),
+                               of(action("output", "show_content", output), QStringLiteral("video"))};
     REQUIRE(rundown.setItemActions(ids[1], actions).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
-    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 15);
+    CHECK(seventhslide::model::actions_of(*facade.service_repo()->get_item(ids[1])).size() == 17);
 
     // One that cannot be had is refused, and the rest with it.
     CHECK_FALSE(rundown.setItemActions(ids[1], {actions[0], action("item", "play", QString::number(ids[2]))}).isEmpty());
@@ -1246,6 +1252,13 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
               .contains(QStringLiteral("output")));
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("mixer", "mute", {})}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], {action("mixer", "louder", stack_strip(main))}).isEmpty());
+    const auto hide = action("output", "hide_stack", output);
+    CHECK(rundown.setItemActions(ids[1], {hide}) == refusal::stack_gone());
+    CHECK(rundown.setItemActions(ids[1], {of(hide, QStringLiteral("gone"))}) == refusal::stack_gone());
+    CHECK(rundown.setItemActions(ids[1], {of(action("output", "hide_stack", QStringLiteral("gone")), main)})
+          == refusal::output_gone());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {of(action("output", "hide_content", output), main)}).isEmpty());
+    CHECK_FALSE(rundown.setItemActions(ids[1], {of(action("stack", "hide_stack", output), main)}).isEmpty());
     CHECK_FALSE(rundown.setItemActions(ids[1], QVariantList(101, action("stack", "clear", lobby))).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList() == actions);
 
@@ -1284,7 +1297,7 @@ TEST_CASE("A row's actions are listed with what they can name, set and kept", "[
     REQUIRE(rundown.setItemsStack({ids[1]}, lobby).isEmpty());
     CHECK(rundown.itemActions(ids[1]).value(QStringLiteral("actions")).toList()
           == QVariantList{actions[2], actions[4], actions[5], actions[6], actions[7], actions[12], actions[13],
-                          actions[14]});
+                          actions[14], actions[15], actions[16]});
 }
 
 TEST_CASE("SessionFacade services: rename, tags, date and delete", "[app][services]")

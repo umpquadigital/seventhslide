@@ -79,7 +79,7 @@ Settings, and its scopes can't be changed. `read` comes with every token:
 |---|---|---|
 | `read` | | Reading the state, events, library lists and pictures |
 | `control` | Control the show | Playing things, slides, blanks, takes, sound levels, opening a service, starting timers, stage messages |
-| `rundown` | Edit services and timers | Changing services and their items, and timers. An item's actions can change sound levels when it plays |
+| `rundown` | Edit services and timers | Changing services and their items, and timers. An item's actions can also change sound levels and an output's settings when it plays |
 | `library` | Edit library items | Changing songs, web pages, media files and folders, sending files, renaming, moving and deleting Freeform items |
 | `setup` | Turn outputs on and off | Switching outputs, destinations and Live |
 
@@ -772,7 +772,7 @@ Scope: `rundown`
 | `actions[].freeze?` | bool | The same, to freeze. |
 | `actions[].gainDb?` | number | The level to set in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence. It stays set. |
 | `actions[].mute?` | bool | true to mute the `output` or `stack` named, false to unmute it. |
-| `actions[].output?` | string | The id of the output to blank, freeze, mute or set the level of. |
+| `actions[].output?` | string | The id of the output to blank, freeze or change. |
 | `actions[].stack?` | string | The id of the stack to blank, freeze, mute or set the level of. |
 | `actions[].sendMessage?` | string | The stage message to put up, at most 500 characters. |
 | `actions[].clearMessage?` | bool | true to take the stage message down. |
@@ -782,6 +782,10 @@ Scope: `rundown`
 | `actions[].seekMedia?` | string | The id of the stack whose video or audio to move to `seconds`. |
 | `actions[].skipMedia?` | string | The id of the stack whose video or audio to move by `seconds`. |
 | `actions[].seconds?` | int | Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back. |
+| `actions[].showStack?` | string | The id of a stack `output` is to show from now on. |
+| `actions[].hideStack?` | string | The id of a stack `output` is to leave out from now on. |
+| `actions[].showContent?` | `song`, `bible`, `freeform`, `image`, `video`, `audio`, `web`, `live` | A content type `output` is to show from now on. |
+| `actions[].hideContent?` | `song`, `bible`, `freeform`, `image`, `video`, `audio`, `web`, `live` | A content type `output` is to leave out from now on. |
 | `actions[].headerOnly?` | bool | A divider's only. true to run it when the section's header is used or the section is played, and not when an item starts the section. |
 
 <!-- end -->
@@ -790,8 +794,9 @@ Each `rundown.add...` returns the ids it made, as `{"items": ["<id>"]}`. A
 folder of anything but images makes one item for each thing in it.
 
 An item's actions run each time it goes live. They can't play an item on its own
-stack, or clear or freeze that stack. A level or mute they set is set before the
-item goes live, and stays as if set by hand.
+stack, or clear or freeze that stack. A level, a mute, and a stack or content type
+turned on or off on an output are set before the item goes live, and stay as if
+set by hand.
 
 A divider's actions run when its section starts: its header is double-clicked in
 the app, it is played as a whole or gone on to (`playNext`), or an item in it
@@ -985,7 +990,7 @@ The open service and its items.
 | `items[].actions[].freeze` | bool or null | The same, for a freeze. |
 | `items[].actions[].gainDb` | number or null | The level it sets in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, and -96 is silence. |
 | `items[].actions[].mute` | bool or null | It mutes (true) or unmutes (false) the `output` or `stack` named. |
-| `items[].actions[].output` | string or null | The id of the output it blanks, freezes, mutes or sets the level of. |
+| `items[].actions[].output` | string or null | The id of the output it blanks, freezes or changes. |
 | `items[].actions[].stack` | string or null | The id of the stack it blanks, freezes, mutes or sets the level of. |
 | `items[].actions[].sendMessage` | string or null | The stage message it puts up. |
 | `items[].actions[].clearMessage` | bool or null | true when it takes the stage message down. |
@@ -995,6 +1000,10 @@ The open service and its items.
 | `items[].actions[].seekMedia` | string or null | The id of the stack whose video or audio it moves to `seconds`. |
 | `items[].actions[].skipMedia` | string or null | The id of the stack whose video or audio it moves by `seconds`. |
 | `items[].actions[].seconds` | int or null | Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back. |
+| `items[].actions[].showStack` | string or null | The id of a stack it has `output` show from then on. |
+| `items[].actions[].hideStack` | string or null | The id of a stack it has `output` leave out from then on. |
+| `items[].actions[].showContent` | string or null | A content type it has `output` show from then on: an item's `type`. |
+| `items[].actions[].hideContent` | string or null | A content type it has `output` leave out from then on: an item's `type`. |
 | `items[].actions[].headerOnly` | bool or null | An item that starts the section does not run it; null for an item that is not a divider. |
 | `items[].filename` | string or null | An image's file. |
 | `items[].section` | object or null | A divider's section, the items under it; null for any other item. |

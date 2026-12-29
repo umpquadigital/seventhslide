@@ -2708,7 +2708,7 @@
               "type": "bool"
             },
             {
-              "description": "The id of the output to blank, freeze, mute or set the level of.",
+              "description": "The id of the output to blank, freeze or change.",
               "name": "output",
               "required": false,
               "type": "string"
@@ -2766,6 +2766,50 @@
               "name": "seconds",
               "required": false,
               "type": "int"
+            },
+            {
+              "description": "The id of a stack `output` is to show from now on.",
+              "name": "showStack",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of a stack `output` is to leave out from now on.",
+              "name": "hideStack",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "A content type `output` is to show from now on.",
+              "name": "showContent",
+              "required": false,
+              "type": "string",
+              "values": [
+                "song",
+                "bible",
+                "freeform",
+                "image",
+                "video",
+                "audio",
+                "web",
+                "live"
+              ]
+            },
+            {
+              "description": "A content type `output` is to leave out from now on.",
+              "name": "hideContent",
+              "required": false,
+              "type": "string",
+              "values": [
+                "song",
+                "bible",
+                "freeform",
+                "image",
+                "video",
+                "audio",
+                "web",
+                "live"
+              ]
             },
             {
               "description": "A divider's only. true to run it when the section's header is used or the section is played, and not when an item starts the section.",
@@ -3580,7 +3624,7 @@
                   "type": "bool"
                 },
                 {
-                  "description": "The id of the output it blanks, freezes, mutes or sets the level of.",
+                  "description": "The id of the output it blanks, freezes or changes.",
                   "name": "output",
                   "nullable": true,
                   "type": "string"
@@ -3638,6 +3682,30 @@
                   "name": "seconds",
                   "nullable": true,
                   "type": "int"
+                },
+                {
+                  "description": "The id of a stack it has `output` show from then on.",
+                  "name": "showStack",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of a stack it has `output` leave out from then on.",
+                  "name": "hideStack",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "A content type it has `output` show from then on: an item's `type`.",
+                  "name": "showContent",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "A content type it has `output` leave out from then on: an item's `type`.",
+                  "name": "hideContent",
+                  "nullable": true,
+                  "type": "string"
                 },
                 {
                   "description": "An item that starts the section does not run it; null for an item that is not a divider.",

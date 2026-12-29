@@ -303,6 +303,27 @@ TEST_CASE("Mixer actions read back from their text as they were set, silence too
     CHECK_FALSE(seventhslide::model::level_fits(std::numeric_limits<double>::quiet_NaN()));
 }
 
+TEST_CASE("Output actions read back as they were set, one that names too little passed over", "[model][actions]")
+{
+    using seventhslide::model::OutputAction;
+    using seventhslide::model::OutputWork;
+    std::vector<seventhslide::model::Action> actions{
+        OutputAction{OutputWork::ShowStack, "main", "out"}, OutputAction{OutputWork::HideStack, "main", "out"},
+        OutputAction{OutputWork::ShowContent, "video", "out"}, OutputAction{OutputWork::HideContent, "song", "out"}};
+    actions.back().header_only = true;
+    ServiceItem item{.item_type = "song"};
+    seventhslide::model::set_actions(item, actions);
+    CHECK(seventhslide::model::actions_of(item) == actions);
+    CHECK(item.data["actions"][0] == nlohmann::json{{"show_stack", "main"}, {"output", "out"}});
+    CHECK(item.data["actions"][2] == nlohmann::json{{"show_content", "video"}, {"output", "out"}});
+
+    item.data["actions"] = nlohmann::json::parse(
+        R"([{"show_stack": "main"}, {"show_stack": "main", "output": ""}, {"show_stack": "", "output": "out"},
+            {"hide_stack": 7, "output": "out"}, {"show_content": "divider", "output": "out"},
+            {"hide_content": "smell", "output": "out"}])");
+    CHECK(seventhslide::model::actions_of(item).empty());
+}
+
 TEST_CASE("Blank, freeze and message actions read back as they were set", "[model][actions]")
 {
     using seventhslide::model::Display;

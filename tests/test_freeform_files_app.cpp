@@ -486,7 +486,12 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                   model::MixerAction{Strip::Work::Mute, Strip::Of::Output, "gone"},
                                   model::MixerAction{Strip::Work::Mute, Strip::Of::Stack, "lyrics"},
                                   model::MixerAction{Strip::Work::Unmute, Strip::Of::Stack,
-                                                     std::string(model::k_default_stack_id)}});
+                                                     std::string(model::k_default_stack_id)},
+                                  model::OutputAction{model::OutputWork::HideStack,
+                                                      std::string(model::k_default_stack_id), "src-main"},
+                                  model::OutputAction{model::OutputWork::HideStack, "lyrics", "src-main"},
+                                  model::OutputAction{model::OutputWork::ShowContent, "video", "src-main"},
+                                  model::OutputAction{model::OutputWork::ShowContent, "video", "gone"}});
         services->replace_item_data(song_row, item.data);
         // The divider's are the same, for its header alone.
         auto actions = model::actions_of(item);
@@ -519,7 +524,7 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
         REQUIRE(rows.size() == 7);
         CHECK(rows[0].kind == model::ContentKind::Song);
         namespace ex = seventhslide::exchange;
-        REQUIRE(rows[0].actions.size() == 17);
+        REQUIRE(rows[0].actions.size() == 21);
         CHECK(rows[0].actions[0] == ex::RowAction{ex::RowPlay{4}});
         CHECK(std::get<ex::RowClear>(rows[0].actions[1]).stack_id == model::k_default_stack_id);
         CHECK(rows[0].actions[3] == ex::RowAction{ex::RowTimer{model::TimerWork::Start, "Sermon", true}});
@@ -596,7 +601,10 @@ TEST_CASE("A service's package carries every row, and imports as a service", "[f
                                                            std::string(model::k_default_stack_id), 90},
                                         model::MixerAction{Strip::Work::Level, Strip::Of::Output, "dst-hd", -12.5},
                                         model::MixerAction{Strip::Work::Unmute, Strip::Of::Stack,
-                                                           std::string(model::k_default_stack_id)}});
+                                                           std::string(model::k_default_stack_id)},
+                                        model::OutputAction{model::OutputWork::HideStack,
+                                                            std::string(model::k_default_stack_id), "dst-hd"},
+                                        model::OutputAction{model::OutputWork::ShowContent, "video", "dst-hd"}});
     auto header = model::actions_of(rows[0]);
     for (auto& action : header) {
         action.header_only = true;

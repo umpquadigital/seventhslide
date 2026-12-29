@@ -308,6 +308,7 @@ seventhslide_add_tests(app APP
         test_facade_media.cpp
         test_facade_mixer.cpp
         test_facade_playback.cpp
+        test_output_actions.cpp
         test_held_pictures.cpp
         test_facade_preview.cpp
         test_facade_themes.cpp

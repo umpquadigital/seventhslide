@@ -383,6 +383,9 @@ void package_rows(PackageJob& job, const session::StackBuildContext& ctx, LooseF
             } else if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
                 const bool of_stack = mixer->of == model::MixerAction::Of::Stack;
                 actions.emplace_back(exchange::RowMixer{*mixer, of_stack ? stack_name(mixer->id) : std::string()});
+            } else if (const auto* shows = std::get_if<model::OutputAction>(&action)) {
+                actions.emplace_back(exchange::RowOutput{
+                    *shows, model::works_stack(shows->work) ? stack_name(shows->id) : std::string()});
             }
             if (actions.size() > had) {
                 actions.back().header_only = action.header_only;

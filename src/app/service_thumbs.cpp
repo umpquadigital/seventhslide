@@ -112,16 +112,16 @@ std::optional<ServiceThumbs::Source> ServiceThumbs::program_source_of(qint64 id)
 
 void ServiceThumbs::key_source(Source& src, const nlohmann::json& theme_map) const
 {
-    // The key covers what the picture is drawn from: the output's whole
-    // saved config, the theme priority, the licence line, the organization's
-    // name, the service's themes and its rows; and the themes themselves, by
-    // their revision.
+    // The key covers what the picture is drawn from: the output's canvas and
+    // themes, the theme priority, the licence line, the organization's name,
+    // the service's themes and its rows; and the themes themselves, by their
+    // revision.
     QCryptographicHash hash(QCryptographicHash::Sha1);
     const auto add = [&hash](const std::string& text) {
         hash.addData(QByteArray::fromStdString(text));
         hash.addData(QByteArrayView("\n"));
     };
-    add(src.output.to_persist_dict().dump());
+    add(src.output.thumb_dict().dump());
     for (const auto& name : src.theme_priority) {
         add(name);
     }
