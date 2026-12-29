@@ -891,7 +891,17 @@ TEST_CASE("The sidebar's Notes tab writes the slide's speaker notes as they are 
     w.state->setProperty("sidebarTab", QStringLiteral("notes"));
     CHECK(w.visible("sideNotesPane"));
 
-    QObject* notes = w.control("sideNotes");
+    // The well's edge is the only one: the area fills it and draws none.
+    auto* notes = w.item("sideNotes");
+    const auto* well = w.item("sideNotesPane");
+    CHECK(QTest::qWaitFor([&] {
+        const QRectF at = notes->mapRectToItem(well, notes->boundingRect());
+        return at.left() == 1 && at.bottom() == well->height() - 1;
+    }));
+    for (const auto* child : notes->childItems()) {
+        CHECK_FALSE((child->inherits("QQuickRectangle") && child->isVisible()));
+    }
+
     REQUIRE(QMetaObject::invokeMethod(notes, "forceActiveFocus"));
     QObject* typing = nullptr;
     for (auto* child : notes->findChildren<QObject*>()) {

@@ -13,6 +13,8 @@ FocusScope {
     property string text
     property string placeholder
     property bool escapeClearsFocus: false
+    /// No face or edge of its own: it fills a well, which has both.
+    property bool bare: false
     readonly property bool typing: input.activeFocus
 
     signal edited(string value)
@@ -30,6 +32,7 @@ FocusScope {
     }
 
     Rectangle {
+        visible: !area.bare
         anchors.fill: parent
         radius: Style.radiusSmall
         color: input.activeFocus ? Style.fieldFaceFocus : Style.fieldFace
