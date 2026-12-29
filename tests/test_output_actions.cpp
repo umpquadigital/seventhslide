@@ -18,6 +18,7 @@
 #include <seventhslide/session/session.hpp>
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QString>
 
@@ -278,4 +279,31 @@ TEST_CASE("Output actions that cannot be saved change nothing, say why, and stop
     CHECK(t.show.mixer()->mixer().strip(audio::StripKind::Stack, "main").muted);
     CHECK(t.session.message() == "Please stand");
     CHECK(t.session.find_stack("main")->program.service_item_id() == t.id(1));
+}
+
+TEST_CASE("An item goes live soon while another connection is writing, its output action refused",
+          "[app][actions][outputs]")
+{
+    Show t;
+    const QSignalSpy errors(&t.show, &seventhslide::app::ShowConsole::errorOccurred);
+    t.give(1, {OutputAction{OutputWork::HideStack, "main", t.stage}, model::MessageAction{"Please stand"}});
+    auto& db = *t.open_library().database();
+    auto sync = seventhslide::db::Database::open_file(db.path());
+    sync.exec("BEGIN IMMEDIATE");
+    QElapsedTimer clock;
+    clock.start();
+    REQUIRE(t.show.live()->selectServiceItem(1));
+    CHECK(clock.elapsed() < seventhslide::db::k_busy_timeout_ms / 2);
+    CHECK(t.session.find_stack("main")->program.service_item_id() == t.id(1));
+    CHECK(t.session.message() == "Please stand");
+    CHECK(errors.size() == 1);
+    CHECK(t.off(t.stage).empty());
+    // A save by hand waits as long as it did.
+    CHECK(db.query_int("PRAGMA busy_timeout") == seventhslide::db::k_busy_timeout_ms);
+
+    sync.exec("ROLLBACK");
+    REQUIRE(t.show.live()->selectServiceItem(2));
+    REQUIRE(t.show.live()->selectServiceItem(1));
+    CHECK(t.off(t.stage) == Ids{"main"});
+    CHECK(errors.size() == 1);
 }
