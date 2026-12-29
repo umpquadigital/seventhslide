@@ -73,6 +73,7 @@ WorldState in_step()
         n.holds = true;
         n.live = true;
         n.joined = true;
+        n.words = "Up to date.";
         n.applied = {{"m0", 2}, {"m1", 1}};
         for (const auto* path : {"changes/m0/1", "changes/m0/2", "changes/m1/1", "members/m0/1", "members/m1/1",
                                  "members/m2/1", "log/m0/1", "admin_keys/ab12"}) {
@@ -87,7 +88,7 @@ WorldState in_step()
         life.hello = "hello-" + name;
         life.machines = {machine};
         s.lives.push_back(life);
-        s.listed[machine] = {false, seventhslide::sync::k_all_files};
+        s.listed[machine] = {false, seventhslide::sync::k_all_files, true};
     }
     return s;
 }
@@ -194,13 +195,16 @@ TEST_CASE("A world's script is the seed's alone", "[world]")
             kinds.insert(e.kind);
             CHECK(std::set<int>{0, 30, 200, 1000}.contains(e.gap_ms));
             CHECK_FALSE(e.wait);
-            if (e.kind == EventKind::Fault && e.fault == FaultKind::LandedThenFails) {
+            const auto stops = [](const Event& one) {
+                return one.kind == EventKind::Fault
+                       && (one.fault == FaultKind::LandedThenFails || one.fault == FaultKind::StopsAtCall);
+            };
+            if (stops(e)) {
                 // The process stopped: the next event starts it again.
                 REQUIRE(i + 1 < s.events.size());
                 CHECK(s.events[i + 1].kind == EventKind::Restart);
                 CHECK(s.events[i + 1].target == -1);
-            } else if (i == 0 || s.events[i - 1].kind != EventKind::Fault
-                       || s.events[i - 1].fault != FaultKind::LandedThenFails) {
+            } else if (i == 0 || !stops(s.events[i - 1])) {
                 CHECK(e.target >= 0);
             }
             if (e.kind == EventKind::Fault) {
@@ -211,7 +215,7 @@ TEST_CASE("A world's script is the seed's alone", "[world]")
             }
         }
     }
-    CHECK(kinds.size() == 14);
+    CHECK(kinds.size() == 17);
 
     WorldConfig calm;
     calm.nodes = 4;
@@ -247,6 +251,33 @@ TEST_CASE("The judge finds each cause", "[world]")
         s = in_step();
         s.nodes[1].store.files["log/m0/1"] = false;
         CHECK(finds(judge(s), Cause::StoresDiffer, "node1", "log/m0/1"));
+        // But for a change file it had applied, or a locked admin key, damaged on its
+        // disk since.
+        for (const auto* path : {"admin_keys/ab12", "changes/m0/2"}) {
+            s = in_step();
+            s.nodes[1].store.files[path] = false;
+            CHECK(finds(judge(s), Cause::StoresDiffer, "node1", path));
+            seventhslide::test::Touched damaged;
+            damaged.path = path;
+            damaged.fault = Fault::Damaged;
+            s.lives[1].touched.push_back(damaged);
+            if (path == std::string_view("admin_keys/ab12")) {
+                // The admin's work there is to say so.
+                CHECK(finds(judge(s), Cause::StoresDiffer, "node1", path));
+                s.nodes[1].store.says_key_damaged = true;
+                // And another is to have it whole.
+                auto alone = s;
+                for (auto& n : alone.nodes) {
+                    if (n.name != "node1") {
+                        n.store.files.erase(path);
+                    }
+                }
+                CHECK(finds(judge(alone), Cause::StoresDiffer, "node1", path));
+            }
+            CHECK(judge(s).empty());
+        }
+        s.nodes[1].applied["m0"] = 1;
+        CHECK(finds(judge(s), Cause::StoresDiffer, "node1", "changes/m0/2"));
         // A removed computer's files past what it keeps are not judged.
         s = in_step();
         s.nodes[0].store.files["changes/m1/2"] = true;
@@ -258,7 +289,7 @@ TEST_CASE("The judge finds each cause", "[world]")
         s = in_step();
         s.nodes[0].store.files["snapshot_index/m9/3"] = true;
         s.nodes[0].store.files["log/m9/1"] = true;
-        s.listed["m9"] = {false, seventhslide::sync::k_all_files};
+        s.listed["m9"] = {false, seventhslide::sync::k_all_files, true};
         CHECK(finds(judge(s), Cause::StoresDiffer, "node1", "snapshot_index/m9/3"));
         CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "log/m9/1"));
         s.listed["m9"].removed = true;
@@ -268,9 +299,15 @@ TEST_CASE("The judge finds each cause", "[world]")
         CHECK(finds(judge(s), Cause::StoresDiffer, "node1", "log/m9/1"));
         CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node1", "snapshot_index/m9/3"));
     }
-    SECTION("what a computer with a snapshot as good does without")
+    SECTION("what a viewer, and a computer with a snapshot as good, does without")
     {
         auto s = in_step();
+        s.nodes[2].store.files.erase("admin_keys/ab12");
+        CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "admin_keys/ab12"));
+        s.listed["m2"].editor = false;
+        INFO(said(judge(s)));
+        CHECK(judge(s).empty());
+        s = in_step();
         s.nodes[0].store.files["snapshot_index/m1/3"] = true;
         s.nodes[0].store.snapshot_files["snapshot_index/m1/3"] = {{"m0", 2}, {"m1", 1}};
         for (const int i : {1, 2}) {
@@ -294,6 +331,68 @@ TEST_CASE("The judge finds each cause", "[world]")
         CHECK_FALSE(finds(judge(s), Cause::StoresDiffer, "node2"));
         s.listed["m0"].removed = true;
         CHECK(finds(judge(s), Cause::StoresDiffer, "node2", "snapshot_index/m1/3"));
+    }
+    SECTION("what an editor held is not held by all")
+    {
+        auto s = in_step();
+        s.kept = {{"m0", 2}, {"m1", 1}};
+        s.songs = {{"song", {"edit 4 of node1", {"m1"}, "Edit 4"}}};
+        for (auto& n : s.nodes) {
+            n.songs = {{"song", "Edit 4"}};
+        }
+        INFO(said(judge(s)));
+        CHECK(judge(s).empty());
+        s.nodes[2].songs.clear();
+        CHECK(finds(judge(s), Cause::Lost, "node2", "edit 4 of node1"));
+        s.nodes[2].songs = {{"song", "Edit 3"}};
+        CHECK(finds(judge(s), Cause::Lost, "node2", "edit 4 of node1"));
+        s.songs["song"].title.clear();  // it may not have been sent
+        CHECK(judge(s).empty());
+        s.nodes[2].songs = {{"song", "Edit 4"}};
+        // Lost by all alike: nothing differs, and it is found all the same.
+        s.kept["m1"] = 2;
+        for (const auto* node : {"founder", "node1", "node2"}) {
+            CHECK(finds(judge(s), Cause::Lost, node, "m1"));
+            CHECK_FALSE(finds(judge(s), Cause::AppliedDiffer, node));
+        }
+        // But not what the founder's list says does not count.
+        s.listed["m1"].files_kept = 1;
+        CHECK_FALSE(finds(judge(s), Cause::Lost, "node2"));
+    }
+    SECTION("a computer that waits, or says nothing of it, or never comes to rest")
+    {
+        auto s = in_step();
+        s.nodes[1].words = "Waiting for 4 media file(s).";
+        s.nodes[1].missing = {"images/a.png"};
+        CHECK(judge(s).empty());
+        s.nodes[2].media = {"images/a.png"};
+        CHECK(finds(judge(s), Cause::Waits, "node1", "images/a.png"));
+        s.nodes[1].words = "Waiting for the other computers.";
+        CHECK(finds(judge(s), Cause::Waits, "node1"));
+        s = in_step();
+        s.silent["node2"] = "Up to date.";
+        CHECK(finds(judge(s), Cause::Waits, "node2", "said nothing"));
+        s = in_step();
+        s.never_still["founder"] = "a sync every look";
+        CHECK(finds(judge(s), Cause::NeverStill, "founder"));
+    }
+    SECTION("a signage machine with another list, or more than the list")
+    {
+        auto s = in_step();
+        for (auto& n : s.nodes) {
+            n.store.entries = {{"one", "m0/1"}, {"two", "m2/1"}};
+        }
+        auto& sign = s.nodes[2];
+        sign.list_only = true;
+        sign.joined = false;
+        std::erase_if(sign.store.files, [](const auto& file) { return !file.first.starts_with("members/"); });
+        INFO(said(judge(s)));
+        CHECK(judge(s).empty());
+        sign.more_than_the_list = true;
+        CHECK(finds(judge(s), Cause::ListWrong, "node2", "more than the list"));
+        sign.more_than_the_list = false;
+        sign.store.entries.erase("two");
+        CHECK(finds(judge(s), Cause::ListWrong, "node2", "another list"));
     }
     SECTION("change files every store let go of, applied by none of its snapshots")
     {
@@ -392,6 +491,49 @@ TEST_CASE("The judge finds each cause", "[world]")
         }
         INFO(said(judge(s)));
         CHECK(finds(judge(s), Cause::FounderListUnreadable, "founder"));
+        CHECK_FALSE(judge(s).front().explained);
+        // Its disk lost an entry: explained once no other computer has it whole.
+        seventhslide::test::Touched lost;
+        lost.path = "members/m0/9";
+        lost.fault = Fault::Damaged;
+        s.lives[0].touched.push_back(lost);
+        s.nodes[0].store.unreadable = s.list_unreadable;
+        CHECK(judge(s).front().explained);
+        s.nodes[1].store.files[lost.path] = true;
+        CHECK_FALSE(judge(s).front().explained);
+        // Nor where another's cannot be read either: it may have it.
+        s.nodes[1].store.files.erase(lost.path);
+        s.nodes[1].store.unreadable = "Permission denied";
+        CHECK_FALSE(judge(s).front().explained);
+    }
+    SECTION("a computer that holds the library and is not on the founder's list")
+    {
+        auto s = in_step();
+        s.nodes[2].live = false;
+        s.nodes[2].unlisted = true;
+        CHECK(finds(judge(s), Cause::NotJoined, "node2"));
+        CHECK_FALSE(judge(s).front().explained);
+        // Its disk lost the entry it joined by.
+        seventhslide::test::Touched lost;
+        lost.path = "members/m2/1";
+        lost.fault = Fault::Damaged;
+        s.never_quiet["node2"] = "no ready connection to a live member";
+        CHECK_FALSE(judge(s).front().explained);
+        s.lives[2].touched.push_back(lost);
+        CHECK(std::ranges::all_of(judge(s), &Finding::explained));
+        s.never_quiet["node2"] = "the library";
+        CHECK_FALSE(std::ranges::all_of(judge(s), &Finding::explained));
+    }
+    SECTION("told to join again for nothing, or without a snapshot and not saying why")
+    {
+        auto s = in_step();
+        s.told_wrongly["node1"] = "put back";
+        CHECK(finds(judge(s), Cause::Waits, "node1", "told to join again"));
+        s = in_step();
+        s.nodes[0].words = "Waiting for 1 media file(s).";
+        CHECK(judge(s).empty());
+        s.nodes[0].snapshot_problem = "No snapshot could be written.";
+        CHECK(finds(judge(s), Cause::Waits, "founder", "no snapshot"));
     }
     SECTION("a connection closed on a store's error")
     {
@@ -428,6 +570,28 @@ TEST_CASE("The judge finds each cause", "[world]")
         s = in_step();
         s.lives[1].refusals.push_back({at(100), "change/m9/1", "hello-founder"});
         CHECK(judge(s).empty());
+        // The log of one that is a viewer now is refused by right, its changes
+        // from before are not.
+        s = in_step();
+        s.lives[1].refusals.push_back({at(100), "log/m0/1", "hello-founder"});
+        CHECK(finds(judge(s), Cause::RefusedHonest, "node1", "log/m0/1"));
+        s.listed["m0"].editor = false;
+        CHECK_FALSE(finds(judge(s), Cause::RefusedHonest, "node1"));
+        s.lives[1].refusals.push_back({at(100), "change/m0/2", "hello-founder"});
+        CHECK(finds(judge(s), Cause::RefusedHonest, "node1", "changes/m0/2"));
+        // What one made an editor on the way wrote may come before the list that says so,
+        // but is refused for nothing else.
+        s = in_step();
+        s.made_editors.insert("m0");
+        s.lives[1].refusals.push_back({at(100), "log/m0/1", "hello-founder",
+                                       "A shared log entry was refused: it is from a computer that may not write to "
+                                       "this library."});
+        s.lives[1].refusals.push_back({at(100), "snapshot/m0/3", "hello-founder",
+                                       "A sync snapshot was refused: it is from a computer that may not write "
+                                       "snapshots of this library."});
+        CHECK(judge(s).empty());
+        s.lives[1].refusals.front().why = "A shared log entry was refused: it belongs to another library.";
+        CHECK(finds(judge(s), Cause::RefusedHonest, "node1", "log/m0/1"));
         // Every other refusal (not yet, out of order) is counted, not judged.
         s = in_step();
         s.lives[1].refused = 4;
@@ -455,7 +619,7 @@ TEST_CASE("The judge finds each cause", "[world]")
         life.machines = {"m3"};
         s.lives.push_back(life);
         // Its leave never reached the founder's list: said, not judged.
-        s.listed["m3"] = {false, seventhslide::sync::k_all_files};
+        s.listed["m3"] = {false, seventhslide::sync::k_all_files, true};
         s.nodes.back().leaves_lost = {"m3"};
         CHECK(judge(s).empty());
         CHECK(std::ranges::any_of(notes(s), [](const std::string& n) {
@@ -872,10 +1036,22 @@ TEST_CASE("Worlds of computers, seeded", "[.world]")
     std::vector<SeedResult> results;
     for (int k = 0; k < seeds; ++k) {
         const auto seed = first + static_cast<unsigned>(k);
-        World world(script_of(seed));
+        const auto script = script_of(seed);
+        World world(script);
         auto result = world.run();
         std::cout << "seed " << seed << ": " << result.counted().size() << " finding(s), "
-                  << result.took.count() << " ms\n";
+                  << result.took.count() << " ms" << (result.not_judged ? ", NOT JUDGED" : "")
+                  << (script.signage ? ", with a signage machine;" : ";");
+        for (const auto& [kind, times] : result.done) {
+            std::cout << " " << kind << " " << times;
+        }
+        std::cout << "\n";
+        // What a seed that CI runs is there for (tests/CMakeLists.txt).
+        for (const auto& kind : qEnvironmentVariable("SEVENTHSLIDE_WORLD_NEEDS").split(',', Qt::SkipEmptyParts)) {
+            INFO("seed " << seed << ": " << kind.toStdString());
+            CHECK(result.done[kind.toStdString()] > 0);
+            CHECK_FALSE(result.not_judged);
+        }
         if (!result.trace.empty()) {
             std::cout << result.trace << "\n";
         }

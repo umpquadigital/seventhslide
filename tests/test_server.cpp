@@ -17,7 +17,9 @@
 #include <seventhslide/server/server.hpp>
 #include <seventhslide/server/settings_edit.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
+#include <seventhslide/sync/member_list.hpp>
 #include <seventhslide/sync/signed_file.hpp>
+#include <seventhslide/sync/sync_store.hpp>
 #include <seventhslide/util/file_lock.hpp>
 #include <seventhslide/link/discovery.hpp>
 #include <seventhslide/link/frames.hpp>
@@ -50,8 +52,10 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1605,20 +1609,33 @@ TEST_CASE("A server that died leaves no lock behind", "[server]")
 }
 #endif
 
-TEST_CASE("The program runs as a server with no window system to be had", "[server]")
-{
-#ifndef SEVENTHSLIDE_APP_PROGRAM
-    SKIP("The program is not built here");
-#else
+#ifdef SEVENTHSLIDE_APP_PROGRAM
+namespace {
+
+/// The program itself run as a server, in a data folder of its own, and its commands.
+struct ServerProgram {
     seventhslide::test::TempDir dir;
-    const auto data = dir.path / "server";
-    const QString program = QStringLiteral(SEVENTHSLIDE_APP_PROGRAM);
-    // Nothing graphical can start: a QGuiApplication would stop the program.
-    auto env = QProcessEnvironment::systemEnvironment();
-    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("no-such-platform"));
-    env.remove(QStringLiteral("DISPLAY"));
-    env.remove(QStringLiteral("WAYLAND_DISPLAY"));
-    const auto command = [&](QStringList args, const QByteArray& input = {}) {
+    std::filesystem::path data{dir.path / "server"};
+    QString program = QStringLiteral(SEVENTHSLIDE_APP_PROGRAM);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QProcess server;
+
+    ServerProgram()
+    {
+        // Nothing graphical can start: a QGuiApplication would stop the program.
+        env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("no-such-platform"));
+        env.remove(QStringLiteral("DISPLAY"));
+        env.remove(QStringLiteral("WAYLAND_DISPLAY"));
+        server.setProcessEnvironment(env);
+    }
+    ~ServerProgram()
+    {
+        server.kill();
+        server.waitForFinished();
+    }
+
+    std::pair<int, std::string> command(QStringList args, const QByteArray& input = {})
+    {
         QProcess p;
         p.setProcessEnvironment(env);
         args.prepend(QStringLiteral("--server"));
@@ -1637,32 +1654,48 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
             p.waitForFinished(20);
         }
         REQUIRE(p.state() == QProcess::NotRunning);
-        return std::pair{p.exitCode(), p.readAllStandardOutput().toStdString()
-                                           + p.readAllStandardError().toStdString()};
-    };
-
-    QProcess server;
-    server.setProcessEnvironment(env);
-    server.start(program, {QStringLiteral("--server"), QStringLiteral("--data"),
-                           QString::fromStdString(data.string()), QStringLiteral("--port"),
-                           QStringLiteral("0"), QStringLiteral("--address"), QStringLiteral("127.0.0.1"),
-                           QStringLiteral("--name"), QStringLiteral("Process server"),
-                           QStringLiteral("--no-discovery")});
-    REQUIRE(server.waitForStarted());
-    json status;
-    QElapsedTimer started;
-    started.start();
-    while (started.elapsed() < 20000) {
-        const auto [code, out] = command({QStringLiteral("status"), QStringLiteral("--json")});
-        if (code == 0) {
-            status = json::parse(out);
-            break;
-        }
-        REQUIRE(server.state() == QProcess::Running);
-        QThread::msleep(100);
+        return {p.exitCode(), p.readAllStandardOutput().toStdString() + p.readAllStandardError().toStdString()};
     }
-    INFO(server.readAllStandardError().toStdString());
-    REQUIRE(status.is_object());
+
+    /// Started on ``port`` (0 for any), and its status once it answers.
+    json start(quint16 port)
+    {
+        server.start(program, {QStringLiteral("--server"), QStringLiteral("--data"),
+                               QString::fromStdString(data.string()), QStringLiteral("--port"),
+                               QString::number(port), QStringLiteral("--address"), QStringLiteral("127.0.0.1"),
+                               QStringLiteral("--name"), QStringLiteral("Process server"),
+                               QStringLiteral("--no-discovery")});
+        REQUIRE(server.waitForStarted());
+        QElapsedTimer started;
+        started.start();
+        while (started.elapsed() < 20000) {
+            const auto [code, out] = command({QStringLiteral("status"), QStringLiteral("--json")});
+            if (code == 0) {
+                return json::parse(out);
+            }
+            REQUIRE(server.state() == QProcess::Running);
+            QThread::msleep(100);
+        }
+        FAIL("The server did not answer: " << server.readAllStandardError().toStdString());
+        return {};
+    }
+};
+
+}  // namespace
+#endif
+
+TEST_CASE("The program runs as a server with no window system to be had", "[server]")
+{
+#ifndef SEVENTHSLIDE_APP_PROGRAM
+    SKIP("The program is not built here");
+#else
+    ServerProgram program;
+    auto& server = program.server;
+    const auto& data = program.data;
+    const auto command = [&](QStringList args, const QByteArray& input = {}) {
+        return program.command(std::move(args), input);
+    };
+    const auto status = program.start(0);
     CHECK(status["server"]["name"] == "Process server");
     CHECK(status["libraries"].empty());
 
@@ -1749,6 +1782,169 @@ TEST_CASE("The program runs as a server with no window system to be had", "[serv
     CHECK(server.exitStatus() == QProcess::NormalExit);
     CHECK(server.exitCode() == 0);
     CHECK_THAT(server.readAllStandardError().toStdString(), ContainsSubstring("The server stopped."));
+#endif
+}
+
+TEST_CASE("A server killed at any moment comes back with all it had, and syncs on", "[server]")
+{
+#if defined(_WIN32) || !defined(SEVENTHSLIDE_APP_PROGRAM)
+    SKIP("Killed as Linux and macOS do it, where the program is built");
+#else
+    // More by hand: SEVENTHSLIDE_SERVER_KILLS=200, and another SEVENTHSLIDE_SEED.
+    bool given = false;
+    int kills = qEnvironmentVariableIntValue("SEVENTHSLIDE_SERVER_KILLS", &given);
+    kills = given ? kills : 8;
+    const int seed = qEnvironmentVariableIntValue("SEVENTHSLIDE_SEED");
+    CAPTURE(seed);
+    std::mt19937 rng(static_cast<unsigned>(seed));
+    const auto below = [&rng](unsigned n) { return static_cast<int>(rng() % n); };
+
+    ServerProgram server;
+    const auto port = server.start(0)["server"]["port"].get<quint16>();
+    Computer church{"church", "Church PC"};
+    Computer laptop{"laptop", "Laptop"};  // it knows the server alone
+    const auto founded = put_online(church);
+    // Its profile names song 99, which is none: with many kills one gets that number.
+    church.db.exec("UPDATE style_profiles SET data = '{}'");
+    REQUIRE(server.command({QStringLiteral("join")},
+                           QByteArray::fromStdString(invite_to_reach(church, founded.admin) + "\n")).first == 0);
+    const auto database = seventhslide::library::database_file(server.data / "libraries" / church.uid);
+
+    std::vector<std::string> songs;
+    std::map<std::string, std::string> pictures;
+    const auto add_song = [&](Database& db, const std::string& by) {
+        songs.push_back("Song " + std::to_string(songs.size()) + " of " + by);
+        db.exec("INSERT INTO songs (title, lyrics) VALUES ('" + songs.back() + "', 'x')");
+    };
+    std::string machine;  // the server's
+    std::optional<seventhslide::crypto::PublicKey> key;
+    // What it writes before it knows that is not kept.
+    const auto knows_it_edits = [&] {
+        try {
+            seventhslide::sync::FolderStore store(
+                seventhslide::library::sync_root(server.data / "libraries" / church.uid));
+            return seventhslide::sync::read_members(store, church.uid).may_write(machine);
+        } catch (const std::exception&) {
+            return false;
+        }
+    };
+    const auto turn = [&] {
+        if (church.link.peers().empty()) {
+            church.link.connect_to("127.0.0.1", port, std::nullopt);
+        }
+        run_events_for(20);
+        church.sync_after(5);
+        if (!key) {
+            const auto list = church.list();
+            for (const auto& [id, member] : list.members) {
+                if (id != church.me.machine) {
+                    machine = id;
+                    key = *list.key_of(id);
+                }
+            }
+            if (key) {
+                // An editor, whose own files and snapshots are cut short too.
+                church.members().set_role(machine, Role::Editor, founded.admin);
+                church.changed();
+                join_through(laptop, church.uid, church.members().invite(Role::Editor, k_expires, founded.admin),
+                             *key, port);
+                church.changed();
+            }
+            return;
+        }
+        if (laptop.link.peers().empty()) {
+            laptop.link.connect_to("127.0.0.1", port, *key, {{church.uid, laptop.join_entry()}});
+        }
+        laptop.sync_after(5);
+    };
+
+    const auto server_wrote = [&songs] {
+        return std::ranges::any_of(songs, [](const auto& song) { return song.ends_with("the server"); });
+    };
+    // On a slow machine it knows only after more of them that it edits.
+    for (int i = 0; i < kills || (!given && !server_wrote() && i < 10 * kills); ++i) {
+        CAPTURE(i);
+        QElapsedTimer timer;
+        timer.start();
+        const int life = seventhslide::test::scaled(below(1500));
+        while (timer.elapsed() < life) {
+            if (below(3) == 0) {
+                add_song(church.db, "the church");
+            }
+            if (below(12) == 0) {
+                const auto name = "k" + std::to_string(pictures.size()) + ".png";
+                church.db.exec("INSERT INTO image_files (filename, display_name) VALUES ('" + name + "', 'x')");
+                church.put_file("images/" + name, std::string(400'000 + pictures.size(), 'p'));
+                pictures[name] = church.file("images/" + name);
+            }
+            if (laptop.last.arrived && below(3) == 0) {
+                add_song(laptop.db, "the laptop");
+            }
+            turn();
+        }
+        // It died by nothing but this, and what it had is a library still.
+        REQUIRE(server.server.state() == QProcess::Running);
+        QProcess sends;
+        if (i % 2 == 1 && std::filesystem::exists(database) && knows_it_edits()) {
+            {
+                auto db = Database::open_file(database);
+                if (seventhslide::db::library_uid(db) == church.uid) {
+                    add_song(db, "the server");
+                }
+            }
+            sends.setProcessEnvironment(server.env);
+            sends.start(server.program, {QStringLiteral("--server"), QStringLiteral("sync"), QStringLiteral("--data"),
+                                         QString::fromStdString(server.data.string())});
+            run_events_for(below(300));
+        }
+        server.server.kill();
+        REQUIRE(server.server.waitForFinished());
+        sends.waitForFinished();
+        INFO(server.server.readAllStandardError().toStdString());
+        server.start(port);
+    }
+
+    const auto holds_all = [&](Database& db) {
+        return db.query_int64("SELECT COUNT(*) FROM songs WHERE title LIKE 'Song % of the %'", -1)
+                   == static_cast<std::int64_t>(songs.size())
+               && db.query_int64("SELECT COUNT(*) FROM image_files WHERE filename LIKE 'k%'", -1)
+                      == static_cast<std::int64_t>(pictures.size());
+    };
+    const auto media = server.data / "libraries" / church.uid / "media" / "images";
+    REQUIRE(seventhslide::test::wait_until(
+        [&] {
+            turn();
+            if (!std::filesystem::exists(database) || !laptop.last.arrived || !holds_all(church.db)
+                || !holds_all(laptop.db)) {
+                return false;
+            }
+            auto db = Database::open_file(database);
+            return holds_all(db) && std::ranges::all_of(pictures, [&](const auto& picture) {
+                       return std::filesystem::exists(media / picture.first);
+                   });
+        },
+        seventhslide::test::scaled(60000)));
+    INFO("church closed: " << why(church));
+    auto db = Database::open_file(database);
+    for (auto* other : {&laptop.db, &db}) {
+        for (const auto& song : songs) {
+            INFO(song);
+            CHECK(other->query_int64("SELECT COUNT(*) FROM songs WHERE title = '" + song + "'", -1) == 1);
+        }
+        seventhslide::test::check_same_records(church.db, *other);
+    }
+    // It had written itself, too, before one of the kills.
+    CHECK((given || server_wrote()));
+    for (const auto& [name, bytes] : pictures) {
+        INFO(name);
+        CHECK(file_bytes(media / name) == bytes);
+    }
+    const auto [code, out] = server.command({QStringLiteral("status"), QStringLiteral("--json")});
+    REQUIRE(code == 0);
+    const auto lib = json::parse(out)["libraries"][0];
+    INFO(lib.dump(1));
+    CHECK(lib["standing"] == "member");
+    CHECK(lib["problem"] == "");
 #endif
 }
 

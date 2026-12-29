@@ -168,7 +168,8 @@ There is one test program per layer: `seventhslide_tests_core`, `_media`,
 `_app`, `_remote`, `_remote_app`, `_sync`, `_ui` and `_syncapp`. The core,
 media, remote and sync programs don't link app code, so tests of app code go
 in one of the others. On macOS, `_syphon` tests Syphon destinations with a
-client of its own.
+client of its own. `seventhslide_tests_sync_days` (Linux) runs weeks of
+syncing in a minute and is on its own because it moves its program's clock.
 
 Run everything with `ctest`, or one program with its label, for example
 `ctest -L sync`. Plain `ctest` also runs the seeded sync worlds (label
@@ -206,12 +207,17 @@ Hidden tests only run when named: `bin/<program> "[.tag]"`. The `[.bench]` and
 | `[.sync_memory]` | `seventhslide_bench_sync_memory`                                  | Memory used by joining and catching up      |
 | `[.sync_make]`   | `seventhslide_bench_sync_memory`                                  | Creates the library the sync timings use    |
 | `[.sync_time]`   | `seventhslide_bench_sync_memory`                                  | Sync timings for a church-sized library     |
+| `[.sync_waits]`  | `seventhslide_bench_sync_memory`                                  | How long a save waits for a sync            |
+| `[.sync_quit]`   | `seventhslide_bench_sync_memory`                                  | Quitting at any moment of a first share     |
+| `[.sync_share]`  | `seventhslide_bench_sync_memory`                                  | A first share alone, and what it takes      |
+| `[.sync_log]`    | `seventhslide_bench_sync_memory`                                  | A join to a library with a long shared log  |
 | `[.audit]`       | `seventhslide_tests_core`, `_media`                               | Checks every look's fit, slide by slide     |
 | `[.remote_web]`  | `seventhslide_tests_remote_app`                                   | The library the browser tests run against   |
 | `[.fuzz]`        | `seventhslide_tests_sync`                                         | Many random edits on several computers      |
 | `[.order]`       | `seventhslide_tests_sync`                                         | The same change files in any order          |
 | `[.world]`       | `seventhslide_tests_sync`                                         | Computers syncing over real connections     |
 | `[.faults]`      | `seventhslide_tests_sync`                                         | Every store call failed once                |
+| `[.real_library]` | `seventhslide_tests_sync`                                       | A copy of the library in `SEVENTHSLIDE_LIBRARY`, synced and compared |
 | `[.measure]`     | `seventhslide_tests_sync`                                         | The first sync of a large library           |
 | `[.pi]`          | `seventhslide_tests_sync`                                         | A server's workload with many libraries     |
 | `[.scanners]`    | `seventhslide_tests_sync`                                         | The cost of a flood of connections          |

@@ -113,7 +113,8 @@ inline void check_same_records(db::Database& a, db::Database& b)
         CHECK(keys == others);
         for (const auto& key : keys) {
             INFO(key);
-            CHECK(db::read_record(a, table, key) == db::read_record(b, table, key));
+            CHECK(db::read_record(a, table, key).value_or(nullptr).dump()
+                  == db::read_record(b, table, key).value_or(nullptr).dump());
         }
     }
 }

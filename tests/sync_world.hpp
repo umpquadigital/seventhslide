@@ -4,7 +4,9 @@
 // ``SyncNode`` in this process on loopback (node_test_helpers.hpp), meeting
 // events and failures a seed draws (``make_script``): edits, joins, leaves,
 // removals, restarts, dropped connections, pauses, stores failing as a disk
-// can (fault_store.hpp), clocks jumping. Then every failure is healed, the
+// can (fault_store.hpp), clocks jumping, roles changed, an older copy of a
+// library folder put back, computers split in two groups. A signage machine
+// is beside them in some. Then every failure is healed, the
 // computers settle in rounds, and what they end with is judged (``judge``),
 // each finding classed by the rounds it was seen in (``classify``).
 //
@@ -87,6 +89,14 @@ enum class EventKind : std::uint8_t {
     Heal,
     ClockJump,
     SyncNow,
+    /// The founder makes an editor a viewer, or a viewer an editor.
+    Role,
+    /// A computer's library folder as it was when it was last started again
+    /// is put back, or the database alone.
+    PutBack,
+    /// Every connection between two groups of computers is closed, and closed
+    /// again as soon as it is ready.
+    Split,
 };
 
 /// The faults a Fault event puts on one computer's stores.
@@ -114,6 +124,9 @@ enum class FaultKind : std::uint8_t {
     /// stops: the computer is started again as soon as one has, and the
     /// Restart that is the next event is of it (``Event::target`` -1).
     LandedThenFails,
+    /// From one call of its library's thread on every one fails, wherever its
+    /// sync is by then: started again as for ``LandedThenFails``.
+    StopsAtCall,
 };
 
 struct Event {
@@ -130,8 +143,11 @@ struct Event {
     /// Of a chance fault, in hundredths.
     int chance = 100;
     int slow_ms = 0;
+    /// Of ``StopsAtCall``, how many calls come first.
+    int calls = 0;
     /// Of a Drop, which connection; of a ClockJump, 0 for the link's
-    /// unanswered time and 1 for the join's wait.
+    /// unanswered time and 1 for the join's wait; of a join, a viewer's when
+    /// it leaves 1 by 3; of a PutBack, the database alone when odd.
     int other = 0;
     /// Wait until it has taken: a join until it has joined, anything else
     /// until the world is quiet. Scripts written by hand use it; random ones
@@ -147,6 +163,8 @@ struct Script {
     unsigned seed = 0;
     WorldConfig config;
     int nodes = 3;
+    /// A signage machine besides, on the list from the start.
+    bool signage = false;
     /// Every computer's libraries': how many change files before a snapshot
     /// is due, and whether old files go after every sync or never.
     std::int64_t snapshot_after = 200;
@@ -192,6 +210,8 @@ struct StoreRead {
     /// by computer, and its parts.
     std::map<std::string, std::map<std::string, std::int64_t>> snapshot_files;
     std::map<std::string, std::vector<std::string>> snapshot_parts;
+    /// Whether the locked admin key, used here, is said to be damaged.
+    bool says_key_damaged = false;
     /// Why it could not be read; empty when it could.
     std::string unreadable;
 };
@@ -203,6 +223,8 @@ struct Refusal {
     /// the computer that sent it, by its hello (``Peer::machine``).
     std::string name;
     std::string sender;
+    /// In the gate's words.
+    std::string why{};
 };
 
 /// One computer as the world read it.
@@ -218,6 +240,12 @@ struct NodeRead {
     bool joined = false;
     bool unsent = false;
     std::string problem;
+    /// What the server's status would say of the library here.
+    std::string words;
+    /// A signage machine, which is to hold the list alone; whether it has a
+    /// database or a media folder.
+    bool list_only = false;
+    bool more_than_the_list = false;
     /// The computers one of whose change files it refused, and those whose files
     /// it waits for.
     std::vector<std::string> refused;
@@ -236,6 +264,15 @@ struct NodeRead {
     /// Its library, its counter left out (every computer edits).
     std::optional<order::LibraryState> library;
     std::int64_t counter = 0;
+    /// The titles of the songs in it, by uid.
+    std::map<std::string, std::string> songs;
+    /// It holds the library, and is not on the founder's list at all.
+    bool unlisted = false;
+    /// Why it wrote no snapshot when one was due.
+    std::string snapshot_problem;
+    /// The media files whole in its folder, by path, and those it still misses.
+    std::set<std::string> media;
+    std::set<std::string> missing;
     /// What it holds of what was synced.
     seventhslide::sync::ReplicatedState state;
 };
@@ -280,6 +317,7 @@ struct WorldState {
     struct Listed {
         bool removed = false;
         std::int64_t files_kept = 0;
+        bool editor = true;
     };
     std::map<std::string, Listed> listed;
     /// Why the founder's list could not be read; empty when it could.
@@ -287,6 +325,26 @@ struct WorldState {
     /// The parts of the settle that were still true at its end, by
     /// computer; none when it settled.
     std::map<std::string, std::string> never_quiet;
+    /// By computer, how many of its change files an editor on the list held when
+    /// everything was healed.
+    std::map<std::string, std::int64_t> kept;
+    /// A song that an edit added: which edit, the machine ids of its computer, and the
+    /// title that computer gave it last, empty where that may not have been sent.
+    struct Song {
+        std::string edit;
+        std::vector<std::string> machines;
+        std::string title{};
+    };
+    /// Those that all are to hold, by uid.
+    std::map<std::string, Song> songs;
+    /// The machine ids of those made an editor on the way.
+    std::set<std::string> made_editors;
+    /// What computers did, by name, while there was nothing left to do.
+    std::map<std::string, std::string> never_still;
+    /// Those that waited for others, by name, and had no word for it.
+    std::map<std::string, std::string> silent;
+    /// Those told to join again though nothing had been done to them that calls for it.
+    std::map<std::string, std::string> told_wrongly;
     std::vector<Thrown> thrown;
 };
 
@@ -305,6 +363,14 @@ enum class Cause : std::uint8_t {
     ClosedOnStore,
     /// The founder's own member list cannot be read after the heal.
     FounderListUnreadable,
+    /// What an editor held is not held by all.
+    Lost,
+    /// It waits, or is not up to date, at the end; or waited and did not say so.
+    Waits,
+    /// It goes on syncing with nothing to do.
+    NeverStill,
+    /// A signage machine has another list, or more than it.
+    ListWrong,
 };
 
 [[nodiscard]] std::string cause_name(Cause cause);
@@ -389,6 +455,11 @@ struct SeedResult {
     std::vector<Thrown> thrown;
     /// What each event came to, in turn.
     std::vector<std::string> outcomes;
+    /// How many events of each kind were done, by ``event_name``, and how many
+    /// computers were stopped at a call of their store (``stopped``).
+    std::map<std::string, int> done;
+    /// The founder's list could not be read at the end: nobody was judged.
+    bool not_judged = false;
     /// The computers round 0 stopped waiting on before their list's retry.
     std::vector<std::string> still_waiting_on_list;
     /// The script, each event's outcome, and the logs and calls before the

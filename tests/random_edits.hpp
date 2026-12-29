@@ -302,6 +302,21 @@ public:
         }
     }
 
+    /// An image added to a random image folder, its file written to
+    /// ``media``: named as the app names one, never twice, and its bytes
+    /// decided by its name, so a name means one content.
+    void add_image(db::Database& db, const std::filesystem::path& media)
+    {
+        const auto name = uid() + ".png";
+        std::filesystem::create_directories(media / "images");
+        std::ofstream(media / "images" / name, std::ios::binary) << "image " << name;
+        db::MediaRepository files(db);
+        files.upsert_file(db::MediaKind::Image, name, "Image " + std::to_string(below(100)));
+        if (const auto folder = pick(db, "image_folders")) {
+            (void)files.add_folder_item(db::MediaKind::Image, *folder, name);
+        }
+    }
+
 private:
     /// How many kinds ``Today`` draws from, and how many more ``Wider`` does.
     static constexpr int k_today = 15;
@@ -559,21 +574,6 @@ private:
         const auto parent = pick(db, table);
         if (folder) {
             (void)tree.move(*folder, below(3) == 0 ? std::nullopt : parent);
-        }
-    }
-
-    /// An image added to a random image folder, its file written to
-    /// ``media``: named as the app names one, never twice, and its bytes
-    /// decided by its name, so a name means one content.
-    void add_image(db::Database& db, const std::filesystem::path& media)
-    {
-        const auto name = uid() + ".png";
-        std::filesystem::create_directories(media / "images");
-        std::ofstream(media / "images" / name, std::ios::binary) << "image " << name;
-        db::MediaRepository files(db);
-        files.upsert_file(db::MediaKind::Image, name, "Image " + std::to_string(below(100)));
-        if (const auto folder = pick(db, "image_folders")) {
-            (void)files.add_folder_item(db::MediaKind::Image, *folder, name);
         }
     }
 
