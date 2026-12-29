@@ -1255,7 +1255,7 @@ std::vector<scene::SceneFrame> Session::live_layers(const model::OutputConfig& o
     std::vector<scene::SceneFrame> layers;
     for (std::size_t i = 0; i < stacks_.size(); ++i) {
         const auto& stack = stacks_[i];
-        if (!model::output_enables_stack(oc.enabled_stack_ids, stack.id())) {
+        if (!model::output_enables(oc.disabled_stack_ids, stack.id())) {
             continue;
         }
         if (stack.display.frozen) {
@@ -1280,7 +1280,7 @@ scene::SceneFrame Session::present(const model::OutputConfig& oc,
     // Here, so it holds for what a freeze holds as it does for what is live,
     // as the mixer's leaving out their sound does.
     std::erase_if(layers, [&oc](const scene::SceneFrame& layer) {
-        return !model::output_enables_type(oc.disabled_content_types, model::to_string(layer.mode));
+        return !model::output_enables(oc.disabled_content_types, model::to_string(layer.mode));
     });
     const bool frozen = output_is_frozen(oc.id);
     const bool blank = output_is_blank(oc.id);

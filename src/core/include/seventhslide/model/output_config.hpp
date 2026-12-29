@@ -87,8 +87,9 @@ struct OutputConfig {
     std::vector<ThemeEntry> media_themes = {};
     std::vector<ThemeEntry> bg_themes = {};
     nlohmann::json category_defaults = nlohmann::json::object();
-    /// Empty = all stacks enabled (Looks checklist). Order is the app-wide stack list.
-    std::vector<std::string> enabled_stack_ids = {};
+    /// The stacks this output leaves out. Empty = it shows them all, one added
+    /// later too.
+    std::vector<std::string> disabled_stack_ids = {};
     /// The ``k_stack_type_keys`` this output leaves out, on whichever stack they
     /// play: they add no layer here and their sound is not carried. A
     /// theme's background is part of the song or slide it is behind, so a video

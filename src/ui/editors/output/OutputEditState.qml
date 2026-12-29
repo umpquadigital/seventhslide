@@ -67,8 +67,9 @@ QtObject {
                                       ? state.show.outputSettings.describeCanvas(
                                             state.canvasSize.width, state.canvasSize.height)
                                       : ({ preset: "", aspect: "", problem: "" })
-    property var enabledStackIds: []
-    /// The content types this output leaves out (ContentTypes' keys).
+    /// The stacks and the content types (ContentTypes' keys) this output leaves
+    /// out.
+    property var disabledStackIds: []
     property var disabledContentTypes: []
     property bool exemptBlank: false
     property bool exemptFreeze: false
@@ -117,7 +118,7 @@ QtObject {
         state.editName = d.name || ""
         state.canvasW = String(d.canvasWidth)
         state.canvasH = String(d.canvasHeight)
-        state.enabledStackIds = d.enabledStackIds || []
+        state.disabledStackIds = d.disabledStackIds || []
         state.disabledContentTypes = d.disabledContentTypes || []
         state.exemptBlank = !!d.exemptFromGlobalBlank
         state.exemptFreeze = !!d.exemptFromGlobalFreeze
@@ -141,16 +142,16 @@ QtObject {
         state.canvasH = w
     }
 
+    function toggled(list, one) {
+        return list.includes(one) ? list.filter(other => other !== one) : list.concat(one)
+    }
+
     function stackIsEnabled(id) {
-        return !state.enabledStackIds.length || state.enabledStackIds.includes(id)
+        return !state.disabledStackIds.includes(id)
     }
 
     function toggleOutputStack(id) {
-        const ids = state.show ? state.show.stacks.all.map(s => s.id) : []
-        const was = state.enabledStackIds.length ? state.enabledStackIds : ids
-        const now = was.includes(id) ? was.filter(s => s !== id) : was.concat(id)
-        // Every stack is kept as none named.
-        state.enabledStackIds = now.length === ids.length ? [] : now
+        state.disabledStackIds = state.toggled(state.disabledStackIds, id)
     }
 
     function setAudioFade(key, text) {
@@ -158,13 +159,11 @@ QtObject {
     }
 
     function contentTypeIsEnabled(key) {
-        return state.disabledContentTypes.indexOf(key) < 0
+        return !state.disabledContentTypes.includes(key)
     }
 
     function toggleContentType(key) {
-        state.disabledContentTypes = state.contentTypeIsEnabled(key)
-                                     ? state.disabledContentTypes.concat(key)
-                                     : state.disabledContentTypes.filter(k => k !== key)
+        state.disabledContentTypes = state.toggled(state.disabledContentTypes, key)
     }
 
     /// General as it is edited.
@@ -173,7 +172,7 @@ QtObject {
             name: state.editName,
             canvasWidth: state.canvasSize.width,
             canvasHeight: state.canvasSize.height,
-            enabledStackIds: state.enabledStackIds,
+            disabledStackIds: state.disabledStackIds,
             disabledContentTypes: state.disabledContentTypes,
             exemptFromGlobalBlank: state.exemptBlank,
             exemptFromGlobalFreeze: state.exemptFreeze,
@@ -187,7 +186,7 @@ QtObject {
     /// settings, however their items were ticked.
     function generalKey() {
         const form = state.generalForm()
-        for (const key of ["enabledStackIds", "disabledContentTypes"])
+        for (const key of ["disabledStackIds", "disabledContentTypes"])
             form[key] = form[key].slice().sort()
         return JSON.stringify(form)
     }

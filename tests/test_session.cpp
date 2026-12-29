@@ -879,14 +879,14 @@ TEST_CASE("Session gives the stacks named a Preview, and takes it from the rest"
     CHECK(session.preview_stack_ids().empty());
 }
 
-TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]")
+TEST_CASE("Session output disabled_stack_ids leaves those stacks out", "[session][stacks]")
 {
     Session session(g_measurer);
 
     const auto added = add_stack(session, "Lobby", "info", /*behind_main=*/true);
 
-    const OutputConfig sanctuary{.name = "Sanctuary", .enabled_stack_ids = {main_id}};
-    const OutputConfig foyer{.name = "Foyer", .enabled_stack_ids = {added.id}};
+    const OutputConfig sanctuary{.name = "Sanctuary", .disabled_stack_ids = {added.id}};
+    const OutputConfig foyer{.name = "Foyer", .disabled_stack_ids = {main_id}};
     session.set_outputs({sanctuary, foyer});
 
     session.play_song(one_line_song(), main_id);
@@ -901,6 +901,30 @@ TEST_CASE("Session output enabled_stack_ids selects layers", "[session][stacks]"
     REQUIRE(frames[1].output_name == "Foyer");
     REQUIRE(frames[1].mode == seventhslide::scene::SceneMode::Image);
     REQUIRE(frames[1].stacked_below.empty());
+}
+
+TEST_CASE("An output with every stack off shows what it does with nothing live, until a stack is added",
+          "[session][stacks]")
+{
+    Session session(g_measurer);
+    const auto titles = add_stack(session, "Titles", "titles");
+    session.set_outputs({{.id = "off", .name = "Off", .disabled_stack_ids = {main_id, titles.id}},
+                         {.id = "on", .name = "On"}});
+    const auto idle = session.scene_frames().at(0);
+    CHECK(idle.background.type == seventhslide::layout::BackgroundType::Transparent);
+
+    session.play_media({ContentKind::Image, {{"filename", "loop.jpg"}}}, main_id);
+    session.play_song(one_line_song(), titles.id);
+    auto frames = session.scene_frames();
+    REQUIRE(frames.size() == 2);
+    CHECK(frames[0] == idle);
+    CHECK(frames[1].mode == seventhslide::scene::SceneMode::Song);
+    CHECK(frames[1].stacked_below.size() == 1);
+
+    // Not a stack anyone has turned off there.
+    const auto later = add_stack(session, "Later", "info");
+    session.play_song(one_line_song(), later.id);
+    CHECK(session.scene_frames().at(0).stack_id == later.id);
 }
 
 TEST_CASE("Session output disabled_content_types leaves those layers out", "[session][stacks]")

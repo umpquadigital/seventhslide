@@ -8,6 +8,8 @@
 #include "facade_all.hpp"
 #include "ui_test_helpers.hpp"
 
+#include <seventhslide/model/stack.hpp>
+
 #include <QKeySequence>
 #include <QList>
 #include <QQuickItem>
@@ -18,6 +20,8 @@
 #include <QTest>
 #include <QVariant>
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -200,7 +204,7 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     REQUIRE_FALSE(facade.library_show().outputSettings()
                       ->updateOutputSettings(
                           first_output_id(facade),
-                          {{QStringLiteral("enabledStackIds"), QStringList{QStringLiteral("main"), lobby}},
+                          {{QStringLiteral("disabledStackIds"), QStringList{titles}},
                            {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
                       .contains(QStringLiteral("error")));
     OperatorUi ui(facade);
@@ -231,11 +235,11 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
 
     call(tab.state, "saveGeneral");
     CHECK(disabled() == std::vector<std::string>{"image"});
-    CHECK(facade.library_show().session().outputs().front().enabled_stack_ids
-          == std::vector<std::string>{lobby.toStdString(), titles.toStdString()});
+    CHECK(facade.library_show().session().outputs().front().disabled_stack_ids == std::vector<std::string>{"main"});
 
     // Opened again as it was left, and the last one switched back on.
     tab.open();
+    CHECK_FALSE(on("Main"));
     CHECK_FALSE(on("Images"));
     tab.click_toggle("Images");
     CHECK(on("Images"));
@@ -243,6 +247,46 @@ TEST_CASE("An output's General tab changes the stacks and content types the outp
     CHECK(disabled().empty());
     tab.open();
     CHECK(on("Images"));
+}
+
+TEST_CASE("An output's General tab turns every stack and content type off, and keeps them so",
+          "[ui][output-edit][general]")
+{
+    InOwnFolder<LibrariesFacade> facade;
+    const auto stacks = facade.library_show().session().stack_defs();
+    OperatorUi ui(facade);
+    const GeneralTab tab(ui);
+    constexpr auto types = std::size(seventhslide::model::k_stack_type_keys);
+    // The stacks' switches, then the content types'.
+    const auto switches = [&tab] { return visible_qml_items_of(tab.panel, "IconToggleRow"); };
+    const auto on = [&switches] {
+        return std::ranges::count_if(switches(), [](const QQuickItem* row) { return row->property("checked").toBool(); });
+    };
+    const auto count = static_cast<qsizetype>(stacks.size() + types);
+    REQUIRE(switches().size() == count);
+    REQUIRE(on() == count);
+
+    const auto click_row = [&](qsizetype i) {
+        auto* toggle = need(visible_qml_items_of(switches().at(i), "ToggleSwitch").value(0));
+        click(ui.window(), centre_of(scrolled_to(toggle, 12)));
+    };
+    for (qsizetype i = 0; i < count; ++i) {
+        click_row(i);
+        CHECK(on() == count - i - 1);
+    }
+    call(tab.state, "saveGeneral");
+    const auto& output = facade.library_show().session().outputs().front();
+    CHECK(output.disabled_stack_ids.size() == stacks.size());
+    CHECK(output.disabled_content_types.size() == types);
+    tab.open();
+    CHECK(on() == 0);
+
+    // One comes back alone.
+    click_row(0);
+    call(tab.state, "saveGeneral");
+    CHECK(facade.library_show().session().outputs().front().disabled_stack_ids.size() == stacks.size() - 1);
+    tab.open();
+    CHECK(on() == 1);
 }
 
 TEST_CASE("Saving an output's General tab leaves what was not changed there as it now is",
@@ -258,14 +302,14 @@ TEST_CASE("Saving an output's General tab leaves what was not changed there as i
     REQUIRE_FALSE(facade.library_show().outputSettings()
                       ->updateOutputSettings(
                           first_output_id(facade),
-                          {{QStringLiteral("enabledStackIds"), QStringList{lobby}},
+                          {{QStringLiteral("disabledStackIds"), QStringList{lobby}},
                            {QStringLiteral("disabledContentTypes"), QStringList{QStringLiteral("video")}}})
                       .contains(QStringLiteral("error")));
     tab.click_toggle("Images");
     tab.click_toggle("Blank hides background themes");
     call(tab.state, "saveGeneral");
     CHECK(output().blank_backgrounds);
-    CHECK(output().enabled_stack_ids == std::vector<std::string>{lobby.toStdString()});
+    CHECK(output().disabled_stack_ids == std::vector<std::string>{lobby.toStdString()});
     // A list changed here is saved whole.
     CHECK(output().disabled_content_types == std::vector<std::string>{"image"});
 }

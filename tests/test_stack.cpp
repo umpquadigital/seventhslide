@@ -13,8 +13,7 @@ using seventhslide::model::add_stack;
 using seventhslide::model::k_default_stack_id;
 using seventhslide::model::normalize_stacks;
 using seventhslide::model::normalize_type_defaults;
-using seventhslide::model::output_enables_stack;
-using seventhslide::model::output_enables_type;
+using seventhslide::model::output_enables;
 using seventhslide::model::remove_stack;
 using seventhslide::model::reorder_stacks;
 using seventhslide::model::resolve_stack_id;
@@ -78,19 +77,11 @@ TEST_CASE("resolve_stack_id uses the stack asked for, then the type default", "[
     REQUIRE(resolve_stack_id(stacks, defaults, "missing", "video") == k_default_stack_id);
 }
 
-TEST_CASE("output_enables_type leaves out the types that are listed",
-          "[model][stacks]")
+TEST_CASE("output_enables leaves out what is listed", "[model][stacks]")
 {
-    REQUIRE(output_enables_type({}, "video"));
-    REQUIRE(output_enables_type({"song"}, "video"));
-    REQUIRE_FALSE(output_enables_type({"video"}, "video"));
-}
-
-TEST_CASE("output_enables_stack treats empty list as all-on", "[model][stacks]")
-{
-    REQUIRE(output_enables_stack({}, "main"));
-    REQUIRE(output_enables_stack({"main"}, "main"));
-    REQUIRE_FALSE(output_enables_stack({"main"}, "announcements"));
+    REQUIRE(output_enables({}, "video"));
+    REQUIRE(output_enables({"song"}, "video"));
+    REQUIRE_FALSE(output_enables({"video"}, "video"));
 }
 
 TEST_CASE("StackDef json round-trip", "[model][stacks]")

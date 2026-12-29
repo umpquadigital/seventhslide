@@ -52,7 +52,7 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
         R"("bible_themes":[{"id":"b1","name":"Bible","style":{}}],"blank_backgrounds":true,)"
         R"("canvas_height":720,"canvas_width":1280,)"
         R"("category_defaults":{"song":{"bg":"g1","theme":"s1"}},)"
-        R"("disabled_content_types":["video"],"enabled_stack_ids":["main","side"],)"
+        R"("disabled_content_types":["video"],"disabled_stack_ids":["main","side"],)"
         R"("exempt_from_global_blank":true,"exempt_from_global_freeze":true,"icon":"tv",)"
         R"("id":"out-1","media_themes":[{"id":"m1","name":"Media","style":{}}],"name":"Main",)"
         R"("song_themes":[{"created_at":"2026-01-02T03:04:05","id":"s1","name":"Song",)"
@@ -70,6 +70,7 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
     CHECK(read.media_themes[0].id == "m1");
     REQUIRE(read.bg_themes.size() == 1);
     CHECK(read.bg_themes[0].id == "g1");
+    CHECK(read.disabled_stack_ids == std::vector<std::string>{"main", "side"});
     CHECK(read.disabled_content_types == std::vector<std::string>{"video"});
     CHECK(read.category_defaults["song"]["theme"] == "s1");
     CHECK(read.audio_fades == seventhslide::model::AudioFades{300, 900, 400, true});
@@ -78,7 +79,7 @@ TEST_CASE("an output's stored form is every field, each under its own key", "[mo
         R"({"audio_fades":{"fade_in_ms":0,"fade_out_ms":0,"on_play_pause":false,"overlap_ms":0},)"
         R"("bg_themes":[],"bible_themes":[],"blank_backgrounds":false,)"
         R"("canvas_height":1080,"canvas_width":1920,)"
-        R"("category_defaults":{},"disabled_content_types":[],"enabled_stack_ids":[],)"
+        R"("category_defaults":{},"disabled_content_types":[],"disabled_stack_ids":[],)"
         R"("exempt_from_global_blank":false,"exempt_from_global_freeze":false,)"
         R"("icon":"display","id":"","media_themes":[],"name":"","song_themes":[]})";
     CHECK(OutputConfig{}.to_persist_dict().dump() == fresh);

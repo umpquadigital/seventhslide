@@ -155,7 +155,7 @@ void MixerController::sync()
         }
         audio::Routing::Output carried{output.id, {}, output.disabled_content_types};
         for (const auto& stack : routing.stacks) {
-            if (model::output_enables_stack(output.enabled_stack_ids, stack)) {
+            if (model::output_enables(output.disabled_stack_ids, stack)) {
                 carried.stacks.push_back(stack);
             }
         }

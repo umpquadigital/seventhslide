@@ -58,7 +58,7 @@ nlohmann::json OutputConfig::to_persist_dict() const
     out["media_themes"] = media_themes;
     out["bg_themes"] = bg_themes;
     out["category_defaults"] = category_defaults;
-    out["enabled_stack_ids"] = enabled_stack_ids;
+    out["disabled_stack_ids"] = disabled_stack_ids;
     out["disabled_content_types"] = disabled_content_types;
     return out;
 }
@@ -84,7 +84,7 @@ OutputConfig OutputConfig::from_dict(const nlohmann::json& d)
     oc.media_themes = json::records_or_empty<ThemeEntry>(d, "media_themes");
     oc.bg_themes = json::records_or_empty<ThemeEntry>(d, "bg_themes");
     oc.category_defaults = json::object_or_empty(d, "category_defaults");
-    oc.enabled_stack_ids = json::strings_or_empty(d, "enabled_stack_ids");
+    oc.disabled_stack_ids = json::strings_or_empty(d, "disabled_stack_ids");
     oc.disabled_content_types = json::strings_or_empty(d, "disabled_content_types");
     return oc;
 }

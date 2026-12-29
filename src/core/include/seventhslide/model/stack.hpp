@@ -138,13 +138,8 @@ void set_stack_icon(StackDef& stack, std::string_view icon);
                                            std::string_view asked,
                                            std::string_view item_type);
 
-/// Empty ``enabled_stack_ids`` means every stack is on (the default).
-[[nodiscard]] bool output_enables_stack(const std::vector<std::string>& enabled_stack_ids,
-                                        std::string_view stack_id) noexcept;
-
-/// Whether an output leaving out ``disabled_content_types`` paints ``item_type``,
-/// which may be any item type or scene mode: one not listed is painted.
-[[nodiscard]] bool output_enables_type(const std::vector<std::string>& disabled_content_types,
-                                       std::string_view item_type);
+/// Whether an output leaving out ``disabled`` shows ``id``: a stack, or an item
+/// type or scene mode.
+[[nodiscard]] bool output_enables(const std::vector<std::string>& disabled, std::string_view id);
 
 } // namespace seventhslide::model
