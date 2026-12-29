@@ -16,6 +16,7 @@
 
 #include <seventhslide/audio/mixer.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/session/session.hpp>
 
 #include <QtQml/qqmlregistration.h>
@@ -83,6 +84,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QString setGainDb(const QString& kind, const QString& id, double db);
     Q_INVOKABLE [[nodiscard]] QString setMuted(const QString& kind, const QString& id, bool muted);
     Q_INVOKABLE [[nodiscard]] QString setListen(const QString& kind, const QString& id, bool listen);
+    /// Do ``action``, as setGainDb or setMuted would: why it refused, or "".
+    [[nodiscard]] QString work(const model::MixerAction& action);
     /// The fader's taper, for the view: the level at a position (0 to 1).
     Q_INVOKABLE [[nodiscard]] double faderDb(double position) const;
     /// Where ``db`` sits on the fader and on the meter, 0 to 1, for the marks

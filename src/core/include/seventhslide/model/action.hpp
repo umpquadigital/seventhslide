@@ -3,11 +3,13 @@
 // A rundown row's actions: what else happens as it is played. Each plays
 // another row of the same service (a divider: the section under it), clears a
 // stack, works a timer or the video or audio on a stack, blanks or freezes what
-// outputs show, or sends the stage message.
+// outputs show, sends the stage message, or sets a level or mute of the Audio
+// Mixer.
 //
 // A divider's run as its section starts: its header is used, it is played, or an
 // item in it goes live after another section's (Session::section).
 
+#include "seventhslide/media/audio_levels.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/timer.hpp"
 #include "seventhslide/util/enum_names.hpp"
@@ -126,8 +128,31 @@ inline constexpr int k_longest_seek_s = k_timer_max_length_s;
                                      : seconds == 0;
 }
 
+/// Sets the level of a stack's or an output's strip in the Audio Mixer, or
+/// mutes or unmutes it.
+struct MixerAction {
+    enum class Work : std::uint8_t { Level, Mute, Unmute };
+    enum class Of : std::uint8_t { Stack, Output };
+
+    Work work = Work::Level;
+    Of of = Of::Stack;
+    std::string id;
+    /// Level's, ``level_fits``: ``media::k_fader_floor_db`` is silence. 0 for
+    /// the rest.
+    double gain_db = 0.0;
+
+    [[nodiscard]] bool operator==(const MixerAction&) const = default;
+};
+
+/// Whether ``gain_db`` is a level an action can set. Infinity is not: JSON
+/// has none.
+[[nodiscard]] constexpr bool level_fits(double gain_db) noexcept
+{
+    return gain_db >= media::k_fader_floor_db && gain_db <= 0.0;
+}
+
 struct Action
-    : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction, MediaAction> {
+    : std::variant<PlayAction, ClearAction, TimerAction, DisplayAction, MessageAction, MediaAction, MixerAction> {
     using variant::variant;
 
     /// A divider's: an item going live does not run it.
@@ -135,6 +160,10 @@ struct Action
 
     [[nodiscard]] bool operator==(const Action&) const = default;
 };
+
+/// Whether ``action`` changes a setting, as the user would by hand: done before
+/// anything goes live (``Session::set_settings_hook``), and it stays changed.
+[[nodiscard]] bool changes_settings(const Action& action);
 
 /// The most actions a row has. They all run at once as it goes live, and a
 /// list from a file or another computer can be any length.
@@ -147,9 +176,10 @@ inline constexpr std::size_t k_max_actions = 100;
 /// ``item`` keeping ``actions``, in ``data["actions"]``: ``{"play": 12}``,
 /// ``{"clear": "main"}``, ``{"start_timer": "<uid>"}`` (``k_timer_works``),
 /// ``{"message": "text"}``, ``{"pause_media": "main"}`` (``k_media_works``) with
-/// ``"seconds"`` where it takes them, and ``{"blank": true}`` (``k_displays``;
-/// false lifts it) with ``"output"`` or ``"stack"`` for one alone. Each has
-/// ``"header_only": true`` too when it is. With none it keeps no list.
+/// ``"seconds"`` where it takes them, ``{"blank": true}`` (``k_displays``;
+/// false lifts it) with ``"output"`` or ``"stack"`` for one alone, and
+/// ``{"level": -12.5}`` or ``{"mute": true}`` (false unmutes) with either. Each
+/// has ``"header_only": true`` too when it is. With none it keeps no list.
 void set_actions(ServiceItem& item, const std::vector<Action>& actions);
 
 /// Have ``edit`` change each of ``item``'s actions, or drop it by returning

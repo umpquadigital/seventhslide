@@ -570,6 +570,8 @@ private:
                     model::DisplayAction{.of = model::DisplayAction::Of::Output, .id = "out-main"});
                 actions.emplace_back(model::MessageAction{"Please stand"}).header_only = true;
                 actions.emplace_back(model::MediaAction{model::MediaWork::Skip, "main", -10});
+                actions.emplace_back(
+                    model::MixerAction{model::MixerAction::Work::Level, model::MixerAction::Of::Stack, "main", -12.5});
             }
             model::set_actions(row, actions);
             services.replace_item_data(*row.item_id, row.data);

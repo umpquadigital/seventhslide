@@ -32,9 +32,11 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
+using seventhslide::model::Action;
 using seventhslide::model::ClearAction;
 using seventhslide::model::MediaAction;
 using seventhslide::model::MediaWork;
+using seventhslide::model::MixerAction;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::PlayAction;
 using seventhslide::model::Section;
@@ -87,6 +89,9 @@ ServiceItem with(ServiceItem item, const std::vector<seventhslide::model::Action
     seventhslide::model::set_actions(item, actions);
     return item;
 }
+
+/// The lists of actions the settings hook was given.
+using Calls = std::vector<std::vector<Action>>;
 
 /// A show with Main (songs, video), Lobby in front of it (pictures) and
 /// Music (sound), playing sections on the test's clock as the app does:
@@ -454,6 +459,77 @@ TEST_CASE("A section's freezes hold what showed before its item", "[session][sec
     REQUIRE(show.session.global_freeze());
     CHECK(seventhslide::model::plain_text(show.session.scene_frames().front().text->lines.front().runs)
               .starts_with("Before"));
+}
+
+TEST_CASE("The actions that change settings go to the hook in one call, before anything lands",
+          "[session][section][actions][preview]")
+{
+    using seventhslide::model::Display;
+    using seventhslide::model::DisplayAction;
+    using Of = MixerAction::Of;
+    using Work = MixerAction::Work;
+    Show show;
+    const MixerAction level{Work::Level, Of::Stack, show.main, -20.0};
+    const MixerAction mute{Work::Mute, Of::Stack, show.main};
+    const DisplayAction lobby{.what = Display::Freeze, .of = DisplayAction::Of::Stack, .id = show.lobby};
+    // Each freeze is listed after what it still comes before.
+    show.open({song(1, 1), picture(5), with(divider(2), {level, lobby}),
+               with(song(3, 1), {mute, PlayAction{4}, DisplayAction{.what = Display::Freeze}}), media(4, "audio")});
+    const std::string by = GENERATE("header", "sent item", "cued item", "section");
+    CAPTURE(by);
+    const bool header = by == "header";
+    REQUIRE(show.session.select_service_item(1));
+    REQUIRE(show.session.select_service_item(0));
+    Calls calls;
+    show.session.set_settings_hook([&](const std::vector<Action>& actions) {
+        calls.push_back(actions);
+        CHECK(show.on(show.main) == 1);
+        CHECK_FALSE(show.on(show.music));
+        CHECK(show.session.stack_is_frozen(show.lobby));
+        CHECK(show.session.global_freeze() == !header);
+    });
+    if (header) {
+        REQUIRE(show.session.start_section(2));
+    } else if (by == "sent item") {
+        REQUIRE(show.session.select_service_item(3));
+    } else if (by == "cued item") {
+        show.session.set_preview_stacks({show.main});
+        REQUIRE(show.session.select_service_item(3));
+        CHECK(calls.empty());
+        REQUIRE(show.session.transition(show.main));
+    } else {
+        REQUIRE(show.start(2));
+    }
+    CHECK(calls == (header ? Calls{{level}} : Calls{{level, mute}}));
+    CHECK(show.on(show.main) == (header ? 1 : 3));
+    CHECK(show.on(show.music).has_value() == !header);
+}
+
+TEST_CASE("A mixer action with no strip to work is passed over", "[session][section][actions]")
+{
+    using Of = MixerAction::Of;
+    using Work = MixerAction::Work;
+    Show show;
+    show.session.set_outputs({OutputConfig{.id = "on", .name = "On"}, OutputConfig{.id = "off", .name = "Off"}});
+    show.session.set_outputs_off({"off"});
+    const MixerAction off{Work::Mute, Of::Output, "off"};
+    const MixerAction on{Work::Mute, Of::Output, "on"};
+    show.open({with(song(1, 1), {off}),
+               with(song(2, 1), {MixerAction{Work::Mute, Of::Stack, "gone"},
+                                 MixerAction{Work::Mute, Of::Output, "gone"}, off, on})});
+    Calls calls;
+    show.session.set_settings_hook([&](const std::vector<Action>& actions) { calls.push_back(actions); });
+    REQUIRE(show.session.select_service_item(0));
+    CHECK(calls.empty());
+    REQUIRE(show.session.select_service_item(1));
+    CHECK(calls == Calls{{on}});
+
+    // With no hook set the item still goes live.
+    show.session.set_settings_hook({});
+    REQUIRE(show.session.select_service_item(0));
+    REQUIRE(show.session.select_service_item(1));
+    CHECK(show.on(show.main) == 2);
+    CHECK(calls.size() == 1);
 }
 
 TEST_CASE("A divider asks for a timer once, and its item each time round", "[session][section][actions][timers]")
@@ -867,7 +943,6 @@ TEST_CASE("A section plays live past a stack's Preview", "[session][section][pre
 
 namespace {
 
-using seventhslide::model::Action;
 using seventhslide::model::MessageAction;
 
 /// Not run by an item.

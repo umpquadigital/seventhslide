@@ -17,6 +17,8 @@
 #include "show_engine.hpp"
 #include "show_setup.hpp"
 
+#include <seventhslide/model/action.hpp>
+
 #include <QtQml/qqmlregistration.h>
 
 #include <QObject>
@@ -29,6 +31,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 // The controllers are held by pointer, so this header names them only; moc
 // still needs each one to register the properties below.
@@ -217,6 +220,9 @@ private:
     /// Connect what a well's side follows (focus, media, the clock) and what
     /// it announces.
     void wire_side(SideView& side);
+    /// The session's settings hook: each of ``actions`` in order. One that fails
+    /// says why (``errorOccurred``), and the rest still go.
+    void work_settings(const std::vector<model::Action>& actions);
     /// A section or a schedule changed what is live, and with it the stacks'
     /// auto-advance.
     void played_on();

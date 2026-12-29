@@ -218,6 +218,9 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
         if (find_stack(media->stack_id) == nullptr) {
             return false;
         }
+    } else if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
+        return mixer->of == model::MixerAction::Of::Output ? find_output(mixer->id) != nullptr
+                                                           : find_stack(mixer->id) != nullptr;
     } else {
         const auto* played = find_service_item(std::get<model::PlayAction>(action).item_id);
         if (played == nullptr || played->item_id == item.item_id) {
@@ -230,7 +233,8 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
 bool Session::action_changes(const model::Action& action, std::string_view stack_id) const
 {
     if (std::holds_alternative<model::TimerAction>(action)
-        || std::holds_alternative<model::MessageAction>(action)) {
+        || std::holds_alternative<model::MessageAction>(action)
+        || std::holds_alternative<model::MixerAction>(action)) {
         return false;
     }
     if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
@@ -257,8 +261,10 @@ bool Session::action_runs(const model::ServiceItem& item, const model::Action& a
                           std::string_view own_stack) const
 {
     const auto* display = std::get_if<model::DisplayAction>(&action);
-    const bool off = display != nullptr && display->on && display->of == model::DisplayAction::Of::Output
-                  && !output_is_on(display->id);
+    const auto* mixer = std::get_if<model::MixerAction>(&action);
+    const bool off = (display != nullptr && display->on && display->of == model::DisplayAction::Of::Output
+                      && !output_is_on(display->id))
+                  || (mixer != nullptr && mixer->of == model::MixerAction::Of::Output && !output_is_on(mixer->id));
     return !off && takes_action(item, action) && !action_changes(action, own_stack);
 }
 
@@ -272,7 +278,7 @@ bool Session::start_section(int index)
         return false;
     }
     section_ = divider.item_id.value_or(0);
-    before_landing(divider, {});
+    before_landing(nullptr, divider, {});
     (void)run_actions(divider, {}, Land::Live);
     return true;
 }
@@ -305,31 +311,54 @@ std::optional<model::ServiceItem> Session::section_started_by(const model::Servi
     return section;
 }
 
-void Session::before_landing(const model::ServiceItem& item, std::string_view own_stack)
+void Session::set_settings_hook(SettingsHook hook)
+{
+    settings_hook_ = std::move(hook);
+}
+
+void Session::before_landing(const model::ServiceItem* section, const model::ServiceItem& item,
+                             std::string_view own_stack)
 {
     using Of = model::DisplayAction::Of;
-    for (const auto& action : model::actions_of(item)) {
-        const auto* display = std::get_if<model::DisplayAction>(&action);
-        if (display == nullptr || !action_runs(item, action, own_stack)) {
+    std::vector<model::Action> settings;
+    for (const auto* row : {section, &item}) {
+        if (row == nullptr) {
             continue;
         }
-        const auto& id = display->id;
-        const bool on = display->on;
-        if (display->what == model::Display::Freeze) {
-            if (display->of == Of::All) {
-                set_global_freeze(on);
-            } else if (display->of == Of::Output && output_is_frozen(id) != on) {
-                (void)toggle_output_freeze(id);
-            } else if (display->of == Of::Stack && stack_is_frozen(id) != on) {
-                (void)toggle_stack_freeze(id);
+        for (auto& action : model::actions_of(*row)) {
+            if (!action_runs(*row, action, own_stack)) {
+                continue;
             }
-        } else if (display->of == Of::All) {
-            settle_for_global_blank(on);
-        } else if (display->of == Of::Output && output_is_blank(id) != on) {
-            settle_for_blank(id);
-        } else if (display->of == Of::Stack && stack_is_blank(id) != on) {
-            find_stack(id)->program.player().settle();
+            if (model::changes_settings(action)) {
+                settings.push_back(std::move(action));
+                continue;
+            }
+            const auto* display = std::get_if<model::DisplayAction>(&action);
+            if (display == nullptr) {
+                continue;
+            }
+            const auto& id = display->id;
+            const bool on = display->on;
+            if (display->what == model::Display::Freeze) {
+                if (display->of == Of::All) {
+                    set_global_freeze(on);
+                } else if (display->of == Of::Output && output_is_frozen(id) != on) {
+                    (void)toggle_output_freeze(id);
+                } else if (display->of == Of::Stack && stack_is_frozen(id) != on) {
+                    (void)toggle_stack_freeze(id);
+                }
+            } else if (display->of == Of::All) {
+                settle_for_global_blank(on);
+            } else if (display->of == Of::Output && output_is_blank(id) != on) {
+                settle_for_blank(id);
+            } else if (display->of == Of::Stack && stack_is_blank(id) != on) {
+                find_stack(id)->program.player().settle();
+            }
         }
+    }
+    // After every freeze: what is held is what showed before the settings changed.
+    if (!settings.empty() && settings_hook_) {
+        settings_hook_(settings);
     }
 }
 
@@ -351,7 +380,8 @@ std::vector<std::int64_t> Session::run_actions(const model::ServiceItem& item, s
 {
     std::vector<std::int64_t> rows;
     for (const auto& action : model::actions_of(item)) {
-        if (!action_runs(item, action, own_stack)) {
+        // One that changes a setting was done first (before_landing).
+        if (model::changes_settings(action) || !action_runs(item, action, own_stack)) {
             continue;
         }
         if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
@@ -649,13 +679,9 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
     }
     const auto side = landing_side(stack, land);
     const bool runs = side == StackSide::Program && actions == Actions::Run && planned_stack_of(item) == stack.id();
-    // The section's go first, so the item's win.
     const auto section = runs ? section_started_by(item, stack) : std::nullopt;
-    if (section) {
-        before_landing(*section, stack.id());
-    }
     if (runs) {
-        before_landing(item, stack.id());
+        before_landing(section ? &*section : nullptr, item, stack.id());
     }
     auto& landed = *stack.side(side);
     landed.apply_live_from_service_item(item, build_context());
@@ -677,6 +703,7 @@ std::optional<Slot> Session::land_service_item(const model::ServiceItem& item, S
         return Slot{stack.id(), side};
     }
     show_service_row(stack, item, true);
+    // The section's go first, so the item's win.
     if (section) {
         (void)run_actions(*section, stack.id(), land);
     }
@@ -780,11 +807,8 @@ bool Session::transition(std::string_view stack_id, std::optional<model::Transit
     const auto* item = item_id ? find_service_item(*item_id) : nullptr;
     const bool planned = item != nullptr && planned_stack_of(*item) == stack->id();
     const auto section = planned ? section_started_by(*item, *stack) : std::nullopt;
-    if (section) {
-        before_landing(*section, stack->id());
-    }
     if (planned) {
-        before_landing(*item, stack->id());
+        before_landing(section ? &*section : nullptr, *item, stack->id());
     }
     std::swap(stack->program, *stack->preview);
     auto& live = stack->program;

@@ -6,6 +6,7 @@
 
 #include "advance_timer.hpp"
 #include "destinations_controller.hpp"
+#include "entry_error.hpp"
 #include "live_controller.hpp"
 #include "mixer_controller.hpp"
 #include "open_library.hpp"
@@ -24,8 +25,10 @@
 #include <seventhslide/model/static_media.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
+#include <exception>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace seventhslide::app {
 
@@ -64,10 +67,14 @@ ShowConsole::ShowConsole(QString id,
     , sections_(std::make_unique<SectionController>(engine.session(), engine.advance(), this))
 {
     wire_controllers();
+    engine_.session().set_settings_hook(
+        [this](const std::vector<model::Action>& actions) { work_settings(actions); });
 }
 
 ShowConsole::~ShowConsole()
 {
+    // The engine outlives the console.
+    engine_.session().set_settings_hook({});
     if (auto* host = engine_.output_host(); host != nullptr) {
         QObject::disconnect(host, nullptr, this, nullptr);
     }
@@ -242,6 +249,23 @@ ScheduleController& ShowConsole::open_schedule(std::string program,
     connect(rundown(), &RundownController::liveChanged, schedule, &ScheduleController::edited);
     connect(stacks(), &StackController::stacksChanged, schedule, &ScheduleController::edited);
     return *schedule;
+}
+
+void ShowConsole::work_settings(const std::vector<model::Action>& actions)
+{
+    for (const auto& action : actions) {
+        QString why;
+        try {
+            if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
+                why = engine_.mixer().work(*mixer);
+            }
+        } catch (const std::exception& ex) {
+            why = report_entry_error(__func__, ex);
+        }
+        if (!why.isEmpty()) {
+            emit errorOccurred(why);
+        }
+    }
 }
 
 void ShowConsole::played_on()

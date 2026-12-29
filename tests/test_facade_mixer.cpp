@@ -3,6 +3,7 @@
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
 #include "row_values.hpp"
+#include "rundown_adds.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 
@@ -10,6 +11,7 @@
 #include <seventhslide/audio/device_watch.hpp>
 #include <seventhslide/library/audio_mix_store.hpp>
 #include <seventhslide/media/audio_levels.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/render/ndi_runtime.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 
@@ -28,11 +30,13 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
+using seventhslide::test::insert_song;
 using seventhslide::test::LibrariesFacade;
 using seventhslide::test::MemoryFacade;
 using seventhslide::test::new_stack;
 using seventhslide::test::output_id;
 using seventhslide::test::row_with;
+using seventhslide::test::rundown_adds::add_song;
 using seventhslide::test::values_of;
 namespace audio = seventhslide::audio;
 
@@ -120,6 +124,52 @@ TEST_CASE("A new library's first output Listens, and what is left is kept",
     REQUIRE(engine_strip(restarted, audio::StripKind::Stack, "main")
             == ChannelMix{-9.0, true, false});
     REQUIRE(model_strip(*restarted.library_show().mixer()->stacks(), "main") == ChannelMix{-9.0, true, false});
+}
+
+TEST_CASE("An item's actions work the Audio Mixer, and one that fails stops nothing", "[app][audio][actions]")
+{
+    using seventhslide::model::MixerAction;
+    using Of = MixerAction::Of;
+    using Work = MixerAction::Work;
+    MemoryFacade facade;
+    auto& show = facade.library_show();
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    REQUIRE(add_song(*show.rundown(), insert_song(facade, "Opening", "v1\nLine", "")));
+    const auto id = *show.session().service_items().front().item_id;
+    const auto output = first_output(facade);
+    const bool listens = engine_strip(facade, audio::StripKind::Output, output).listen;
+    const QSignalSpy errors(&show, &seventhslide::app::ShowConsole::errorOccurred);
+
+    REQUIRE(show.rundown()
+                ->set_item_actions(id, {MixerAction{Work::Level, Of::Stack, "main", -12.0},
+                                        MixerAction{Work::Level, Of::Output, output, -96.0},
+                                        MixerAction{Work::Mute, Of::Output, output}})
+                .isEmpty());
+    REQUIRE(show.live()->selectServiceItem(0));
+    const double silence = seventhslide::media::normalize_gain_db(-96.0);
+    CHECK(engine_strip(facade, audio::StripKind::Stack, "main") == ChannelMix{-12.0, false, false});
+    CHECK(engine_strip(facade, audio::StripKind::Output, output) == ChannelMix{silence, true, listens});
+    CHECK(model_strip(*show.mixer()->outputs(), output) == ChannelMix{silence, true, listens});
+    CHECK(errors.isEmpty());
+
+    // The mixer refuses an output it has not been told of.
+    const auto before = show.session().outputs();
+    auto outputs = before;
+    outputs.push_back({.id = "new", .name = "New"});
+    show.session().set_outputs(outputs);
+    REQUIRE(show.rundown()
+                ->set_item_actions(id, {MixerAction{Work::Mute, Of::Output, "new"},
+                                        MixerAction{Work::Unmute, Of::Output, output}})
+                .isEmpty());
+    show.session().set_outputs(before);
+    show.stacks()->clearAllStacks();
+    REQUIRE_FALSE(show.session().find_stack("main")->program.service_item_id());
+    REQUIRE_FALSE(show.mixer()->outputs()->contains("new"));
+    show.session().set_outputs(outputs);
+    REQUIRE(show.live()->selectServiceItem(0));
+    CHECK(errors.size() == 1);
+    CHECK_FALSE(engine_strip(facade, audio::StripKind::Output, output).muted);
+    CHECK(show.session().find_stack("main")->program.service_item_id() == id);
 }
 
 TEST_CASE("Each library keeps its own Audio Mixer", "[app][audio][libraries]")

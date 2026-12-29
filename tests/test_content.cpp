@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/media/audio_levels.hpp>
 #include <seventhslide/model/action.hpp>
 #include <seventhslide/model/app_settings.hpp>
 #include <seventhslide/model/content.hpp>
@@ -12,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <variant>
@@ -271,6 +273,34 @@ TEST_CASE("Media actions read back as they were set, a time that cannot be passe
             {"skip_media": "main", "seconds": -360000}, {"skip_media": "main", "seconds": 1e12},
             {"play_media": "main", "seconds": 3}, {"play_media": ""}, {"play_media": 7}])");
     CHECK(seventhslide::model::actions_of(item).empty());
+}
+
+TEST_CASE("Mixer actions read back from their text as they were set, silence too", "[model][actions]")
+{
+    using seventhslide::model::MixerAction;
+    using Of = MixerAction::Of;
+    using Work = MixerAction::Work;
+    std::vector<seventhslide::model::Action> actions{
+        MixerAction{Work::Level, Of::Stack, "main", -12.5}, MixerAction{Work::Level, Of::Output, "out", 0.0},
+        MixerAction{Work::Level, Of::Stack, "main", seventhslide::media::k_fader_floor_db},
+        MixerAction{Work::Mute, Of::Output, "out"}, MixerAction{Work::Unmute, Of::Stack, "main"}};
+    actions.back().header_only = true;
+    ServiceItem item{.item_type = "song"};
+    seventhslide::model::set_actions(item, actions);
+    item.data = nlohmann::json::parse(item.data.dump());
+    CHECK(seventhslide::model::actions_of(item) == actions);
+    CHECK(item.data["actions"][0] == nlohmann::json{{"level", -12.5}, {"stack", "main"}});
+    CHECK(item.data["actions"][3] == nlohmann::json{{"mute", true}, {"output", "out"}});
+
+    item.data["actions"] = nlohmann::json::parse(
+        R"([{"level": -6}, {"level": null, "stack": "a"}, {"level": "-6", "stack": "a"}, {"level": 0.1, "stack": "a"},
+            {"level": -96.1, "stack": "a"}, {"level": -6, "stack": ""}, {"level": -6, "stack": 7},
+            {"level": -6, "stack": "a", "output": "b"}, {"level": -6, "mute": true, "stack": "a"},
+            {"mute": true}, {"mute": 1, "stack": "a"}, {"mute": true, "level": -6},
+            {"level": -6, "stack": "a"}])");
+    CHECK(seventhslide::model::actions_of(item)
+          == std::vector<seventhslide::model::Action>{MixerAction{Work::Level, Of::Stack, "a", -6.0}});
+    CHECK_FALSE(seventhslide::model::level_fits(std::numeric_limits<double>::quiet_NaN()));
 }
 
 TEST_CASE("Blank, freeze and message actions read back as they were set", "[model][actions]")
