@@ -5,6 +5,7 @@
 #include "scene_frame_helpers.hpp"
 #include "scene_object_helpers.hpp"
 
+#include <seventhslide/canvas/text_link.hpp>
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/render/fade.hpp>
 #include <seventhslide/render/output_window.hpp>
@@ -289,8 +290,8 @@ namespace {
 
 /// The reference for what is new content: the whole frame compared with
 /// ``==``, after a copy of one side takes the other's freeze, its timers and
-/// what does not paint: whether its background blanks, how its video loops, and
-/// ``unfilled``.
+/// what does not paint: whether its background blanks, how its video loops,
+/// ``unfilled`` and ``linked``.
 [[nodiscard]] bool paints_same_as_whole(const SceneFrame& a, const SceneFrame& b)
 {
     SceneFrame probe = b;
@@ -298,6 +299,7 @@ namespace {
     probe.clock_timers = a.clock_timers;
     probe.background_blanks = a.background_blanks;
     probe.unfilled = a.unfilled;
+    probe.linked = a.linked;
     probe.background.video_loop_fade_ms = a.background.video_loop_fade_ms;
     return a == probe;
 }
@@ -344,6 +346,7 @@ TEST_CASE("FadePresenter counts a change of anything but what does not paint as 
             f.objects.push_back(clock);
         },
         [](SceneFrame& f) { f.unfilled.emplace(); },
+        [](SceneFrame& f) { f.linked = std::make_shared<seventhslide::canvas::LinkedWords>(); },
         [](SceneFrame& f) { f.image = seventhslide::scene::SceneImageMedia{.url = "/static/a.jpg"}; },
         [](SceneFrame& f) { f.video.reset(); },
         [](SceneFrame& f) { if (f.video) { f.video->source = "content 2"; } },
@@ -659,4 +662,52 @@ TEST_CASE("A stage message comes and goes at once, and plays nothing again", "[r
     CHECK(fp.present(slide("Two", "Stop")) == FadePresentAction::Snap);
     CHECK_FALSE(fp.is_fading());
     CHECK(fp.current()->objects.size() == 2);
+}
+
+TEST_CASE("Linked words read as a slide comes in come in with it", "[render][text-link]")
+{
+    using seventhslide::canvas::LinkedWords;
+    // A white bar of words, in a slide that dissolves in.
+    const auto slide = [](int index, const char* words) {
+        auto frame = make_frame(SceneMode::Freeform, true, 400, "");
+        frame.text.reset();
+        frame.slide_index = index;
+        frame.unfilled.emplace();
+        frame.linked = std::make_shared<LinkedWords>();
+        if (*words != '\0') {
+            seventhslide::scene::SceneObject so;
+            so.text.emplace().lines = {RichLine{TextSpan{words, {}}}};
+            so.text->w = 200;
+            so.text->h = 100;
+            so.text->font_size = 60;
+            frame.objects = {so};
+        }
+        return seventhslide::scene::share_frame(std::move(frame));
+    };
+    FadePresenter fp;
+    CHECK(fp.present(slide(0, "")) == FadePresentAction::Snap);
+    CHECK(fp.present(slide(0, "News")) == FadePresentAction::Snap);
+    CHECK(fp.present(slide(1, "")) == FadePresentAction::StartFade);
+    fp.set_progress(0.5);
+    CHECK(fp.present(slide(1, "News")) == FadePresentAction::Reword);
+    CHECK(fp.progress() == 0.5);
+    CHECK(fp.current()->objects.size() == 1);
+
+    // The picture the change had made of the slide coming in is made again.
+    const QImage black = solid_image({200, 100}, Qt::black);
+    for (const auto type : {TransitionType::Fade, TransitionType::Cover}) {
+        const auto with = [&](const char* words) {
+            auto frame = *slide(1, words);
+            frame.content_transition.type = type;
+            return seventhslide::scene::share_frame(std::move(frame));
+        };
+        seventhslide::render::ScenePresenter presenter;
+        presenter.present(slide(0, ""));
+        presenter.present(with(""));
+        presenter.set_fade_progress_for_test(0.9);
+        CHECK(seventhslide::test::mean_abs_diff(presenter.surface({200, 100}, Qt::black), black) == 0);
+        presenter.present(with("News"));
+        CHECK(presenter.is_fading());
+        CHECK(seventhslide::test::mean_abs_diff(presenter.surface({200, 100}, Qt::black), black) > 1);
+    }
 }

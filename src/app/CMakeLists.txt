@@ -149,6 +149,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     css_color_qml.cpp
     open_library.cpp
     store_problems.cpp
+    linked_texts.cpp
     preview_resources.cpp
     song_text.cpp
     song_play_order.cpp

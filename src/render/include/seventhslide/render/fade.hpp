@@ -3,7 +3,8 @@
 // Content and background transitions of one stack's picture.
 // Content changes by the incoming frame's transition whatever changed: a slide,
 // or the item, content kind and all, or a blank coming or going.
-// A stage message alone comes and goes at once.
+// A stage message alone comes and goes at once, and new words of linked boxes
+// do too, but for those that come during a change, which come in with it.
 // Backgrounds change only when the fill payload does.
 
 #include "seventhslide/model/transition.hpp"
@@ -19,6 +20,7 @@ enum class FadePresentAction {
     Noop,       // identical to current settled frame
     Snap,       // show next immediately
     StartFade,  // crossfade outgoing -> next
+    Reword,     // the crossfade under way goes on, to next
 };
 
 /**
@@ -93,7 +95,8 @@ private:
  * layers of their own, and do not count here.
  *
  * A frame plays its own transition, whatever changed: another slide, another
- * item or content kind, a blank. A stage message alone comes and goes at once.
+ * item or content kind, a blank. A stage message alone comes and goes at once,
+ * and linked words during a change come in with it.
  */
 class FadePresenter : public Crossfade<scene::SharedSceneFrame> {
 public:

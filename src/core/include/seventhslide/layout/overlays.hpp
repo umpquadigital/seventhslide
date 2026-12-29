@@ -4,6 +4,7 @@
 
 #include "seventhslide/canvas/box.hpp"
 #include "seventhslide/canvas/scroll.hpp"
+#include "seventhslide/canvas/text_link.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/rich_text.hpp"
@@ -126,6 +127,8 @@ struct OverlayBox : canvas::BoxRect, canvas::BoxType {
     canvas::Paragraph paragraph;
     /// How its words move through it (layout/scroll.hpp says where they are).
     canvas::Scroll scroll;
+    /// What fills ``lines`` as it plays, in place of its own words.
+    canvas::TextLink text_link;
     /// ``lines`` wrapped to the box and measured, filled when a scene frame
     /// is built (``scene::lay_out_frame_text``). Empty in templates and
     /// documents; paint lays out a box that arrives without it.

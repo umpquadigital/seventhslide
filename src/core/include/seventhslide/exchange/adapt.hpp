@@ -80,4 +80,9 @@ struct Adapted {
 void point_at_entries(freeform::Document& doc,
                       const std::map<std::string, std::string, std::less<>>& files);
 
+/// Take the paths of the text files ``doc``'s boxes are linked to out of it:
+/// they name files of the computer it was made on. The boxes stay linked to
+/// a file, still to be chosen.
+void forget_linked_files(freeform::Document& doc);
+
 }  // namespace seventhslide::exchange

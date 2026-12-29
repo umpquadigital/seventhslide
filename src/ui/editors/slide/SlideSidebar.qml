@@ -180,6 +180,10 @@ Item {
                 side: side
             }
 
+            SidebarLinkSection {
+                side: side
+            }
+
             SidebarLiveSection {
                 side: side
             }

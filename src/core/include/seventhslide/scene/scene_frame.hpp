@@ -256,7 +256,8 @@ struct SceneObject {
     [[nodiscard]] bool operator==(const SceneObject&) const noexcept = default;
 };
 
-/// A frame's title text and objects before the stage message went in.
+/// A frame's title text and objects before the stage message and linked words
+/// went in.
 struct SceneUnfilled {
     layout::OverlayScene overlay;
     std::vector<SceneObject> objects;
@@ -323,9 +324,12 @@ struct SceneFrame {
     /// Canvas objects for the active slide: the theme's elements (copyright,
     /// reference, indicator, clocks, shapes, images) and a Freeform deck's own.
     std::vector<SceneObject> objects;
-    /// ``overlay`` and ``objects`` with the message's token unfilled; none when
-    /// neither has it. Tells a new message from a new slide.
+    /// ``overlay`` and ``objects`` before the message and linked words filled
+    /// them; none when neither takes any. Tells new words from a new slide.
     std::optional<SceneUnfilled> unfilled;
+    /// What its linked boxes were filled from (``SceneExtras::linked``); null
+    /// without any. Tells their new words from a new message.
+    std::shared_ptr<const canvas::LinkedWords> linked;
 
     std::optional<SceneImageMedia> image;
     std::optional<SceneVideoMedia> video;

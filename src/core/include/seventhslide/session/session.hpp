@@ -107,6 +107,18 @@ public:
     /// empty takes it down. It is not saved, and builds nothing.
     void set_message(std::string message) { message_ = std::move(message); }
     [[nodiscard]] const std::string& message() const noexcept { return message_; }
+    /// What every linked box, live or cued, reads.
+    [[nodiscard]] canvas::Links links() const;
+    /// The words read for them (``SceneExtras::linked``) from the next frame
+    /// on. It builds nothing.
+    void set_linked_words(std::shared_ptr<const canvas::LinkedWords> words)
+    {
+        linked_words_ = std::move(words);
+    }
+    [[nodiscard]] const std::shared_ptr<const canvas::LinkedWords>& linked_words() const noexcept
+    {
+        return linked_words_;
+    }
 
     void set_stacks(std::vector<model::StackDef> defs, model::StackTypeDefaults defaults);
     [[nodiscard]] const std::vector<model::StackDef>& stack_defs() const noexcept
@@ -586,6 +598,7 @@ private:
     std::string ccli_licence_number_;
     std::string organization_name_;
     std::string message_;
+    std::shared_ptr<const canvas::LinkedWords> linked_words_;
 
     std::vector<model::StackDef> stack_defs_;
     model::StackTypeDefaults type_defaults_;

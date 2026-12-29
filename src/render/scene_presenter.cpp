@@ -65,6 +65,7 @@ double ScenePresenter::FadeClock::fraction(std::chrono::nanoseconds grid)
 struct ScenePresenter::LayerSnap {
     std::string key;
     std::uint64_t generation = 0;
+    std::uint64_t reworded = 0;
     /// Kept alive here: the worker paints them after the window's thread has
     /// moved on.
     scene::SharedSceneFrame current;
@@ -103,6 +104,8 @@ namespace {
 /// What a stack's content change keeps at one shape while it runs.
 struct Change {
     std::uint64_t generation = 0;
+    /// The words ``scratch`` has (``LayerSnap::reworded``).
+    std::uint64_t reworded = 0;
     /// At most ``k_fade_run_pictures`` pictures, around 33 MB apiece at 4K.
     SceneFadeLayers scratch;
     /// The outgoing side of a change that came during another: the content as
@@ -567,6 +570,10 @@ private:
             if (change.generation != snap.generation) {
                 change = {.generation = snap.generation};
             }
+            if (change.reworded != snap.reworded) {
+                change.reworded = snap.reworded;
+                change.scratch = {};
+            }
             one.fade_layers = &change.scratch;
             one.outgoing_picture = &change.carried;
         }
@@ -635,6 +642,7 @@ ScenePresenter::LayerSnap ScenePresenter::snap_layer(const Layer& layer) const
     LayerSnap snap;
     snap.key = layer.key;
     snap.generation = layer.generation;
+    snap.reworded = layer.reworded;
     snap.current = layer.content.current();
     snap.content_type = snap.current ? snap.current->content_transition.type
                                      : model::TransitionType::Fade;
@@ -880,7 +888,10 @@ bool ScenePresenter::present(scene::SharedSceneFrame frame)
             layer.elapsed_ms = 0.0;
             layer.content_clock.start(layer.content.duration_ms());
         }
-        if (content_action != FadePresentAction::Noop) {
+        if (content_action == FadePresentAction::Reword) {
+            layer.reworded = next_generation_++;
+            layer.scrolls = scrolls_of(*layer_frame, layer);
+        } else if (content_action != FadePresentAction::Noop) {
             layer.outgoing_scrolls =
                 std::exchange(layer.scrolls, scrolls_of(*layer_frame, layer));
         }

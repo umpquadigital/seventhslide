@@ -15,6 +15,7 @@
 #include "seventhslide/canvas/parts.hpp"
 #include "seventhslide/canvas/property_value.hpp"
 #include "seventhslide/canvas/scroll.hpp"
+#include "seventhslide/canvas/text_link.hpp"
 #include "seventhslide/geom/canvas.hpp"
 #include "seventhslide/geom/shape_path.hpp"
 #include "seventhslide/model/transition.hpp"
@@ -140,6 +141,7 @@ struct Object : BoxFrame, BoxType {
     std::string text;
     Paragraph paragraph;
     Scroll scroll;
+    TextLink text_link;
 
     // Image and Video: the library file and how it fills the box.
     std::string filename;

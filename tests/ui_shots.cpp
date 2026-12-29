@@ -2875,6 +2875,24 @@ std::vector<Scene> freeform_editor_scenes()
                      set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
                          QVariantMap{{QStringLiteral("geometry"), true}});
                  }});
+    // A ticker, and a box linked to a feed whose address cannot be one.
+    const auto box_with = [](F& facade, OperatorUi& ui, const L& lib, const Props& props, const char* other) {
+        REQUIRE(facade.slideEdit()->openFreeform(lib.freeform));
+        add_text(*facade.slideEdit()->objects(), QStringLiteral("Welcome to our service"));
+        set_all(facade, props);
+        QVariantMap closed{{QString::fromLatin1(other), true}};
+        for (const char* section : {"text", "fill", "line", "effects", "geometry"}) {
+            closed.insert(QString::fromLatin1(section), true);
+        }
+        set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed", closed);
+    };
+    s.push_back({"freeform_ticker", [box_with](F& facade, OperatorUi& ui, const L& lib) {
+                     box_with(facade, ui, lib, {{"scroll", true}}, "link");
+                 }});
+    s.push_back({"freeform_linked_text", [box_with](F& facade, OperatorUi& ui, const L& lib) {
+                     box_with(facade, ui, lib,
+                              {{"text_link", "feed"}, {"text_link_url", "example.org/feed"}}, "scroll");
+                 }});
     s.push_back({"freeform_drawn", [](F& facade, OperatorUi&, const L& lib) {
                      auto* fe = facade.slideEdit();
                      REQUIRE(fe->openFreeform(lib.freeform));

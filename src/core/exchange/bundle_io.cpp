@@ -283,6 +283,7 @@ WriteOutcome write_bundle(const BundleSource& source, const fs::path& file, cons
         for (std::size_t i = 0; i < source.items.size(); ++i) {
             auto doc = source.items[i].document;
             point_at_entries(doc, entry_of);
+            forget_linked_files(doc);
             if (!zip.add(m.items[i].entry, doc.to_json().dump())) {
                 return false;
             }
@@ -467,6 +468,8 @@ std::optional<OpenedFile> open_freeform_file(const fs::path& path, std::string& 
                 }
                 if (auto doc = freeform::load_document(*j, item.name)) {
                     loaded.document = std::move(*doc);
+                    // Nor does a file say what this computer reads.
+                    forget_linked_files(*loaded.document);
                 }
             }
         }

@@ -837,7 +837,7 @@ std::vector<SceneObject> build_theme_element_objects(
             box.id = o.id;
             const bool has_text = std::ranges::any_of(
                 box.lines, [](const auto& ln) { return !model::plain_text(ln).empty(); });
-            if (!has_text) {
+            if (!has_text && !box.text_link.on()) {
                 continue;  // template resolved to nothing (song opted out, ...)
             }
             so.text = std::move(box);
@@ -1001,9 +1001,15 @@ theme::ElementContext song_slide_context(const build::OutputRuntime& rt, int sli
 
 namespace {
 
-[[nodiscard]] bool holds_message(const SceneObject& so)
+/// Whether words that come as it plays fill ``box``.
+[[nodiscard]] bool filled_live(const layout::OverlayBox& box)
 {
-    if (so.text && layout::holds_message(*so.text)) {
+    return box.text_link.on() || layout::holds_message(box);
+}
+
+[[nodiscard]] bool filled_live(const SceneObject& so)
+{
+    if (so.text && filled_live(*so.text)) {
         return true;
     }
     return so.object && so.object->type == canvas::ObjectType::Table
@@ -1012,22 +1018,49 @@ namespace {
               });
 }
 
-/// Fill the stage message's token in ``frame``'s title text and objects. A box
-/// with the token that is left with no words goes, its fill and outline too.
-void show_message(SceneFrame& frame, const std::string& message)
+/// Fill ``box``, linked, with what was ``read``, in the box's own type.
+void fill_linked(layout::OverlayBox& box, const canvas::LinkedWords& read)
 {
-    if (std::ranges::none_of(frame.objects, [](const auto& so) { return holds_message(so); })
+    box.lines.clear();
+    box.gaps_above.clear();
+    for (auto& line : canvas::linked_lines(box.text_link, read)) {
+        box.lines.push_back(layout::styled_line({model::TextSpan{std::move(line), {}}}, box.bold,
+                                                box.italic, box.underline));
+    }
+}
+
+/// Fill ``frame``'s title text and objects with the stage message, where they
+/// have its token, and with linked words. A box of either kind left with no
+/// words goes, its fill and outline too.
+void fill_live_words(SceneFrame& frame, const SceneExtras& extras)
+{
+    const auto& message = extras.message;
+    if (std::ranges::none_of(frame.objects, [](const auto& so) { return filled_live(so); })
         && std::ranges::none_of(frame.overlay.boxes,
-                                [](const auto& box) { return layout::holds_message(box); })) {
+                                [](const auto& box) { return filled_live(box); })) {
         return;
+    }
+    // How often a feed is read shows in nothing: frames that differ in it
+    // alone are the same.
+    const auto same_seconds = [](layout::OverlayBox& box) { box.text_link.seconds = canvas::TextLink{}.seconds; };
+    std::ranges::for_each(frame.overlay.boxes, same_seconds);
+    for (auto& so : frame.objects) {
+        if (so.text) {
+            same_seconds(*so.text);
+        }
     }
     const auto& before = frame.unfilled.emplace(
         SceneUnfilled{std::exchange(frame.overlay, {}), std::exchange(frame.objects, {})});
     const auto fill = [&](layout::OverlayBox& box) {
-        if (!layout::holds_message(box)) {
+        if (!filled_live(box)) {
             return true;
         }
-        layout::fill_message(box, message);
+        if (box.text_link.on() && extras.linked) {
+            fill_linked(box, *extras.linked);
+            frame.linked = extras.linked;
+        } else {
+            layout::fill_message(box, message);
+        }
         return layout::has_words(box);
     };
     for (auto box : before.overlay.boxes) {
@@ -1253,7 +1286,7 @@ SceneFrame build_scene_frame(const SceneFrameRequest& req)
     }
 
     if (!req.keep_live_tokens) {
-        show_message(frame, req.extras.message);
+        fill_live_words(frame, req.extras);
     }
 
     // Measured once here, so every paint of this frame only draws.

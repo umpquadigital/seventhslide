@@ -1,6 +1,7 @@
 #include "show_engine.hpp"
 
 #include "advance_timer.hpp"
+#include "linked_texts.hpp"
 #include "live_sources.hpp"
 #include "mixer_controller.hpp"
 #include "playback_controller.hpp"
@@ -84,6 +85,8 @@ ShowEngine::ShowEngine(IShowResources& resources,
                     queue_present();
                 }
             });
+    connect(&resources_.previews().linked_texts(), &LinkedTexts::changed, this,
+            &ShowEngine::queue_present);
     mixer_->sync();
 }
 
@@ -281,6 +284,9 @@ void ShowEngine::set_timers(std::shared_ptr<const session::TimerBoard> timers)
 
 void ShowEngine::present()
 {
+    auto& linked = resources_.previews().linked_texts();
+    linked.follow(this, session_.links());
+    session_.set_linked_words(linked.words());
     // Compose once for this pass; every destination of an output, its preview
     // included, draws from the one presenter these go to, and the themes'
     // background videos are found in the same frames.
