@@ -20,6 +20,7 @@ using seventhslide::test::click;
 using seventhslide::test::item;
 using seventhslide::test::need;
 using seventhslide::test::text_input_in;
+using seventhslide::test::type_over;
 using seventhslide::test::type_text;
 using seventhslide::test::visible_qml_items_of;
 using seventhslide::test::wait_until;
@@ -150,6 +151,53 @@ TEST_CASE("A hex value typed in the color picker is the color picked", "[ui][col
         type_text(p.window, QStringLiteral("#ff0000"));
         QTest::keyClick(p.window, Qt::Key_Return);
         CHECK(p.picked() == "#80ff0000");
+    }
+}
+
+TEST_CASE("The color picker's opacity is a number to type or step", "[ui][color-picker]")
+{
+    // 0x80 of 0xff is 50.2%.
+    OpenPicker p("#80336699", true);
+    QQuickItem* field = item(p.window, "opacityField");
+
+    SECTION("left alone, it is kept as it was")
+    {
+        CHECK(field->property("text").toString().toStdString() == "50 %");
+        click(p.window, centre_of(p.select_button()));
+        CHECK(p.picked() == "#80336699");
+    }
+    SECTION("typed, then Select or Enter")
+    {
+        const bool by_enter = GENERATE(false, true);
+        INFO((by_enter ? "Enter" : "Select"));
+        type_over(field, QStringLiteral("20"));
+        if (by_enter) {
+            QTest::keyClick(p.window, Qt::Key_Return);
+        } else {
+            click(p.window, centre_of(p.select_button()));
+        }
+        CHECK(p.picked() == "#33336699");
+    }
+    SECTION("stepped by its + and -")
+    {
+        const auto press = [&](const char* step) {
+            click(p.window, centre_of(item(p.window, step)));
+        };
+        press("stepUp");
+        CHECK(field->property("text").toString().toStdString() == "51 %");
+        press("stepDown");
+        press("stepDown");
+        CHECK(field->property("text").toString().toStdString() == "49 %");
+        click(p.window, centre_of(p.select_button()));
+        CHECK(p.picked() == "#7d336699");
+    }
+    SECTION("typed after a hex value that is none, which its field drops")
+    {
+        type_text(p.window, QStringLiteral("red"));
+        type_over(field, QStringLiteral("20"));
+        CHECK(p.shown() == "#336699");
+        QTest::keyClick(p.window, Qt::Key_Return);
+        CHECK(p.picked() == "#33336699");
     }
 }
 
