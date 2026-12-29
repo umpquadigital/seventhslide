@@ -23,9 +23,11 @@ using seventhslide::test::call;
 using seventhslide::test::centre_of;
 using seventhslide::test::click;
 using seventhslide::test::drag;
+using seventhslide::test::laid_out;
 using seventhslide::test::list_view_of;
 using seventhslide::test::OperatorUi;
 using seventhslide::test::need_qml_object;
+using seventhslide::test::point_in;
 using seventhslide::test::qml_object;
 using seventhslide::test::role_values;
 using seventhslide::test::row_of;
@@ -156,6 +158,121 @@ TEST_CASE("Selecting items in the service", "[ui][selection]")
 
     drag(w, below_rows(list), centre_of(row_of(list, 2)));
     CHECK(selected() == ids({it[2], it[3]}));
+}
+
+namespace {
+
+/// The rundown item live on the main stack.
+qint64 live_item(const SessionFacade& facade)
+{
+    return facade.library_show().session().stacks().front().service_item.value_or(-1);
+}
+
+/// On section row ``row``: its arrow, or its title just past the arrow's edge.
+QPoint on_arrow(QQuickItem* row)
+{
+    return point_in(row, [](QSizeF size) { return QPointF(26, size.height() - 12); });
+}
+QPoint on_title(QQuickItem* row)
+{
+    return on_arrow(row) + QPoint(4, 0);
+}
+
+/// A click, and another soon enough after it to be a double click's second.
+void click_twice(QQuickWindow* window, QPoint first, QPoint second)
+{
+    QTest::mouseClick(window, Qt::LeftButton, {}, first, 10);
+    QTest::mouseClick(window, Qt::LeftButton, {}, second);
+}
+
+}  // namespace
+
+TEST_CASE("A section's arrow only opens and shuts it, however fast it is clicked", "[ui][selection]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    auto& show = facade.library_show();
+    const auto& it = facade.lib.items;
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Worship"), 3));
+    REQUIRE(show.live()->selectServiceItem(0, true));
+    OperatorUi ui(facade);
+    QObject* column = ui.find_component("ServicePanel");
+    QQuickItem* list = list_view_of(column, show.rundown()->items());
+    auto* w = ui.window();
+    const auto selected = [column] { return id_set(column->property("selectedItemIds")); };
+    const auto current = [column] { return column->property("selectedItemId").toLongLong(); };
+    const auto shut = [list] { return row_of(list, 3)->property("sectionShut").toBool(); };
+    const qint64 section = row_of(list, 3)->property("itemId").toLongLong();
+
+    // Picked from the last up: the current row is not the last key.
+    click(w, centre_of(row_of(list, 2)));
+    click(w, centre_of(row_of(list, 0)), k_shift);
+    REQUIRE(current() == it[0]);
+    REQUIRE(column->property("selectedItemIds").toList().last().toLongLong() == it[2]);
+
+    click(w, on_arrow(row_of(list, 3)));
+    CHECK(shut());
+    QTest::mouseDClick(w, Qt::LeftButton, {}, on_arrow(row_of(list, 3)));
+    CHECK(shut());
+    CHECK(selected() == ids({it[0], it[1], it[2]}));
+    CHECK(current() == it[0]);
+    CHECK(live_item(facade) == it[0]);
+
+    // One click of the two on the arrow, the other on the title beside it.
+    const QPoint arrow = on_arrow(row_of(list, 3));
+    const QPoint title = on_title(row_of(list, 3));
+    click_twice(w, arrow, title);
+    CHECK(live_item(facade) == it[0]);
+    click_twice(w, title, arrow);
+    CHECK(live_item(facade) == it[0]);
+
+    // As far apart on the title, they send the section.
+    click_twice(w, title, title + QPoint(4, 0));
+    CHECK(live_item(facade) == section);
+}
+
+// The list, scrolled to its end, gets shorter as its last section shuts: the
+// pointer is then on another row.
+TEST_CASE("A row that comes under a section's arrow as it shuts is not sent", "[ui][selection]")
+{
+    InOwnFolder<BuiltFacade> facade;
+    auto& show = facade.library_show();
+    const auto song = facade.lib.songs[0];
+    for (int n = 0; n < 40; ++n) {
+        REQUIRE(seventhslide::test::rundown_adds::add_song(*show.rundown(), song));
+    }
+    constexpr int section = 44;
+    REQUIRE(show.rundown()->addDivider(QStringLiteral("Worship"), section));
+    for (int n = 0; n < 4; ++n) {
+        REQUIRE(seventhslide::test::rundown_adds::add_song(*show.rundown(), song));
+    }
+    REQUIRE(show.live()->selectServiceItem(0, true));
+    const qint64 live = facade.lib.items[0];
+    OperatorUi ui(facade);
+    QQuickItem* list = list_view_of(ui.find_component("ServicePanel"), show.rundown()->items());
+    auto* w = ui.window();
+    laid_out(w);
+    REQUIRE(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+
+    const QPoint at = on_arrow(row_of(list, section));
+    const auto row_there = [&] {
+        laid_out(w);
+        int index = -1;
+        const QPointF in = list->property("contentItem").value<QQuickItem*>()->mapFromScene(at);
+        REQUIRE(QMetaObject::invokeMethod(list, "indexAt", Q_RETURN_ARG(int, index),
+                                          Q_ARG(double, in.x()), Q_ARG(double, in.y())));
+        return index;
+    };
+    REQUIRE(row_there() == section);
+    QTest::mouseClick(w, Qt::LeftButton, {}, at, 10);
+    const int moved_in = row_there();
+    QTest::mouseClick(w, Qt::LeftButton, {}, at);
+    REQUIRE(moved_in > 0);
+    REQUIRE(moved_in < section);
+    CHECK(live_item(facade) == live);
+
+    // A double click of its own sends it.
+    QTest::mouseDClick(w, Qt::LeftButton, {}, at);
+    CHECK(live_item(facade) == row_of(list, moved_in)->property("itemId").toLongLong());
 }
 
 TEST_CASE("Selecting images in the media browser", "[ui][selection]")
