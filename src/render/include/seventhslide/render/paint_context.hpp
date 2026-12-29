@@ -13,6 +13,10 @@
 #include <QPainter>
 #include <QRectF>
 
+#include <functional>
+#include <map>
+#include <string>
+
 namespace seventhslide::layout {
 class QtFontFaces;
 }
@@ -35,6 +39,10 @@ struct VideoLayer {
     QRectF source;
 };
 
+/// How long the words of each box that scrolls have been going, in ms, by the
+/// box's id.
+using ScrollTimes = std::map<std::string, double, std::less<>>;
+
 struct PaintContext {
     /// Decoded pictures (backgrounds, image objects, image media).
     BackgroundImageCache* cache = nullptr;
@@ -50,6 +58,9 @@ struct PaintContext {
     /// painted (``SceneFrame::clock_timers``, set with ``video_clock``). Null
     /// has it show a sample.
     const scene::ClockTimers* clock_timers = nullptr;
+    /// Those of the frame being painted, set with ``video_clock``. A box not in
+    /// it shows its words standing still.
+    const ScrollTimes* scrolls = nullptr;
     /// Rasters of elements already drawn, reused while they are unchanged.
     /// Null draws every element live.
     ElementRasterCache* rasters = nullptr;

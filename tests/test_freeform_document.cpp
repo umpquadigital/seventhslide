@@ -303,6 +303,36 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
     CHECK(j.get<Object>() == clock);
 }
 
+TEST_CASE("A text box's scrolling is stored, and no other object's", "[freeform][document][scroll]")
+{
+    seventhslide::freeform::Object obj;
+    CHECK_FALSE(nlohmann::json(obj).contains("scroll"));
+    obj.scroll = {.on = true,
+                  .direction = cv::ScrollDirection::Down,
+                  .start = cv::ScrollStart::Inside,
+                  .speed = 50,
+                  .repeat = false,
+                  .distance = 0,
+                  .separator = ""};
+    nlohmann::json j = obj;
+    CHECK(j.get<Object>() == obj);
+
+    j["scroll"]["speed"] = 1e9;
+    j["scroll"]["distance"] = -5;
+    CHECK(j.get<Object>().scroll.speed == cv::k_scroll_speed_range.max);
+    CHECK(j.get<Object>().scroll.distance == 0);
+
+    j["type"] = "indicator";
+    CHECK(j.get<Object>().scroll == cv::Scroll{});
+
+    // On a canvas half the size it goes across in the same time.
+    obj.scroll.distance = 40;
+    seventhslide::freeform::map_object(
+        obj, seventhslide::geom::CanvasMapping::resize({1920, 1080}, {960, 540}));
+    CHECK(obj.scroll.speed == 25);
+    CHECK(obj.scroll.distance == 20);
+}
+
 TEST_CASE("mapping an object carries every pixel size its parts hold", "[freeform][document][parts]")
 {
     // A table: it holds every part that has a size, the border included.

@@ -608,6 +608,18 @@ constexpr std::array k_properties = {
         "margin_right"),
     size_row<&Object::paragraph, &canvas::Paragraph::margins, &canvas::Margins::bottom>(
         "margin_bottom"),
+    // Scrolling.
+    flag_row<&Object::scroll, &canvas::Scroll::on>("scroll"),
+    enum_row<&Object::scroll, &canvas::Scroll::direction>("scroll_direction",
+                                                          "invalid direction"),
+    enum_row<&Object::scroll, &canvas::Scroll::start>("scroll_start", "invalid start"),
+    number_row<&Object::scroll, &canvas::Scroll::speed>("scroll_speed", "expected a speed",
+                                                        canvas::k_scroll_speed_range),
+    flag_row<&Object::scroll, &canvas::Scroll::repeat>("scroll_repeat"),
+    number_row<&Object::scroll, &canvas::Scroll::distance>(
+        "scroll_distance", "expected a distance", canvas::k_scroll_distance_range),
+    text_row<&Object::scroll, &canvas::Scroll::separator>("scroll_separator",
+                                                          "expected a separator"),
     Property{"shape_kind",
              [](const Property&, Object& o, const json& v) {
                  const auto kind = pv::named(v, geom::shape_kind_from_string);

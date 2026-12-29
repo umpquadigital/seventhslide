@@ -3,6 +3,7 @@
 // Title-slide overlays: positioned text boxes with ``{token}`` substitution.
 
 #include "seventhslide/canvas/box.hpp"
+#include "seventhslide/canvas/scroll.hpp"
 #include "seventhslide/layout/chords.hpp"
 #include "seventhslide/model/content.hpp"
 #include "seventhslide/model/rich_text.hpp"
@@ -123,6 +124,8 @@ struct OverlayBox : canvas::BoxRect, canvas::BoxType {
     /// Its paragraphs: bullets, the spaces between, the indent, margins and
     /// fitting. Each line of ``lines`` is one paragraph.
     canvas::Paragraph paragraph;
+    /// How its words move through it (layout/scroll.hpp says where they are).
+    canvas::Scroll scroll;
     /// ``lines`` wrapped to the box and measured, filled when a scene frame
     /// is built (``scene::lay_out_frame_text``). Empty in templates and
     /// documents; paint lays out a box that arrives without it.

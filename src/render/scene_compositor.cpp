@@ -153,17 +153,20 @@ void paint_media(QPainter& painter, const scene::SceneFrame& frame, const PaintC
 }
 
 /// One frame of a layer as its steps paint it: the frame, and a context whose
-/// clocks read that frame's own video and timers.
+/// clocks read that frame's own video and timers, and whose words that scroll
+/// are where that frame's are.
 struct FrameSide {
     const scene::SceneFrame* frame = nullptr;
     PaintContext ctx;
 };
 
-[[nodiscard]] FrameSide side_of(const scene::SceneFrame& frame, const PaintContext& res)
+[[nodiscard]] FrameSide side_of(const scene::SceneFrame& frame, const ScrollTimes* scrolls,
+                                const PaintContext& res)
 {
     FrameSide side{.frame = &frame, .ctx = res};
     side.ctx.video_clock = video_clock_of(frame, res.source_frames);
     side.ctx.clock_timers = frame.clock_timers.get();
+    side.ctx.scrolls = scrolls;
     return side;
 }
 
@@ -222,6 +225,19 @@ void paint_frame(QPainter& painter, const FrameSide& side, std::optional<double>
     for (const auto& step : scene::paint_order(*side.frame)) {
         paint_step(painter, side, step, builds_at_ms);
     }
+}
+
+/// Whether ``step`` of ``frame`` is a box whose words scroll.
+[[nodiscard]] bool scrolls(const scene::SceneFrame& frame, const scene::PaintStep& step)
+{
+    if (step.part == scene::PaintPart::TitleBox) {
+        return frame.overlay.boxes[step.index].scroll.on;
+    }
+    if (step.part != scene::PaintPart::Object) {
+        return false;
+    }
+    const auto& text = frame.objects[step.index].text;
+    return text && text->scroll.on;
 }
 
 /// What a change paints, in order: a run, one side's flat steps drawn
@@ -457,12 +473,14 @@ void paint_moving(QPainter& painter,
 {
     const scene::SceneFrame& current = *layer.current;
     const scene::SceneFrame& outgoing = *layer.outgoing;
-    const FrameSide out = side_of(outgoing, res);
-    const FrameSide in = side_of(current, res);
+    const FrameSide out = side_of(outgoing, layer.outgoing_scrolls, res);
+    const FrameSide in = side_of(current, layer.scrolls, res);
     const QImage* carried = layer.outgoing_picture;
     const bool carried_out = carried != nullptr && !carried->isNull();
     // A slide with builds draws its objects live, each as its builds have
-    // it, in their places in the stack. The media is live on both sides.
+    // it, in their places in the stack. The media is live on both sides, and
+    // words that scroll on the side coming in: the side that goes carries
+    // them off as they stood.
     const bool builds = std::any_of(current.objects.begin(), current.objects.end(),
                                     [](const scene::SceneObject& o) { return !o.builds.empty(); });
     auto out_ops =
@@ -472,7 +490,7 @@ void paint_moving(QPainter& painter,
                       });
     auto in_ops = plan_change(scene::paint_order(current), [&](const scene::PaintStep& step) {
         return step.part == scene::PaintPart::Media
-               || (builds && step.part == scene::PaintPart::Object);
+               || (builds && step.part == scene::PaintPart::Object) || scrolls(current, step);
     });
 
     std::vector<RunSource> runs;
@@ -551,10 +569,12 @@ void paint_dissolving(QPainter& painter,
                            {.match_objects = per_object, .same_media = media_plays_on(layer, res)});
     auto ops = plan_change(order, [&](const scene::PaintStep& step) {
         return step.part == scene::PaintPart::Media
-               || (per_object && step.part == scene::PaintPart::Object);
+               || (per_object && step.part == scene::PaintPart::Object)
+               || (step.part == scene::PaintPart::TitleBox
+                   && scrolls(step.side == scene::PaintSide::Outgoing ? outgoing : current, step));
     });
-    const FrameSide out = side_of(outgoing, res);
-    const FrameSide in = side_of(current, res);
+    const FrameSide out = side_of(outgoing, layer.outgoing_scrolls, res);
+    const FrameSide in = side_of(current, layer.scrolls, res);
     // Without scratch, each run is drawn anew every frame: the same, and
     // dearer.
     QImage local_spare;
@@ -646,6 +666,12 @@ void paint_layer(QPainter& painter,
     });
 }
 
+[[nodiscard]] bool has_scrolling_words(const scene::SceneFrame& frame)
+{
+    return std::ranges::any_of(scene::paint_order(frame),
+                               [&](const scene::PaintStep& step) { return scrolls(frame, step); });
+}
+
 }  // namespace
 
 const QImage* video_layer_of(const ScenePresentation& pres, int width, int height,
@@ -660,7 +686,8 @@ const QImage* video_layer_of(const ScenePresentation& pres, int width, int heigh
     const auto add = [&](const LayerPresentation& layer) {
         for (const auto* frame : {layer.current, layer.outgoing}) {
             if (frame != nullptr) {
-                moving += layer_sources_of(*frame).size() + (counts_video_down(*frame) ? 1 : 0);
+                moving += layer_sources_of(*frame).size() + (counts_video_down(*frame) ? 1 : 0)
+                          + (has_scrolling_words(*frame) ? 1 : 0);
             }
         }
         if (const QImage* own = source_image(res.source_frames, media_source_of(*layer.current));
@@ -698,7 +725,9 @@ void paint_layer_content(QPainter& painter,
 {
     const scene::SceneFrame& current = *layer.current;
     if (!layer.content_fading()) {
-        in_canvas(painter, fit, [&] { paint_frame(painter, side_of(current, res), std::nullopt); });
+        in_canvas(painter, fit, [&] {
+            paint_frame(painter, side_of(current, layer.scrolls, res), std::nullopt);
+        });
         return;
     }
 
@@ -720,7 +749,7 @@ void paint_layer_content(QPainter& painter,
         if (blend.incoming <= 0.0) {
             return;
         }
-        const FrameSide in = side_of(current, res);
+        const FrameSide in = side_of(current, layer.scrolls, res);
         painter.save();
         painter.setOpacity(painter.opacity() * blend.incoming);
         if (painter.opacity() < 1.0 && scene::paint_order(current).size() > 1) {

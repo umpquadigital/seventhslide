@@ -244,11 +244,11 @@ void PresenterView::refresh()
     if (presenter_ != nullptr) {
         presenter_->advance();
     }
-    // A running change moves on each tick; a new picture may be followed by
-    // another (a video's), so the tick after it looks again. Otherwise, asleep
-    // until the presenter wakes it.
+    // A running change, or words that scroll, move on each tick; a new picture
+    // may be followed by another (a video's), so the tick after it looks
+    // again. Otherwise, asleep until the presenter wakes it.
     const bool moved = look();
-    if (moved || (presenter_ != nullptr && presenter_->is_fading())) {
+    if (moved || (presenter_ != nullptr && presenter_->is_moving())) {
         timer_->start();
     } else {
         timer_->stop();

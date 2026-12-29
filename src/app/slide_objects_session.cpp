@@ -423,6 +423,7 @@ QVariantList SlideObjectsSession::build_canvas_objects() const
             }
             canvas::Object shown = obj;
             shown.paragraph = resolved.paragraph;
+            shown.scroll = {};
             m.insert(QStringLiteral("canvas_object"), QVariant::fromValue(shown));
         } else {
             text = obj.text;

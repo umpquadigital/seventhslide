@@ -35,7 +35,8 @@ void paint_text_content(QPainter& painter,
 /// One overlay box: a theme text element, a title slide's box, a Freeform
 /// text object, a clock. Painted from its ``layout``; a box without one (a
 /// clock, a hand-built box) is laid out here by layout::lay_out_overlay, the
-/// function scene build uses.
+/// function scene build uses. The words of one that scrolls are where
+/// ``ctx.scrolls`` has them.
 void paint_overlay_box(QPainter& painter,
                        const layout::OverlayBox& box,
                        const PaintContext& ctx = {});

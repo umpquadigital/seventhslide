@@ -75,14 +75,14 @@ SidebarSection {
         unit: "px"
     }
     SidebarToggleRow {
-        visible: sec.dialog.selSupports("shrink")
+        visible: sec.dialog.selSupports("shrink") && !sec.side.scrolls
         label: qsTr("Shrink text to fit")
         controlName: "sideShrinkToFit"
         dialog: sec.dialog
         prop: "shrink_to_fit"
     }
     SidebarToggleRow {
-        visible: sec.dialog.selSupports("grow")
+        visible: sec.dialog.selSupports("grow") && !sec.side.scrolls
         label: qsTr("Grow text to fit")
         controlName: "sideGrowToFit"
         dialog: sec.dialog
@@ -90,7 +90,7 @@ SidebarSection {
     }
     // The words set in columns, side by side, each filled in turn.
     SidebarRow {
-        visible: sec.side.staticText && !sec.side.sel.cue_linked
+        visible: sec.side.staticText && !sec.side.linkedText && !sec.side.scrolls
         label: qsTr("Columns")
         SidebarNumber {
             objectName: "sideColumns"

@@ -848,3 +848,143 @@ TEST_CASE("A box's words paint in its case, and its chords as written", "[render
     CHECK(body_image("[Am]A MIGHTY [Dm]FORTRESS", TextCase::Lower)
           == body_image("[Am]a mighty [Dm]fortress", TextCase::None));
 }
+
+namespace {
+
+/// A box of ``words`` across the middle of an 800 x 400 canvas that scrolls
+/// left at 100 px a second, laid out.
+[[nodiscard]] OverlayBox ticker(const std::string& words,
+                                seventhslide::layout::QtTextMeasurer& measurer)
+{
+    OverlayBox box{{100, 100, 600, 100}, {.font_size = 40}};
+    box.id = "ticker";
+    box.lines = {RichLine{TextSpan{words, {}}}};
+    box.scroll = {.on = true, .speed = 100, .repeat = false};
+    box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
+    return box;
+}
+
+}  // namespace
+
+TEST_CASE("Words that scroll paint where they are, inside their box", "[render][scroll]")
+{
+    seventhslide::test::ShippedFonts fonts;
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    const auto box = ticker("Hello", measurer);
+    const auto at = [&](std::optional<double> ms) {
+        seventhslide::render::ScrollTimes times;
+        if (ms) {
+            times["ticker"] = *ms;
+        }
+        return paint_onto_black([&](QPainter& p) {
+            paint_overlay_box(p, box, {.faces = &measurer.faces(), .scrolls = &times});
+        });
+    };
+    CHECK(count_ink(at(0)) == 0);
+    // Half way across: 300 px from the right edge.
+    const QRect middle = ink_box(at(3000));
+    CHECK(std::abs(middle.left() - 400) <= 6);
+    CHECK(middle.top() > 100);
+    CHECK(middle.bottom() < 200);
+    CHECK(ink_box(at(3100)) == middle.translated(-10, 0));
+    // On its way in and out it is cut off at the box's edges.
+    CHECK(ink_box(at(300)).right() < 700);
+    CHECK(ink_box(at(6050)).left() >= 100);
+    CHECK(count_ink(at(9000)) == 0);
+    // With no time for it, it stands in the box.
+    CHECK(std::abs(ink_box(at(std::nullopt)).left() - 100) <= 6);
+
+    // The same on a screen of two pixels to one, and in a box turned about.
+    const seventhslide::render::ScrollTimes half_way{{"ticker", 3000.0}};
+    QImage fine(1600, 800, QImage::Format_ARGB32_Premultiplied);
+    fine.setDevicePixelRatio(2);
+    fine.fill(Qt::black);
+    QPainter painter(&fine);
+    paint_overlay_box(painter, box, {.faces = &measurer.faces(), .scrolls = &half_way});
+    painter.end();
+    CHECK(std::abs(ink_box(fine).left() - 2 * middle.left()) <= 2);
+    CHECK(std::abs(ink_box(fine).top() - 2 * middle.top()) <= 2);
+    auto turned = box;
+    turned.rotation = 180;
+    const QRect over = ink_box(paint_onto_black([&](QPainter& p) {
+        paint_overlay_box(p, turned, {.faces = &measurer.faces(), .scrolls = &half_way});
+    }));
+    CHECK(std::abs(over.right() - (800 - middle.left())) <= 2);
+    CHECK(std::abs(over.bottom() - (300 - middle.top())) <= 2);
+}
+
+TEST_CASE("Lines that scroll up stay as far apart, each aligned as the box is", "[render][scroll]")
+{
+    seventhslide::test::ShippedFonts fonts;
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    auto box = ticker("H", measurer);
+    box.y = 0;
+    box.h = 400;
+    box.text_align = "right";
+    for (int i = 0; i < 4; ++i) {
+        box.lines.push_back(box.lines.front());
+    }
+    box.scroll.direction = seventhslide::canvas::ScrollDirection::Up;
+    box.layout = seventhslide::layout::lay_out_overlay(box, measurer);
+    // Where the lines begin and end at a scale that puts none on whole pixels.
+    const auto edges = [&](double ms) {
+        const seventhslide::render::ScrollTimes times{{"ticker", ms}};
+        const QImage shown = paint_onto_black([&](QPainter& p) {
+            p.scale(0.67, 0.67);
+            paint_overlay_box(p, box, {.faces = &measurer.faces(), .scrolls = &times});
+        });
+        const QRect ink = ink_box(shown);
+        CHECK(std::abs(ink.right() - 700 * 0.67) <= 6);
+        std::vector<int> out;
+        bool inked = false;
+        for (int y = ink.top(); y <= ink.bottom() + 1; ++y) {
+            const bool now = y <= ink.bottom()
+                             && count_ink(shown.copy(QRect(0, y, shown.width(), 1))) > 0;
+            if (now != inked) {
+                out.push_back(y - ink.top());
+                inked = now;
+            }
+        }
+        return out;
+    };
+    const auto first = edges(3600);
+    REQUIRE(first.size() == 10);
+    for (int ms = 3605; ms < 3680; ms += 5) {
+        CAPTURE(ms);
+        CHECK(edges(ms) == first);
+    }
+}
+
+TEST_CASE("Words that scroll are drawn once and copied, the same as drawn each time",
+          "[render][scroll][raster]")
+{
+    seventhslide::test::ShippedFonts fonts;
+    seventhslide::layout::QtTextMeasurer measurer(fonts);
+    std::string words;
+    for (int i = 0; i < 60; ++i) {
+        words += "happy" + std::to_string(i) + " ";
+    }
+    auto box = ticker(words, measurer);
+    box.text_align = "center";
+    box.effects.text_outline = {.color = "#ff0000", .width = 4};
+    box.effects.text_shadow = {.on = true, .color = "#0000ff", .blur = 6, .distance = 8};
+    seventhslide::render::ElementRasterCache rasters;
+    const auto paint = [&](double ms, seventhslide::render::ElementRasterCache* cache) {
+        const seventhslide::render::ScrollTimes times{{"ticker", ms}};
+        return paint_onto_black([&](QPainter& p) {
+            p.scale(0.7, 0.7);
+            paint_overlay_box(p, box, {.faces = &measurer.faces(),
+                                       .scrolls = &times,
+                                       .rasters = cache});
+        });
+    };
+    // The words fill the box, across a join of two pieces.
+    const double join = 10.0 * (600 + box.layout->rows.at(1).x - 300);
+    CHECK(seventhslide::test::largest_diff(paint(join, &rasters), paint(join, nullptr)) <= 2);
+    CHECK(rasters.misses() == 2);
+    for (const double ms : {join + 17, join + 33, join + 512}) {
+        CAPTURE(ms);
+        CHECK(seventhslide::test::largest_diff(paint(ms, &rasters), paint(ms, nullptr)) <= 2);
+    }
+    CHECK(rasters.misses() == 2);
+}

@@ -161,6 +161,7 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     auto box = styled_box(obj);
     // One column: the upcoming cues are fitted down it.
     box.paragraph.columns = 1;
+    box.scroll = {};
     box.show_chords = obj.show_chords;
     box.chords = obj.chords;
     if (fills_with_upcoming(doc, obj)) {

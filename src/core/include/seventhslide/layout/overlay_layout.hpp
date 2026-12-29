@@ -23,6 +23,9 @@ namespace seventhslide::layout {
  * font at that size. Logical lines are ``line_gap`` percent of the font size
  * apart. A line with no text keeps one empty row.
  *
+ * A box whose words scroll sideways has its lines on one row, in pieces side by
+ * side; one whose words scroll up or down, one column, however high.
+ *
  * Empty for a box with no lines or no area (paint skips those).
  */
 [[nodiscard]] OverlayLayout lay_out_overlay(const OverlayBox& box, ITextMeasurer& measurer);

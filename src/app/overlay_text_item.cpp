@@ -72,6 +72,7 @@ void OverlayTextItem::paint(QPainter* painter)
     const auto object = whole.value<canvas::Object>();
     box.effects = object.effects;
     box.paragraph = object.paragraph;
+    box.scroll = object.scroll;
     box.layout = layout::lay_out_overlay(box, measurer);
 
     painter->save();

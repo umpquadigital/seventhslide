@@ -522,6 +522,36 @@ TEST_CASE("The sidebar sets the case a text box's words show in", "[ui][slide-ed
     CHECK(w.sel("text_case").toString() == QStringLiteral("lower"));
 }
 
+TEST_CASE("The sidebar has a text box scroll", "[ui][slide-editor][scroll]")
+{
+    EditorWindow w;
+    w.open_freeform("Card");
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    REQUIRE(w.objects()->insert(QStringLiteral("clock")).isEmpty());
+    CHECK_FALSE(w.visible("sideScroll"));
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    REQUIRE(w.visible("sideScroll"));
+    CHECK_FALSE(w.visible("sideScrollSpeed"));
+    CHECK(w.visible("sideShrinkToFit"));
+
+    w.toggle("sideScroll");
+    CHECK(w.sel("scroll").toBool());
+    CHECK(w.shown("sideScrollDirection").toString() == QStringLiteral("left"));
+    CHECK(w.visible("sideScrollSpeed"));
+    CHECK(w.visible("sideScrollSeparator"));
+    CHECK(w.visible("sideScrollDistance"));
+    // Nothing is fitted to a box the words go through.
+    CHECK_FALSE(w.visible("sideShrinkToFit"));
+
+    w.pick("sideScrollDirection", QStringLiteral("up"));
+    CHECK_FALSE(w.visible("sideScrollSeparator"));
+    w.pick("sideScrollStart", QStringLiteral("inside"));
+    CHECK(w.sel("scroll_start").toString() == QStringLiteral("inside"));
+    w.toggle("sideScrollRepeat");
+    CHECK_FALSE(w.sel("scroll_repeat").toBool());
+    CHECK_FALSE(w.visible("sideScrollDistance"));
+}
+
 TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "[ui][slide-editor][timers]")
 {
     EditorWindow w;
@@ -4394,8 +4424,15 @@ TEST_CASE("The sidebar has what a text box shows of its cues", "[ui][slide-edito
     CHECK_FALSE(w.visible("sideShowUpcoming"));
     CHECK_FALSE(w.visible("sideCueChords"));
     CHECK_FALSE(w.visible("sideCueShowRef"));
+    toggle("sideScroll");
     toggle("sideShowsCues");
     CHECK(w.sel("cue_linked").toBool());
+    // Its cues' lines do not scroll, on the stage as on the output.
+    CHECK_FALSE(w.visible("sideScroll"));
+    CHECK_FALSE(w.canvas_object(w.sel("id").toString())
+                    .value(QStringLiteral("canvas_object"))
+                    .value<canvas::Object>()
+                    .scroll.on);
 
     CHECK_FALSE(w.visible("sideUpcomingColor"));
     toggle("sideShowUpcoming");
