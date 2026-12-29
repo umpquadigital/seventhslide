@@ -47,7 +47,7 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_id
     const auto canvas = model::output_canvas(*oc);
     m.insert(QStringLiteral("canvasWidth"), canvas.width);
     m.insert(QStringLiteral("canvasHeight"), canvas.height);
-    m.insert(QStringLiteral("enabledStackIds"), to_qt_list(oc->enabled_stack_ids));
+    m.insert(QStringLiteral("disabledStackIds"), to_qt_list(oc->disabled_stack_ids));
     m.insert(QStringLiteral("disabledContentTypes"), to_qt_list(oc->disabled_content_types));
     m.insert(QStringLiteral("exemptFromGlobalBlank"), oc->exempt_from_global_blank);
     m.insert(QStringLiteral("exemptFromGlobalFreeze"), oc->exempt_from_global_freeze);
@@ -79,8 +79,8 @@ try {
     set("name", [&](const QVariant& v) { edited.name = v.toString().toStdString(); });
     set("canvasWidth", [&](const QVariant& v) { edited.canvas_width = v.toInt(); });
     set("canvasHeight", [&](const QVariant& v) { edited.canvas_height = v.toInt(); });
-    set("enabledStackIds",
-        [&](const QVariant& v) { edited.enabled_stack_ids = ids_from_list(v.toStringList()); });
+    set("disabledStackIds",
+        [&](const QVariant& v) { edited.disabled_stack_ids = ids_from_list(v.toStringList()); });
     set("disabledContentTypes",
         [&](const QVariant& v) { edited.disabled_content_types = ids_from_list(v.toStringList()); });
     set("exemptFromGlobalBlank",

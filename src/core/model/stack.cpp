@@ -251,17 +251,9 @@ std::string resolve_stack_id(const std::vector<StackDef>& stacks,
     return stacks.empty() ? std::string(k_default_stack_id) : stacks.back().id;
 }
 
-bool output_enables_stack(const std::vector<std::string>& enabled_stack_ids,
-                          std::string_view stack_id) noexcept
+bool output_enables(const std::vector<std::string>& disabled, std::string_view id)
 {
-    return enabled_stack_ids.empty()
-           || std::ranges::find(enabled_stack_ids, stack_id) != enabled_stack_ids.end();
-}
-
-bool output_enables_type(const std::vector<std::string>& disabled_content_types,
-                         std::string_view item_type)
-{
-    return std::ranges::find(disabled_content_types, item_type) == disabled_content_types.end();
+    return std::ranges::find(disabled, id) == disabled.end();
 }
 
 } // namespace seventhslide::model

@@ -399,6 +399,37 @@ TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[
     CHECK(shown() == QColor(Qt::blue));
 }
 
+TEST_CASE("An output with every stack off is black, or see-through where it is keyed", "[app][present][preview]")
+{
+    MediaFacade facade;
+    facade.set_outputs({make_main(), {.id = "out-stage", .name = "Stage"}});
+    save_picture(facade.media_root() / "images" / "red.png", {64, 36}, Qt::red);
+    seventhslide::render::OutputWindowHost host;
+    facade.set_output_host(&host);
+    // The previews' and every destination's.
+    auto* main = host.hold_presenter(QStringLiteral("out-main"));
+    auto* stage = host.hold_presenter(QStringLiteral("out-stage"));
+    facade.library_show().engine().session().play_media({seventhslide::model::ContentKind::Image,
+                                                         {{"filename", "red.png"}}});
+    const auto shown = [&](seventhslide::render::ScenePresenter* presenter, const QColor& behind) {
+        facade.library_show().engine().present();
+        presenter->settle();
+        return presenter->surface(QSize(1920, 1080), behind).pixelColor(960, 540);
+    };
+    const auto turn_off = [&](const QStringList& stacks) {
+        set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("disabledStackIds"), stacks}});
+    };
+    REQUIRE(shown(stage, Qt::black) == QColor(Qt::red));
+
+    turn_off({QStringLiteral("main")});
+    CHECK(shown(stage, Qt::black) == QColor(Qt::black));
+    CHECK(shown(stage, Qt::transparent).alpha() == 0);
+    CHECK(shown(main, Qt::black) == QColor(Qt::red));
+
+    turn_off({});
+    CHECK(shown(stage, Qt::black) == QColor(Qt::red));
+}
+
 TEST_CASE("An output card's preview lets go of a host that goes first", "[app][preview]")
 {
     MainFacade facade;
@@ -737,15 +768,15 @@ TEST_CASE("SessionFacade output settings create/update/delete", "[app]")
     CHECK(cell(*outputs, 1, OutputListModel::NameRole).toString() == QStringLiteral("Stage"));
     CHECK(cell(*outputs, 1, OutputListModel::IconRole).toString() == QStringLiteral("projector"));
 
-    // The stacks it shows are kept as chosen, in the order given.
+    // The stacks it leaves out are kept as chosen, in the order given.
     REQUIRE(facade.library_show().stacks()->addStack(QStringLiteral("Lobby"), QStringLiteral("info")).isEmpty());
     const QVariantList all_stacks = facade.library_show().stacks()->stacks();
     REQUIRE(all_stacks.size() >= 2);
     const QVariantList chosen{all_stacks.back().toMap().value(QStringLiteral("id")),
                               all_stacks.front().toMap().value(QStringLiteral("id"))};
-    set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("enabledStackIds"), chosen}});
+    set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("disabledStackIds"), chosen}});
     kept = settings->getOutputSettings(output_id(facade, QStringLiteral("Stage")));
-    CHECK(kept.value(QStringLiteral("enabledStackIds")).toList() == chosen);
+    CHECK(kept.value(QStringLiteral("disabledStackIds")).toList() == chosen);
     // So are the content types it leaves out.
     const QVariantList left_out{QStringLiteral("video"), QStringLiteral("image")};
     set_output(facade, QStringLiteral("Stage"), {{QStringLiteral("disabledContentTypes"), left_out}});
@@ -1533,6 +1564,35 @@ TEST_CASE("An output leaving audio or video out hears neither from that source",
     CHECK_FALSE(listener.heard());
     leave_out(QStringLiteral("audio"));
     CHECK(now_heard());
+}
+
+TEST_CASE("An output with every stack off carries no sound", "[app][audio][mpv]")
+{
+    AudioFacade t;
+    auto& facade = t.facade;
+    t.add_tone("long.wav", 8.0);
+    const auto output = facade.library_show().session().outputs().front();
+    const OutputListener listener(facade.library_show().mixer()->mixer(), output.id);
+    const auto turn_off = [&](const QStringList& stacks) {
+        set_output(facade, QString::fromStdString(output.name), {{QStringLiteral("disabledStackIds"), stacks}});
+    };
+
+    QStringList all;
+    for (const auto& stack : facade.library_show().session().stack_defs()) {
+        all.append(QString::fromStdString(stack.id));
+    }
+    turn_off(all);
+    REQUIRE(facade.library_show().live()->playAudio(QStringLiteral("long.wav")));
+    REQUIRE(QTest::qWaitFor([&] { return t.level(t.audio_stack.toStdString()) > -60.0f; }, 5000));
+    REQUIRE(listener.wait_for_blocks(15));
+    CHECK_FALSE(listener.heard());
+    // Its strip is still there, silent.
+    CHECK(seventhslide::test::row_with(*facade.library_show().mixer()->outputs(),
+                                       seventhslide::app::MixerChannelModel::ChannelIdRole,
+                                       QString::fromStdString(output.id))
+              .isValid());
+    turn_off({});
+    CHECK(QTest::qWaitFor([&] { return listener.heard(); }, 5000));
 }
 
 TEST_CASE("Audio plays on its own stack and player beside a video", "[app][audio][mpv]")

@@ -71,7 +71,7 @@ public:
 struct Routing {
     struct Output {
         std::string id;
-        /// The stacks it shows (``model::output_enables_stack``).
+        /// The stacks it shows (``model::output_enables``).
         std::vector<std::string> stacks;
         /// The types of sound it does not carry from them (``add_source``).
         std::vector<std::string> left_out = {};
