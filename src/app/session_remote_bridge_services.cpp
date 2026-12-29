@@ -316,17 +316,27 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
                                                        ? model::MixerAction::Work::Mute
                                                        : model::MixerAction::Work::Unmute};
             }
+            std::optional<model::OutputAction> shows;
+            for (const auto& [arg, work] : k_output_works_sent) {
+                if (sent(action, arg)) {
+                    ++kinds;
+                    shows = model::OutputAction{work, json::str_or(action, arg), json::str_or(action, "output")};
+                }
+            }
             if (kinds != 1) {
                 return refused(tr("Each action does one thing: it plays an item, clears a stack, works a timer or "
-                                  "a stack's media, sets a level, mutes, blanks, freezes, or sends or clears the "
-                                  "message."));
+                                  "a stack's media, sets a level, mutes, blanks, freezes, turns something on or off "
+                                  "on an output, or sends or clears the message."));
             }
             if (sent(action, "seconds") != (media && model::takes_seconds(media->work))) {
                 return refused(tr("Send seconds with seekMedia and skipMedia, and only with them."));
             }
             const bool of_output = sent(action, "output");
             const bool of_stack = sent(action, "stack");
-            if ((of_output && of_stack) || (!display && !mixer && (of_output || of_stack))) {
+            if (shows && (!of_output || of_stack)) {
+                return refused(tr("Name the output, and no stack to blank or freeze."));
+            }
+            if ((of_output && of_stack) || (!display && !mixer && !shows && (of_output || of_stack))) {
                 return refused(tr("Name an output or a stack only with blank, freeze, gainDb or mute, and only one "
                                   "of them."));
             }
@@ -339,6 +349,13 @@ CommandResult SessionRemoteBridge::invoke_service_command(remote::Command comman
             }
             if (of_stack && session.find_stack(named) == nullptr) {
                 return not_found(refusal::stack_gone());
+            }
+            if (shows) {
+                if (model::works_stack(shows->work) && session.find_stack(shows->id) == nullptr) {
+                    return not_found(refusal::stack_gone());
+                }
+                actions.emplace_back(*std::move(shows));
+                continue;
             }
             if (display) {
                 if (of_output || of_stack) {

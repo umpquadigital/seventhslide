@@ -54,13 +54,13 @@ constexpr int k_library_thumb_format = 2;
 
 /// The outputs' themes and the organization's name, for a thumbnail stamp: unlike
 /// PreviewResources::theme_revision, which counts edits in this run, it is the
-/// same text in every run while they are unchanged. It covers each output's
-/// whole saved config (themes, defaults, canvas) and the theme priority.
+/// same text in every run while they are unchanged. It covers what each
+/// output is drawn with (themes, defaults, canvas) and the theme priority.
 [[nodiscard]] std::string theme_identity(const session::Session& session)
 {
     QCryptographicHash hash(QCryptographicHash::Sha1);
     for (const auto& oc : session.outputs()) {
-        hash.addData(QByteArray::fromStdString(oc.to_persist_dict().dump()));
+        hash.addData(QByteArray::fromStdString(oc.thumb_dict().dump()));
     }
     for (const auto& name : session.theme_priority()) {
         hash.addData(QByteArray::fromStdString(name + '\n'));

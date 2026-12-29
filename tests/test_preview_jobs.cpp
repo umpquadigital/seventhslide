@@ -6,6 +6,7 @@
 
 #include "freeform_thumb_cache.hpp"
 #include "media_thumb_cache.hpp"
+#include "output_settings_controller.hpp"
 #include "pixel_compare.hpp"
 #include "preview_job.hpp"
 #include "rundown_adds.hpp"
@@ -13,6 +14,8 @@
 #include "theme_thumb_cache.hpp"
 
 #include <seventhslide/freeform/document.hpp>
+#include <seventhslide/model/action.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 
 #include <QColor>
@@ -31,6 +34,7 @@ using namespace seventhslide::test::rundown_adds;
 using namespace seventhslide::test::facade;
 using seventhslide::app::PreviewJob;
 using seventhslide::app::finish_preview;
+using seventhslide::model::OutputWork;
 using seventhslide::test::save_picture;
 using seventhslide::test::solid_image;
 
@@ -518,4 +522,15 @@ TEST_CASE("A service's thumbnail is its first slide, kept until what it is drawn
     const QString unnamed = thumbs->thumbUrl(service);
     facade.library_show().session().set_organization_name("Grace");
     CHECK(key_of(thumbs->thumbUrl(service)) != key_of(unnamed));
+
+    // What the output leaves out changes nothing here.
+    const QString shown = thumbs->thumbUrl(service);
+    const auto& outputs = facade.library_show().session().outputs();
+    const auto output = outputs.front().id;
+    facade.library_show().outputSettings()->work(
+        {{OutputWork::HideStack, std::string(seventhslide::model::k_default_stack_id), output},
+         {OutputWork::HideContent, "song", output}});
+    REQUIRE(outputs.front().disabled_stack_ids.size() == 1);
+    REQUIRE(outputs.front().disabled_content_types.size() == 1);
+    CHECK(thumbs->thumbUrl(service) == shown);
 }

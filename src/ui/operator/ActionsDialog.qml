@@ -7,9 +7,9 @@ import "../js/Reorder.js" as Reorder
 
 // What else a rundown row does as it is played: each action plays another
 // item or section, clears a stack, works a timer or a stack's video or audio,
-// blanks or freezes what the outputs show, sends the stage message, or sets a
-// level or mute of the Audio Mixer. A section's run as it starts, or for its
-// header alone.
+// blanks or freezes what the outputs show, sends the stage message, sets a level
+// or mute of the Audio Mixer, or turns a stack or content type on or off on an
+// output. A section's run as it starts, or for its header alone.
 AppDialog {
     id: root
 
@@ -19,14 +19,14 @@ AppDialog {
     property var itemId: -1
     /// The row is a section's header.
     property bool section: false
-    /// The actions as edited: ``[{type, kind, target, seconds, gainDb,
-    /// headerOnly}]``, as RundownController.itemActions lists them, each "" until
-    /// chosen, ``seconds`` below 0 or none, and ``gainDb`` NaN or none.
+    /// The actions as edited: ``[{type, kind, target, shown, seconds, gainDb,
+    /// headerOnly}]``, as RundownController.itemActions lists them, each "" (or
+    /// none) until chosen, ``seconds`` below 0 or none, and ``gainDb`` NaN or none.
     property var draft: []
     /// The row picked; -1 for none.
     property int picked: -1
     readonly property int typeW: 130
-    readonly property int kindW: 130
+    readonly property int kindW: 150
     readonly property int whenW: 140
     readonly property int timeW: 74
     readonly property int levelW: 82
@@ -47,7 +47,10 @@ AppDialog {
     readonly property var kinds: ({
         item: [{ value: "play", label: qsTr("Play") }],
         stack: [{ value: "clear", label: qsTr("Clear") }].concat(root.displayKinds),
-        output: root.displayKinds,
+        output: root.displayKinds.concat([{ value: "show_stack", label: qsTr("Turn on stack") },
+                                          { value: "hide_stack", label: qsTr("Turn off stack") },
+                                          { value: "show_content", label: qsTr("Turn on content") },
+                                          { value: "hide_content", label: qsTr("Turn off content") }]),
         all: root.displayKinds,
         message: [{ value: "send", label: qsTr("Send") },
                   { value: "clear", label: qsTr("Clear") }],
@@ -122,6 +125,15 @@ AppDialog {
         return action.type !== "all" && !(action.type === "message" && action.kind === "clear")
     }
 
+    /// What ``action`` can turn on or off on its output; empty for any that
+    /// does neither.
+    function shownOf(action) {
+        return ["show_stack", "hide_stack"].includes(action.kind) ? root.targets.stack ?? []
+             : ["show_content", "hide_content"].includes(action.kind)
+               ? ContentTypes.items.map(type => ({ value: type.key, label: type.label, icon: type.icon }))
+             : []
+    }
+
     /// It goes to a time, or skips by one.
     function takesTime(action) {
         return ["seek_media", "skip_forward", "skip_back"].includes(action.kind)
@@ -134,6 +146,7 @@ AppDialog {
     function finished(action) {
         return action.kind.length > 0 && (!root.takesTarget(action) || action.target.trim().length > 0)
             && (!root.takesLevel(action) || Number.isFinite(action.gainDb))
+            && (!root.shownOf(action).length || (action.shown ?? "").length > 0)
             && (!root.takesTime(action) || action.seconds >= (action.kind === "seek_media" ? 0 : 1))
     }
 
@@ -149,7 +162,7 @@ AppDialog {
         const offered = root.kinds[type]
         const same = offered.find(one => one.value === root.draft[index].kind)
         const kind = (same ?? (offered.length === 1 ? offered[0] : null))?.value ?? ""
-        root.change(index, { type: type, kind: kind, target: "" })
+        root.change(index, { type: type, kind: kind, target: "", shown: "" })
     }
 
     /// The target stays unless ``kind`` cannot have it.
@@ -157,6 +170,9 @@ AppDialog {
         const next = Object.assign({}, root.draft[index], { kind: kind })
         if (next.type !== "message" && !root.targetsOf(next).some(one => one.value === next.target))
             next.target = ""
+        // Nor does what it turns on or off, from a stack to a content type.
+        if (!root.shownOf(next).some(one => one.value === next.shown))
+            next.shown = ""
         root.change(index, next)
     }
 
@@ -338,6 +354,18 @@ AppDialog {
                         emptyText: !line.action.type ? "" : options.length ? qsTr("Choose…") : qsTr("None to choose")
                         onPressed: root.picked = line.index
                         onPicked: target => root.chooseTarget(line.index, target)
+                    }
+                    OptionField {
+                        objectName: "actionShown"
+                        visible: options.length > 0
+                        Layout.fillWidth: true
+                        Layout.rightMargin: 6
+                        accessibleName: line.action.kind.endsWith("_stack") ? qsTr("Stack") : qsTr("Content")
+                        options: root.shownOf(line.action)
+                        value: line.action.shown
+                        emptyText: qsTr("Choose…")
+                        onPressed: root.picked = line.index
+                        onPicked: shown => root.change(line.index, { shown: shown })
                     }
                     DialogField {
                         objectName: "actionTime"

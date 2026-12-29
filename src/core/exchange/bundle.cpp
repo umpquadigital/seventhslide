@@ -2,6 +2,7 @@
 
 #include "seventhslide/media/audio_levels.hpp"
 #include "seventhslide/model/audio_fades.hpp"
+#include "seventhslide/model/stack.hpp"
 #include "seventhslide/util/enum_names.hpp"
 #include "seventhslide/util/strings.hpp"
 
@@ -495,6 +496,15 @@ json to_json(const Rundown& r)
                 } else {
                     out["stack"] = {{"id", id}, {"name", mixer->stack_name}};
                 }
+            } else if (const auto* shows = std::get_if<RowOutput>(&action)) {
+                const auto& [work, id, output_id] = shows->action;
+                auto& what = out[std::string(util::name_of(model::k_output_works, work))];
+                if (model::works_stack(work)) {
+                    what = {{"id", id}, {"name", shows->stack_name}};
+                } else {
+                    what = id;
+                }
+                out["output"] = output_id;
             }
             if (action.header_only) {
                 out["header_only"] = true;
@@ -688,6 +698,19 @@ std::optional<Rundown> read_rundown(const json& j, const std::vector<BundleItem>
                 // One thing, on one strip, as where it is stored.
                 if (v.size() - v.count("header_only") == 2 && (one != nullptr || !mixer.action.id.empty())) {
                     row.actions.emplace_back(std::move(mixer));
+                }
+            } else if (const auto* turns = std::ranges::find_if(
+                           model::k_output_works, [&v](const auto& known) { return v.contains(known.name); });
+                       turns != std::end(model::k_output_works)) {
+                RowOutput shows{.action = {.work = turns->value, .output_id = a.text("output", true, 200)}};
+                const std::string name(turns->name);
+                if (!model::works_stack(turns->value)) {
+                    shows.action.id = a.text(name.c_str(), true, 32);
+                } else if (const json* named = a.object(name.c_str())) {
+                    read_stack(*named, shows.action.id, shows.stack_name);
+                }
+                if (model::works_stack(turns->value) || model::is_stack_type(shows.action.id)) {
+                    row.actions.emplace_back(std::move(shows));
                 }
             } else {
                 for (const auto& [work, name] : model::k_timer_works) {

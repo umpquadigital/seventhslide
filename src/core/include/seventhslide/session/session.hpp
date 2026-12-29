@@ -59,6 +59,9 @@ public:
         return outputs_;
     }
     [[nodiscard]] std::vector<model::OutputConfig>& outputs() noexcept { return outputs_; }
+    /// Take ``outputs``, changed only in the stacks and content they leave out:
+    /// what is live is built the same, so nothing is rebuilt.
+    void set_outputs_shown(std::vector<model::OutputConfig> outputs);
     /// The outputs switched on, in order: all the show builds, plays and
     /// paints. An output switched off keeps its settings and is left out of
     /// everything else. Read again after ``rebuild``.

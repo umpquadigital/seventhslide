@@ -220,8 +220,9 @@ private:
     /// Connect what a well's side follows (focus, media, the clock) and what
     /// it announces.
     void wire_side(SideView& side);
-    /// The session's settings hook: each of ``actions`` in order. One that fails
-    /// says why (``errorOccurred``), and the rest still go.
+    /// The session's settings hook: each of ``actions`` in order, the outputs'
+    /// in one save. One that fails says why (``errorOccurred``), and the rest
+    /// still go.
     void work_settings(const std::vector<model::Action>& actions);
     /// A section or a schedule changed what is live, and with it the stacks'
     /// auto-advance.

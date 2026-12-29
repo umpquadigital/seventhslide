@@ -1184,6 +1184,35 @@ TEST_CASE("The actions dialog keeps what is chosen, once every action is finishe
     call(dialog, "chooseTarget", 0, QStringLiteral("output:") + first_output_id(facade));
     call(dialog, "submit");
     CHECK(kept() == Actions{Strip{Strip::Work::Mute, Strip::Of::Output, first_output_id(facade).toStdString()}});
+    // On an output, what to turn on or off is chosen too, and kept while it can be.
+    using seventhslide::model::OutputAction;
+    using seventhslide::model::OutputWork;
+    const auto output = first_output_id(facade);
+    open();
+    choose("output", "show_stack", output);
+    CHECK_FALSE(can_save());
+    const auto pick_shown = [&](const QString& value) {
+        auto* shown = need(visible_named(ui.window()->contentItem(), QStringLiteral("actionShown")));
+        CHECK(values_of(shown->property("options").toList(), "value").contains(value));
+        REQUIRE(QMetaObject::invokeMethod(shown, "picked", Q_ARG(QVariant, QVariant(value))));
+    };
+    pick_shown(QString::fromStdString(stack));
+    CHECK(can_save());
+    call(dialog, "chooseKind", 0, QStringLiteral("hide_stack"));
+    CHECK(can_save());
+    call(dialog, "submit");
+    CHECK(kept() == Actions{OutputAction{OutputWork::HideStack, stack, output.toStdString()}});
+    open();
+    call(dialog, "chooseKind", 0, QStringLiteral("hide_content"));
+    CHECK_FALSE(can_save());
+    pick_shown(QStringLiteral("video"));
+    call(dialog, "submit");
+    CHECK(kept() == Actions{OutputAction{OutputWork::HideContent, "video", output.toStdString()}});
+    open();
+    call(dialog, "chooseKind", 0, QStringLiteral("freeze"));
+    CHECK(visible_named(ui.window()->contentItem(), QStringLiteral("actionShown")) == nullptr);
+    CHECK(can_save());
+    call(dialog, "close");
 
     // An item's own stack is not one it can freeze: chosen to blank, it goes.
     REQUIRE(add_song(*show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, "Hymn", "v1\nLine", ""))));

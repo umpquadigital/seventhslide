@@ -7,6 +7,7 @@
 #include <seventhslide/session/session.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string_view>
 
@@ -17,6 +18,9 @@ public:
     void play() override
     {
         playing_ = true;
+        if (on_play) {
+            on_play();
+        }
     }
     void pause() override
     {
@@ -50,6 +54,7 @@ public:
     [[nodiscard]] double duration_sec() const override { return duration; }
     [[nodiscard]] bool loop() const override { return loop_; }
 
+    std::function<void()> on_play;
     int pauses = 0;
     int unloads = 0;
     int restarts = 0;

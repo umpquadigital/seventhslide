@@ -199,9 +199,18 @@ struct RowMixer {
     [[nodiscard]] bool operator==(const RowMixer&) const = default;
 };
 
+/// ``action.output_id`` names an output of the package's. ``stack_name``: a
+/// stack's, empty for a content type.
+struct RowOutput {
+    model::OutputAction action;
+    std::string stack_name;
+
+    [[nodiscard]] bool operator==(const RowOutput&) const = default;
+};
+
 /// One of a row's actions (``model::Action``).
 struct RowAction
-    : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction, RowMedia, RowMixer> {
+    : std::variant<RowPlay, RowClear, RowTimer, RowDisplay, model::MessageAction, RowMedia, RowMixer, RowOutput> {
     using variant::variant;
 
     /// As ``model::Action``'s.

@@ -205,6 +205,11 @@ bool Session::takes_action(const model::ServiceItem& item, const model::Action& 
     if (std::holds_alternative<model::MessageAction>(action)) {
         return true;
     }
+    // One that hides ``item`` is kept: other outputs may show it.
+    if (const auto* shows = std::get_if<model::OutputAction>(&action)) {
+        return find_output(shows->output_id) != nullptr
+            && (!model::works_stack(shows->work) || find_stack(shows->id) != nullptr);
+    }
     if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
         if ((display->of == model::DisplayAction::Of::Output && find_output(display->id) == nullptr)
             || (display->of == model::DisplayAction::Of::Stack && find_stack(display->id) == nullptr)) {
@@ -234,7 +239,7 @@ bool Session::action_changes(const model::Action& action, std::string_view stack
 {
     if (std::holds_alternative<model::TimerAction>(action)
         || std::holds_alternative<model::MessageAction>(action)
-        || std::holds_alternative<model::MixerAction>(action)) {
+        || model::changes_settings(action)) {
         return false;
     }
     if (const auto* display = std::get_if<model::DisplayAction>(&action)) {
@@ -510,6 +515,12 @@ void Session::set_outputs(std::vector<model::OutputConfig> outputs)
     // needs one before anything plays.
     (void)model::ensure_output_ids(outputs_);
     rebuild();
+}
+
+void Session::set_outputs_shown(std::vector<model::OutputConfig> outputs)
+{
+    outputs_ = std::move(outputs);
+    sync_outputs_on();
 }
 
 void Session::set_theme_priority(std::vector<std::string> priority)

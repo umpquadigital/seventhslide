@@ -3159,8 +3159,9 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
                               {"freeze", nullptr}, {"output", nullptr}, {"stack", nullptr},
                               {"sendMessage", nullptr}, {"clearMessage", nullptr}, {"playMedia", nullptr},
                               {"pauseMedia", nullptr}, {"restartMedia", nullptr}, {"seekMedia", nullptr},
-                              {"skipMedia", nullptr}, {"seconds", nullptr}, {"gainDb", nullptr},
-                              {"mute", nullptr}, {"headerOnly", nullptr}};
+                              {"skipMedia", nullptr}, {"showStack", nullptr}, {"hideStack", nullptr},
+                              {"showContent", nullptr}, {"hideContent", nullptr}, {"seconds", nullptr},
+                              {"gainDb", nullptr}, {"mute", nullptr}, {"headerOnly", nullptr}};
         action[kind] = id;
         return action;
     };
@@ -3206,6 +3207,47 @@ TEST_CASE("Bridge: items are pinned to a stack and given actions",
     // Back to its type's stack.
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", ""}}));
     CHECK(fx.items()[3]["stack"] == nullptr);
+}
+
+TEST_CASE("Bridge: an item's actions turn a stack or a content type on or off on an output",
+          "[app][remote][bridge][actions]")
+{
+    SampleFixture fx;
+    const std::string lower = fx.add_stack("Lower thirds");
+    const auto grace = fx.item_id("Amazing Grace");
+    const auto output = fx.facade.library_show().session().outputs().front().id;
+    const auto invoke = [&](nlohmann::json action) {
+        return fx.bridge.invoke(Command::RundownSetActions,
+                                {{"item", grace}, {"actions", nlohmann::json::array({std::move(action)})}});
+    };
+    REQUIRE(fx.run(Command::RundownSetActions,
+                   {{"item", grace},
+                    {"actions", {{{"showStack", lower}, {"output", output}},
+                                 {{"hideContent", "video"}, {"output", output}}}}}));
+    const auto kept = fx.items()[0]["actions"];
+    REQUIRE(kept.size() == 2);
+    CHECK(kept[0]["showStack"] == lower);
+    CHECK(kept[0]["output"] == output);
+    CHECK(kept[0]["stack"] == nullptr);
+    CHECK(kept[1]["hideContent"] == "video");
+    CHECK(kept[1]["hideStack"] == nullptr);
+    // As it lists them, it takes them back.
+    REQUIRE(fx.run(Command::RundownSetActions, {{"item", grace}, {"actions", kept}}));
+    CHECK(fx.items()[0]["actions"] == kept);
+
+    for (const auto& refused : std::vector<nlohmann::json>{
+             {{"showStack", lower}},
+             {{"showStack", lower}, {"output", output}, {"stack", lower}},
+             {{"showStack", lower}, {"hideStack", lower}, {"output", output}},
+             {{"showStack", lower}, {"output", output}, {"seconds", 5}},
+             {{"hideContent", "smell"}, {"output", output}}}) {
+        INFO(refused.dump());
+        CHECK_FALSE(invoke(refused).ok);
+    }
+    CHECK(invoke({{"showStack", "gone"}, {"output", output}}).code == ErrorCode::NotFound);
+    CHECK(invoke({{"showStack", lower}, {"output", "gone"}}).code == ErrorCode::NotFound);
+    CHECK(invoke({{"showContent", "video"}, {"output", "gone"}}).code == ErrorCode::NotFound);
+    CHECK(fx.items()[0]["actions"] == kept);
 }
 
 TEST_CASE("Bridge: an item's actions blank, freeze and send the message", "[app][remote][bridge][actions]")
@@ -4660,17 +4702,21 @@ TEST_CASE("Bridge: every section holds what the protocol's table says, whatever 
     const std::string lower = fx.add_stack("Lower thirds");
     const auto grace = fx.item_id("Amazing Grace");
     const auto reading = fx.item_id("John 3:16-17");
+    const auto output = fx.facade.library_show().session().outputs().front().id;
     REQUIRE(fx.run(Command::RundownSetStack, {{"item", reading}, {"stack", lower}}));
     REQUIRE(fx.run(Command::RundownSetActions,
                    {{"item", grace},
                     {"actions", {{{"clear", lower}}, {{"play", reading}}, {{"startTimer", sermon}},
                                  {{"pauseTimer", sermon}}, {{"resetTimer", sermon}}, {{"blank", false}},
                                  {{"freeze", false}, {"stack", lower}},
-                                 {{"freeze", false}, {"output", fx.facade.library_show().session().outputs().front().id}},
+                                 {{"freeze", false}, {"output", output}},
                                  {{"sendMessage", "Welcome"}}, {{"clearMessage", true}},
                                  {{"playMedia", lower}}, {{"pauseMedia", lower}}, {{"restartMedia", lower}},
                                  {{"seekMedia", lower}, {"seconds", 5}}, {{"skipMedia", lower}, {"seconds", 5}},
-                                 {{"gainDb", -6}, {"stack", lower}}, {{"mute", true}, {"stack", lower}}}}}));
+                                 {{"gainDb", -6}, {"stack", lower}}, {{"mute", true}, {"stack", lower}},
+                                 {{"showStack", lower}, {"output", output}}, {{"hideStack", lower}, {"output", output}},
+                                 {{"showContent", "video"}, {"output", output}},
+                                 {{"hideContent", "video"}, {"output", output}}}}}));
     const auto section = fx.bridge.answer(Command::RundownAddDivider, {{"title", "Sermon"}})["items"][0];
     REQUIRE(fx.run(Command::RundownSetActions,
                    {{"item", section}, {"actions", {{{"clearMessage", true}, {"headerOnly", true}}}}}));

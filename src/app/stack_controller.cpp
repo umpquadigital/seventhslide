@@ -417,7 +417,7 @@ QVariantMap StackController::stackTypeDefaults() const
 QString StackController::setStackTypeDefault(const QString& type_key, const QString& stack_id)
 try {
     const auto key = type_key.trimmed().toStdString();
-    if (std::ranges::find(model::k_stack_type_keys, key) == model::k_stack_type_keys.end()) {
+    if (!model::is_stack_type(key)) {
         return tr("That is not a kind of content a stack receives.");
     }
     const auto id = stack_id.trimmed().toStdString();

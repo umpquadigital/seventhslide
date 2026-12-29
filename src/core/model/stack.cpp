@@ -205,7 +205,7 @@ std::string release_type_default(StackTypeDefaults& defaults,
                                  std::string_view item_type,
                                  std::string_view id)
 {
-    if (std::ranges::find(k_stack_type_keys, item_type) == k_stack_type_keys.end()) {
+    if (!is_stack_type(item_type)) {
         return "Unknown content type";
     }
     std::string& on = defaults.for_type(item_type);
@@ -236,6 +236,11 @@ void rename_stack(const std::vector<StackDef>& stacks, StackDef& stack, std::str
 void set_stack_icon(StackDef& stack, std::string_view icon)
 {
     stack.icon = normalize_stack_icon(icon);
+}
+
+bool is_stack_type(std::string_view item_type) noexcept
+{
+    return std::ranges::find(k_stack_type_keys, item_type) != k_stack_type_keys.end();
 }
 
 std::string resolve_stack_id(const std::vector<StackDef>& stacks,

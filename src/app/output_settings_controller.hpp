@@ -8,6 +8,7 @@
 #include "open_library.hpp"
 #include "show_setup.hpp"
 
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/session/session.hpp>
 
@@ -54,6 +55,10 @@ public:
     /// then says so.
     Q_INVOKABLE [[nodiscard]] QVariantMap updateOutputSettings(const QString& output_id,
                                                                const QVariantMap& fields);
+    /// Do ``actions``, in order, as the General page would, saving once, and
+    /// only if they change something. Throws when they cannot be saved, with
+    /// nothing changed.
+    void work(const std::vector<model::OutputAction>& actions);
     /// The icons an output may have, in picker order.
     Q_INVOKABLE [[nodiscard]] QStringList iconIds() const;
     /// The canvas sizes offered by name to a canvas of ``width`` by ``height``,

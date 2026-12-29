@@ -1,6 +1,7 @@
 #include "seventhslide/model/action.hpp"
 
 #include "seventhslide/json/read.hpp"
+#include "seventhslide/model/stack.hpp"
 
 #include <QString>
 
@@ -69,6 +70,17 @@ std::optional<Action> read_action(const nlohmann::json& entry)
         }
         return std::nullopt;
     }
+    for (const auto& [work, name] : k_output_works) {
+        auto id = json::str_or(entry, name);
+        if (id.empty()) {
+            continue;
+        }
+        auto output = json::str_or(entry, "output");
+        if (output.empty() || (!works_stack(work) && !is_stack_type(id))) {
+            return std::nullopt;
+        }
+        return OutputAction{work, std::move(id), std::move(output)};
+    }
     if (const auto* text = json::find(entry, "message"); text != nullptr && text->is_string()) {
         if (auto message = text->get<std::string>(); message_fits(message)) {
             return MessageAction{std::move(message)};
@@ -87,7 +99,7 @@ bool message_fits(std::string_view text)
 
 bool changes_settings(const Action& action)
 {
-    return std::holds_alternative<MixerAction>(action);
+    return std::holds_alternative<MixerAction>(action) || std::holds_alternative<OutputAction>(action);
 }
 
 std::vector<Action> actions_of(const ServiceItem& item)
@@ -148,6 +160,9 @@ void set_actions(ServiceItem& item, const std::vector<Action>& actions)
                 entry["mute"] = mixer->work == MixerAction::Work::Mute;
             }
             list.push_back(std::move(entry));
+        } else if (const auto* output = std::get_if<OutputAction>(&action)) {
+            list.push_back({{util::name_of(k_output_works, output->work), output->id},
+                            {"output", output->output_id}});
         }
         if (action.header_only) {
             list.back()["header_only"] = true;

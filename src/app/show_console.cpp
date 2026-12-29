@@ -253,18 +253,32 @@ ScheduleController& ShowConsole::open_schedule(std::string program,
 
 void ShowConsole::work_settings(const std::vector<model::Action>& actions)
 {
-    for (const auto& action : actions) {
+    const auto attempt = [this](const auto& change) {
         QString why;
         try {
-            if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
-                why = engine_.mixer().work(*mixer);
-            }
+            why = change();
         } catch (const std::exception& ex) {
-            why = report_entry_error(__func__, ex);
+            why = report_entry_error("work_settings", ex);
         }
         if (!why.isEmpty()) {
             emit errorOccurred(why);
         }
+    };
+    std::vector<model::OutputAction> outputs;
+    for (const auto& action : actions) {
+        if (const auto* mixer = std::get_if<model::MixerAction>(&action)) {
+            attempt([&] { return engine_.mixer().work(*mixer); });
+        } else if (const auto* output = std::get_if<model::OutputAction>(&action)) {
+            outputs.push_back(*output);
+        }
+    }
+    if (!outputs.empty()) {
+        attempt([&] {
+            output_settings_->work(outputs);
+            // What an output has just been given is heard on it from the start.
+            engine_.mixer().sync();
+            return QString();
+        });
     }
 }
 

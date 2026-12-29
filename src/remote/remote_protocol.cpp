@@ -4,6 +4,7 @@
 
 #include <seventhslide/json/parse.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/stack.hpp>
 #include <seventhslide/util/error_text.hpp>
 #include <seventhslide/util/find.hpp>
 
@@ -85,6 +86,8 @@ std::vector<CommandSpec> build_table()
     const ArgSpec transpose{"transpose", A::Int, false,
                             "How many semitones up its chords are played from how they are "
                             "written; down when negative."};
+    const std::vector<std::string_view> content_types(model::k_stack_type_keys.begin(),
+                                                      model::k_stack_type_keys.end());
     const ArgSpec capo{"capo", A::Int, false, "The fret of the capo, 0 to 11; 0 for none."};
     const ArgSpec play_spelling{"playSpelling", A::String, false,
                                 "How the key it is played in is named, when it is transposed to "
@@ -484,7 +487,7 @@ std::vector<CommandSpec> build_table()
              "The level to set in the Audio Mixer, for the `output` or `stack` named, in decibels: 0 is the most, "
              "and -96 is silence. It stays set."},
             {"mute", A::Bool, false, "true to mute the `output` or `stack` named, false to unmute it."},
-            {"output", A::String, false, "The id of the output to blank, freeze, mute or set the level of."},
+            {"output", A::String, false, "The id of the output to blank, freeze or change."},
             {"stack", A::String, false, "The id of the stack to blank, freeze, mute or set the level of."},
             {"sendMessage", A::String, false, "The stage message to put up, at most 500 characters."},
             {"clearMessage", A::Bool, false, "true to take the stage message down."},
@@ -494,6 +497,10 @@ std::vector<CommandSpec> build_table()
             {"seekMedia", A::String, false, "The id of the stack whose video or audio to move to `seconds`."},
             {"skipMedia", A::String, false, "The id of the stack whose video or audio to move by `seconds`."},
             {"seconds", A::Int, false, "Where `seekMedia` goes, or how far `skipMedia` does: below 0 goes back."},
+            {"showStack", A::String, false, "The id of a stack `output` is to show from now on."},
+            {"hideStack", A::String, false, "The id of a stack `output` is to leave out from now on."},
+            {"showContent", A::String, false, "A content type `output` is to show from now on.", content_types},
+            {"hideContent", A::String, false, "A content type `output` is to leave out from now on.", content_types},
             {"headerOnly", A::Bool, false,
              "A divider's only. true to run it when the section's header is used or the section is played, "
              "and not when an item starts the section."}}}},

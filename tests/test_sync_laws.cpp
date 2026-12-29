@@ -572,6 +572,7 @@ private:
                 actions.emplace_back(model::MediaAction{model::MediaWork::Skip, "main", -10});
                 actions.emplace_back(
                     model::MixerAction{model::MixerAction::Work::Level, model::MixerAction::Of::Stack, "main", -12.5});
+                actions.emplace_back(model::OutputAction{model::OutputWork::HideStack, "main", "out-main"});
             }
             model::set_actions(row, actions);
             services.replace_item_data(*row.item_id, row.data);

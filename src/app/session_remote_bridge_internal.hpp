@@ -72,6 +72,15 @@ inline constexpr std::pair<const char*, model::MediaWork> k_media_works_sent[] =
     {"skipMedia", model::MediaWork::Skip},
 };
 
+/// The same for the actions that turn a stack or content type on or off on an
+/// output.
+inline constexpr std::pair<const char*, model::OutputWork> k_output_works_sent[] = {
+    {"showStack", model::OutputWork::ShowStack},
+    {"hideStack", model::OutputWork::HideStack},
+    {"showContent", model::OutputWork::ShowContent},
+    {"hideContent", model::OutputWork::HideContent},
+};
+
 /// The table a service's items are rows of.
 inline constexpr std::string_view k_items = "service_items";
 
