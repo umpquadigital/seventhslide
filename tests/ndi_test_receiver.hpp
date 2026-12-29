@@ -36,15 +36,19 @@ inline QString own_source_name(const QString& test)
         .arg(test, QUuid::createUuid().toString(QUuid::Id128).first(8));
 }
 
-/// A 1 kHz sine, left at half scale and right at a quarter, so the two
-/// channels can be told apart at the far end.
+/// The tone's pitch: a block of it ends a quarter of the way through a wave,
+/// so where one is lost the sound jumps.
+inline constexpr double k_tone_hz = 1025.0;
+
+/// A sine, left at half scale and right at a quarter, so the two channels can
+/// be told apart at the far end.
 class StereoTone final : public audio::AudioSource {
 public:
     void read(float* out, std::size_t frames) override
     {
         for (std::size_t i = 0; i < frames; ++i) {
             const auto v = static_cast<float>(
-                std::sin(2.0 * std::numbers::pi * 1000.0 * static_cast<double>(n_++) / 48000.0));
+                std::sin(2.0 * std::numbers::pi * k_tone_hz * static_cast<double>(n_++) / 48000.0));
             out[2 * i] = 0.5f * v;
             out[2 * i + 1] = 0.25f * v;
         }
