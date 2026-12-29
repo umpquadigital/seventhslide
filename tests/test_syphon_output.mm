@@ -281,6 +281,55 @@ TEST_CASE("A Syphon source stops while a client's message is being read", "[rend
     [next invalidate];
 }
 
+TEST_CASE("A Syphon source ignores a client's message that holds no string", "[render][syphon]")
+{
+    // A keyed archive whose root is ``object``, a property list value.
+    const auto archive_of = [](id object) {
+        NSDictionary* archive = @{
+            @"$version" : @100000,
+            @"$archiver" : @"NSKeyedArchiver",
+            @"$top" : @{@"root" : @{@"CF$UID" : @1}},
+            @"$objects" : @[
+                @"$null", object, @{@"$classname" : @"__NSCFString", @"$classes" : @[ @"NSString" ]}
+            ]
+        };
+        return [NSPropertyListSerialization dataWithPropertyList:archive
+                                                          format:NSPropertyListXMLFormat_v1_0
+                                                         options:0
+                                                           error:nil];
+    };
+    NSData* number = archive_of(@7);
+    NSData* bytes = archive_of([NSData dataWithBytes:"x" length:1]);
+    // Unarchiving a string of this private class throws.
+    NSData* throws = archive_of(@{@"$class" : @{@"CF$UID" : @2}});
+
+    const QString name = unique("Malformed");
+    const QSize size(640, 360);
+    SyphonSink sink;
+    REQUIRE(sink.start(name, size));
+    sink.present(half_red(size));
+
+    // Sent past Syphon's own sender, which drops a message for a later one of its type.
+    NSString* uuid = announced(name)[SyphonServerDescriptionUUIDKey];
+    CFMessagePortRef port = CFMessagePortCreateRemote(nullptr, (__bridge CFStringRef)uuid);
+    REQUIRE(port != nullptr);
+    const CFTimeInterval longest = seventhslide::test::scaled(20000) / 1000.0;
+    for (NSData* payload in @[ number, bytes, throws ]) {
+        for (const SInt32 type : {SyphonMessageTypeAddClientForInfo, SyphonMessageTypeAddClientForFrames,
+                                  SyphonMessageTypeRemoveClientForInfo,
+                                  SyphonMessageTypeRemoveClientForFrames}) {
+            CHECK(CFMessagePortSendRequest(port, type, (__bridge CFDataRef)payload, longest, 0, nullptr,
+                                           nullptr)
+                  == kCFMessagePortSuccess);
+        }
+    }
+    CFRelease(port);
+
+    // The source reads its messages in order, so it is done with those.
+    SyphonClientBase* client = connected(name);
+    CHECK(comes([&] { return over_black(seen(client)); }));
+}
+
 TEST_CASE("A live Syphon destination is renamed without losing its clients",
           "[render][syphon][destinations]")
 {

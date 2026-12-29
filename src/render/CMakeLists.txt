@@ -58,7 +58,16 @@ if(APPLE)
     if(_receiver_kept STREQUAL _receiver_code)
         message(FATAL_ERROR "SyphonCFMessageReceiver.m has changed: see whether its port retains it now.")
     endif()
-    file(CONFIGURE OUTPUT ${_receiver} CONTENT "${_receiver_kept}" @ONLY)
+    # NSKeyedUnarchiver returns a number or data whatever classes are allowed, and
+    # some archives make it throw. In this copy either is read as no payload.
+    set(_decode "decoded = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes fromData:(__bridge  NSData *)data error:nil];")
+    string(REPLACE "${_decode}" "@try { ${_decode} } @catch (NSException *) { decoded = nil; }
+        if (![classes objectsPassingTest:^BOOL(Class c, BOOL *stop) { return [(id)decoded isKindOfClass:c]; }].count) decoded = nil;"
+        _receiver_checked "${_receiver_kept}")
+    if(_receiver_checked STREQUAL _receiver_kept)
+        message(FATAL_ERROR "SyphonCFMessageReceiver.m has changed: see whether it checks what it decodes now.")
+    endif()
+    file(CONFIGURE OUTPUT ${_receiver} CONTENT "${_receiver_checked}" @ONLY)
     add_library(seventhslide_syphon STATIC
         ${_receiver}
         ${syphon_SOURCE_DIR}/SyphonCFMessageSender.m
