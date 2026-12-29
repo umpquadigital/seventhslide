@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -102,6 +103,8 @@ struct StackBuildContext {
     /// (``StackRuntime::scene_frames``) and not a slide's picture
     /// (``scene_frame_at``).
     std::string_view message = {};
+    /// The linked words read (``SceneExtras::linked``), for the same frames.
+    std::shared_ptr<const canvas::LinkedWords> linked = {};
 };
 
 /// The frames ``scene_frames`` built, and what they were built from.

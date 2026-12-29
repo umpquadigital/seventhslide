@@ -213,6 +213,7 @@ void to_json(nlohmann::json& j, const Object& v)
             j["table"] = v.table;
         } else {
             put_unless(j, "scroll", v.scroll, Scroll{});
+            put_unless(j, "text_link", v.text_link, TextLink{});
         }
         break;
     case ObjectType::Indicator:
@@ -377,10 +378,11 @@ void from_json(const nlohmann::json& j, Object& v)
     json::read_object(j, "paragraph", v.paragraph);
     json::read_object(j, "picture", v.picture);
     json::read_object(j, "video", v.video);
-    // Only words of a text box scroll, and only a table has cells: what
-    // another object's stored form says of them is not read.
+    // Only a text box's words scroll or are linked, and only a table has
+    // cells: what another object's stored form says of them is not read.
     if (v.type == ObjectType::Text) {
         json::read_object(j, "scroll", v.scroll);
+        json::read_object(j, "text_link", v.text_link);
     }
     if (v.type == ObjectType::Table) {
         v.table = json::object_or_empty(j, "table").get<Table>();

@@ -614,6 +614,59 @@ TEST_CASE("A stage message shows from the next frame on, and builds nothing", "[
     CHECK(shown().empty());
 }
 
+TEST_CASE("Linked words show from the next frame on, and build nothing", "[session][text-link]")
+{
+    namespace canvas = seventhslide::canvas;
+    Session session(g_measurer);
+    auto oc = main_output();
+    auto design = seventhslide::theme::default_elements();
+    auto box = seventhslide::test::title_text_element("Sample");
+    box.object.id = "te_news";
+    box.object.text_link = {.source = canvas::LinkSource::File, .file = "/a.txt"};
+    seventhslide::test::add_element(design.song, box);
+    seventhslide::test::use_design(oc, design);
+    session.set_outputs({oc});
+    CHECK(session.links().empty());
+    session.play_song({.lyrics = "---[Verse:1]---\nOne\n", .verse_order = "v1"});
+    CHECK(session.links() == canvas::Links{{box.object.text_link.key(), 300}});
+
+    const auto shown = [&] { return element_text(session.scene_frames().at(0), "te_news"); };
+    const auto read = [&](const char* words) {
+        session.set_linked_words(std::make_shared<canvas::LinkedWords>(
+            canvas::LinkedWords{{box.object.text_link.key(), {{words, ""}}}}));
+    };
+    const auto build = session.focused_stack().program.build_id();
+    read("Go");
+    CHECK(shown() == "Go");
+    read("Stop");
+    CHECK(shown() == "Stop");
+    CHECK(session.focused_stack().program.build_id() == build);
+    // A slide's picture has the box's own.
+    const auto thumb = session.scene_frame_at({session.focused_stack_id()}, "out-main", 0);
+    REQUIRE(thumb.has_value());
+    CHECK(element_text(*thumb, "te_news") == "Sample");
+
+    // Nothing shows, nothing is read.
+    session.clear_all_stacks();
+    CHECK(session.links().empty());
+
+    // A slide's own, wherever in the item it is.
+    auto doc = load_doc("simple_two_outputs.json");
+    seventhslide::freeform::Object news;
+    news.id = "o_news";
+    news.type = seventhslide::freeform::ObjectType::Text;
+    news.text_link = {.source = canvas::LinkSource::Feed, .url = "http://b"};
+    // Two that show one feed: as often as either asks.
+    auto often = news;
+    often.id = "o_often";
+    often.text_link.seconds = 2;
+    doc.decks.front().slides.front().objects = {often};
+    doc.decks.front().slides.back().objects = {news};
+    session.set_outputs({{.id = doc.decks.front().output_id, .name = "Main"}});
+    session.play_freeform({.name = "News", .document = doc});
+    CHECK(session.links() == canvas::Links{{news.text_link.key(), 2}});
+}
+
 TEST_CASE("Session play_freeform simple two outputs", "[session][freeform]")
 {
     Session session(g_measurer);

@@ -303,6 +303,26 @@ TEST_CASE("an object's parts round-trip and are stored only when set", "[freefor
     CHECK(j.get<Object>() == clock);
 }
 
+TEST_CASE("What a text box is linked to is stored, and no other object's", "[freeform][document][text-link]")
+{
+    seventhslide::freeform::Object obj;
+    CHECK_FALSE(nlohmann::json(obj).contains("text_link"));
+    obj.text_link = {.source = cv::LinkSource::Feed,
+                     .file = "/news.txt",
+                     .url = "https://example.org/feed",
+                     .descriptions = true,
+                     .items = 3,
+                     .seconds = 15};
+    nlohmann::json j = obj;
+    CHECK(j.get<Object>() == obj);
+    j["text_link"]["items"] = 5000;
+    CHECK(j.get<Object>().text_link.items == 50);
+    j["text_link"]["seconds"] = 0;
+    CHECK(j.get<Object>().text_link.seconds == 1);
+    j["type"] = "indicator";
+    CHECK(j.get<Object>().text_link == cv::TextLink{});
+}
+
 TEST_CASE("A text box's scrolling is stored, and no other object's", "[freeform][document][scroll]")
 {
     seventhslide::freeform::Object obj;

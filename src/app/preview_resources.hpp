@@ -8,6 +8,7 @@
 // finishing on another thread may use the measurer, its faces and the image
 // cache (each locks itself) and read image_cache().
 
+#include "linked_texts.hpp"
 #include "thumb_jobs.hpp"
 
 #include <seventhslide/fonts/font_registry.hpp>
@@ -77,6 +78,10 @@ public:
     /// What they are made on.
     [[nodiscard]] ThumbJobs& thumb_jobs() noexcept { return thumb_jobs_; }
 
+    /// The files and feeds text boxes are linked to, read once for every
+    /// show. The GUI thread's.
+    [[nodiscard]] LinkedTexts& linked_texts() noexcept { return linked_texts_; }
+
 private:
     fonts::FontRegistry fonts_;
     layout::QtTextMeasurer measurer_;
@@ -84,6 +89,7 @@ private:
     int theme_revision_ = 0;
     int pictures_revision_ = 0;
     bool warms_galleries_ = false;
+    LinkedTexts linked_texts_;
     /// Last, so it is destroyed first: its jobs use the rest.
     ThumbJobs thumb_jobs_;
 };

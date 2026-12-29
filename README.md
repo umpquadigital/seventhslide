@@ -27,8 +27,9 @@ of the current song and three outputs](docs/images/main-window.png)
   a time. Each screen chooses how much to show around the current line: the
   whole slide, a couple of lines at a time, or the current line with the next
   one.
-- **Freeform slides:** A slide editor for everything else. Items and whole
-  services can be exported as files and imported into another library.
+- **Freeform slides:** A slide editor for everything else. A text box can
+  scroll like a ticker, and can show a text file or an RSS feed. Items and
+  whole services can be exported as files and imported into another library.
 - **Media:** Images, video and audio, with an audio mixer. Webcams and
   capture cards can be shown from the Live tab. On Windows, with PowerPoint
   installed, a presentation's slides can be brought in as pictures, in an

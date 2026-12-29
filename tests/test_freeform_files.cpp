@@ -364,6 +364,32 @@ TEST_CASE("Only the library's outputs' decks leave it", "[freeform-files]")
     CHECK(ex::entries_named(sample_document({"m"}, "media/x.jpg")) == std::set<std::string>{"media/x.jpg"});
 }
 
+TEST_CASE("A Freeform file never says which files of a computer its boxes read", "[freeform-files]")
+{
+    namespace canvas = seventhslide::canvas;
+    seventhslide::test::TempDir tmp;
+    auto doc = sample_document({"main"}, "");
+    ff::Object box;
+    box.id = "o_news";
+    box.text_link = {.source = canvas::LinkSource::File, .file = "/home/office/news.txt"};
+    doc.decks[0].slides[0].objects = {box};
+    ex::BundleSource source;
+    source.outputs = {{"main", "Main", {1920, 1080}}};
+    source.items.push_back({"News", "", {}, doc, ""});
+    const auto file = tmp.path / "News.ssfb";
+    REQUIRE(ex::write_bundle(source, file, {}).ok);
+
+    std::string refusal;
+    auto opened = ex::open_freeform_file(file, refusal);
+    REQUIRE(opened);
+    const auto stored = opened->bundle.read(*opened->bundle.find(opened->manifest.items[0].entry), 1 << 20, refusal);
+    REQUIRE(stored);
+    CHECK(stored->find("office") == std::string::npos);
+    REQUIRE(opened->items.at(0).document);
+    CHECK(opened->items[0].document->decks[0].slides[0].objects.at(0).text_link
+          == canvas::TextLink{.source = canvas::LinkSource::File});
+}
+
 TEST_CASE("A Freeform file written opens again with its items, files and fonts", "[freeform-files]")
 {
     seventhslide::test::TempDir tmp;

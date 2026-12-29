@@ -6,6 +6,7 @@
 #include "pixel_compare.hpp"
 #include "scene_frame_helpers.hpp"
 
+#include <seventhslide/canvas/text_link.hpp>
 #include <seventhslide/layout/text_measurer.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/scene/scene_frame.hpp>
@@ -15,6 +16,7 @@
 #include <QImage>
 #include <QSize>
 
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -209,10 +211,20 @@ TEST_CASE("Words that build in set off as they do", "[render][scroll][builds]")
     frame.objects.front().builds = {{.effect = seventhslide::canvas::AnimationEffect::Appear,
                                      .start_ms = 1000}};
     frame.builds_end_ms = 1000;
+    frame.unfilled.emplace();
     out.show(frame);
     out.presenter.scroll_for_test(1000);
     out.presenter.set_fade_progress_for_test(1.0);
     CHECK(out.words_at() == -1);
+    out.presenter.scroll_for_test(2000);
+    CHECK(out.words_at() > 590);
+    CHECK(out.words_at() < 620);
+
+    // Other words read once it is in set off at once.
+    frame.objects.front().text = ticker("a", "World");
+    frame.linked = std::make_shared<seventhslide::canvas::LinkedWords>();
+    out.show(frame);
+    CHECK_FALSE(out.presenter.is_fading());
     out.presenter.scroll_for_test(2000);
     CHECK(out.words_at() > 590);
     CHECK(out.words_at() < 620);

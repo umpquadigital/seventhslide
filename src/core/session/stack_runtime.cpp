@@ -555,6 +555,7 @@ std::vector<scene::SceneFrame> StackRuntime::scene_frames(const StackBuildContex
 {
     auto extras = scene_extras_;
     extras.message = ctx.message;
+    extras.linked = ctx.linked;
     const auto mode = scene::scene_mode_for(kind_);
     auto& cache = frame_cache_;
     const auto revision = ctx.measurer.revision();

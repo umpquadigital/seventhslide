@@ -119,6 +119,17 @@ void point_at_entries(freeform::Document& doc, const std::map<std::string, std::
     });
 }
 
+void forget_linked_files(freeform::Document& doc)
+{
+    for (auto& deck : doc.decks) {
+        for (auto& slide : deck.slides) {
+            for (auto& object : slide.objects) {
+                object.text_link.file.clear();
+            }
+        }
+    }
+}
+
 bool too_large(const nlohmann::json& document)
 {
     // A reference is written anew on its way (an entry ``media/<64 hex>.ext``

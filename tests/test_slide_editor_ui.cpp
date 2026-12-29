@@ -5,6 +5,7 @@
 #include "canvas_test_helpers.hpp"
 #include "facade_all.hpp"
 #include "facade_helpers.hpp"
+#include "file_test_helpers.hpp"
 #include "font_controller.hpp"
 #include "font_fixtures.hpp"
 #include "font_store.hpp"
@@ -23,6 +24,7 @@
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/layout/chords.hpp>
 #include <seventhslide/model/content.hpp>
+#include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/theme/show_values.hpp>
 
 #include <QAccessible>
@@ -41,6 +43,7 @@
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
+#include <QUrl>
 #include <QVariant>
 
 #include <algorithm>
@@ -550,6 +553,54 @@ TEST_CASE("The sidebar has a text box scroll", "[ui][slide-editor][scroll]")
     w.toggle("sideScrollRepeat");
     CHECK_FALSE(w.sel("scroll_repeat").toBool());
     CHECK_FALSE(w.visible("sideScrollDistance"));
+}
+
+TEST_CASE("The sidebar links a text box to a text file or a feed", "[ui][slide-editor][text-link]")
+{
+    EditorWindow w;
+    const auto id = w.open_freeform("Card");
+    REQUIRE(w.state->setProperty("sectionClosed", QVariantMap{}));
+    w.add_text(QStringLiteral("Sample"));
+    REQUIRE(w.visible("sideLinkSource"));
+    CHECK_FALSE(w.visible("sideLinkFile"));
+    CHECK_FALSE(w.visible("sideLinkUrl"));
+
+    w.pick("sideLinkSource", QStringLiteral("feed"));
+    CHECK(w.visible("sideLinkUrl"));
+    CHECK(w.visible("sideLinkItems"));
+    CHECK(w.visible("sideLinkDescriptions"));
+    CHECK(w.visible("sideLinkSeconds"));
+    REQUIRE(QMetaObject::invokeMethod(w.control("sideLinkUrl"), "committed",
+                                      Q_ARG(QString, QStringLiteral("example.org/feed"))));
+    CHECK(w.sel("text_link_url").toString() == QStringLiteral("example.org/feed"));
+
+    w.pick("sideLinkSource", QStringLiteral("file"));
+    CHECK_FALSE(w.visible("sideLinkUrl"));
+    CHECK_FALSE(w.visible("sideLinkSeconds"));
+    CHECK(w.visible("sideLinkFile"));
+    seventhslide::test::TempDir tmp;
+    const auto news = tmp.path / "news.txt";
+    seventhslide::test::write_file(news, "Soup on Friday\n");
+    REQUIRE(w.objects()->linkToFile(QUrl::fromLocalFile(QString::fromStdString(news.string()))).isEmpty());
+
+    // Played, it shows the file's words; the stage shows its own.
+    REQUIRE(w.edit()->save().isEmpty());
+    w.objects()->clearSelection();
+    REQUIRE(w.facade.library_show().live()->playFreeform(id, true));
+    auto& session = w.facade.library_show().session();
+    const auto shows = [&] {
+        for (const auto& frame : session.scene_frames()) {
+            for (const auto& object : frame.objects) {
+                if (object.text) {
+                    return seventhslide::model::plain_text_lines(object.text->lines);
+                }
+            }
+        }
+        return std::string();
+    };
+    CHECK(seventhslide::test::wait_until([&] { return shows() == "Soup on Friday"; }));
+    seventhslide::test::write_file(news, "Soup is off\n");
+    CHECK(seventhslide::test::wait_until([&] { return shows() == "Soup is off"; }));
 }
 
 TEST_CASE("The sidebar has a clock count down to the service, and to a timer", "[ui][slide-editor][timers]")

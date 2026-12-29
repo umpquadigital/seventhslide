@@ -620,6 +620,15 @@ constexpr std::array k_properties = {
         "scroll_distance", "expected a distance", canvas::k_scroll_distance_range),
     text_row<&Object::scroll, &canvas::Scroll::separator>("scroll_separator",
                                                           "expected a separator"),
+    // Words read from elsewhere.
+    enum_row<&Object::text_link, &canvas::TextLink::source>("text_link", "invalid source"),
+    text_row<&Object::text_link, &canvas::TextLink::file>("text_link_file", "expected a file"),
+    text_row<&Object::text_link, &canvas::TextLink::url>("text_link_url", "expected an address"),
+    flag_row<&Object::text_link, &canvas::TextLink::descriptions>("text_link_descriptions"),
+    whole_row<&Object::text_link, &canvas::TextLink::items>(
+        "text_link_items", "expected a number of items", canvas::k_link_items_range),
+    whole_row<&Object::text_link, &canvas::TextLink::seconds>(
+        "text_link_seconds", "expected a number of seconds", canvas::k_link_seconds_range),
     Property{"shape_kind",
              [](const Property&, Object& o, const json& v) {
                  const auto kind = pv::named(v, geom::shape_kind_from_string);

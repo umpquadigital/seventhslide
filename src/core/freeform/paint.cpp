@@ -59,6 +59,7 @@ layout::OverlayBox overlay_box_of(const Object& obj)
     box.effects = obj.effects;
     box.paragraph = obj.paragraph;
     box.scroll = obj.scroll;
+    box.text_link = obj.text_link;
     return box;
 }
 

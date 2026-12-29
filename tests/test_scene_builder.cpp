@@ -19,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -666,6 +667,69 @@ TEST_CASE("A theme's box shows the stage message, and goes with it", "[scene][me
     CHECK(element_text(kept, "te_message") == "Please stand");
     CHECK(object(gone, "te_message") == nullptr);
     CHECK(kept.unfilled == gone.unfilled);
+}
+
+TEST_CASE("A linked box shows what was read, in its own type, and goes with nothing", "[scene][text-link]")
+{
+    namespace canvas = seventhslide::canvas;
+    using Texts = std::vector<std::string>;
+    const canvas::LinkKey news{canvas::LinkSource::Feed, "http://news"};
+    auto in = song_input("---[Verse:1]---\nOne\n", "t1 v1");
+    in.song.title = "A Mighty Fortress";
+    const auto built_with = [&](int seconds) {
+        auto oc = make_song_oc();
+        auto text = th::title_text_element("");
+        text.object.id = "te_news";
+        text.object.italic = true;
+        text.object.text_link = {.source = news.first, .url = news.second, .seconds = seconds};
+        auto design = th::design_of(oc);
+        th::add_element(design.song, text);
+        auto title = text;
+        title.object.id = "te_title_news";
+        th::use_song_theme(oc, th::with_titles(json::object(), design, {title}));
+        in.outputs = {oc};
+        return build_slides(in, measurer);
+    };
+    auto built = built_with(5);
+    const auto shown = [&](int slide, std::shared_ptr<const canvas::LinkedWords> linked, bool live = true) {
+        seventhslide::scene::SceneFrameRequest req{
+            built.outputs.at(0), SceneMode::Song, 1920, 1080, slide, song_extras(in.song), &measurer};
+        req.extras.message = "Go";
+        req.extras.linked = std::move(linked);
+        req.keep_live_tokens = !live;
+        return build_scene_frame(req);
+    };
+    const auto read = std::make_shared<const canvas::LinkedWords>(
+        canvas::LinkedWords{{news, {{"<b>{alert-message}</b> [G]", ""}, {"Two", ""}}}});
+
+    for (const int slide : {0, 1}) {
+        CAPTURE(slide);
+        const auto up = shown(slide, read);
+        CHECK(box_texts(up) == Texts{"<b>{alert-message}</b> [G]\nTwo"});
+        CHECK(up.linked == read);
+        const auto& box = slide == 0 ? up.overlay.boxes.at(0) : *up.objects.at(0).text;
+        CHECK(box.lines.at(0).at(0).style.italic);
+        // On a title slide it is not title text: the opening lines show.
+        CHECK(up.text.has_value());
+
+        // Not read yet, or read with nothing in it.
+        const auto none = shown(slide, std::make_shared<canvas::LinkedWords>());
+        CHECK(box_texts(none).empty());
+        CHECK(box_texts(shown(slide, std::make_shared<canvas::LinkedWords>(canvas::LinkedWords{{news, {}}})))
+                  .empty());
+        CHECK(none.unfilled.has_value());
+        CHECK(none.unfilled == up.unfilled);
+        // Saved as Freeform, it is there to be filled as that plays.
+        CHECK(box_texts(shown(slide, nullptr, false)).size() == 1);
+
+        // How often it is read is no other picture.
+        built = built_with(1);
+        const auto often = shown(slide, read);
+        CHECK(often.overlay == up.overlay);
+        CHECK(often.objects == up.objects);
+        CHECK(often.unfilled == up.unfilled);
+        built = built_with(5);
+    }
 }
 
 TEST_CASE("A stage message on a title slide is not title text", "[scene][message][title]")

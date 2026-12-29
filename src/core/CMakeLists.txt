@@ -112,6 +112,7 @@ add_library(seventhslide_core STATIC
 
     parse/bible.cpp
     parse/bible_osis.cpp
+    parse/feed.cpp
     parse/lyrics_blocks.cpp
     parse/section_labels.cpp
     parse/song_chordpro.cpp
@@ -129,6 +130,7 @@ add_library(seventhslide_core STATIC
     canvas/layout.cpp
     canvas/clock_timer.cpp
     canvas/scroll.cpp
+    canvas/text_link.cpp
     canvas/object.cpp
     canvas/parts.cpp
 

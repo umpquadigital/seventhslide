@@ -290,6 +290,9 @@ private:
         /// Which content change this is: the worker keeps its cross-fade
         /// scratch and any carried picture for the change they were made for.
         std::uint64_t generation = 0;
+        /// The last time new words came during a content change: the scratch
+        /// the worker made before then does not have them.
+        std::uint64_t reworded = 0;
         /// How far into the content's change its clock is.
         double elapsed_ms = 0.0;
         /// The words that scroll on the content's two sides, and their clock,

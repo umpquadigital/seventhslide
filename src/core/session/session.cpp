@@ -28,7 +28,45 @@ StackBuildContext Session::build_context() const
         organization_name_,
         service_themes_,
         message_,
+        linked_words_,
     };
+}
+
+canvas::Links Session::links() const
+{
+    canvas::Links out;
+    const auto note = [&out](const canvas::TextLink& link) {
+        if (link.on()) {
+            canvas::add_link(out, link.key(), link.seconds);
+        }
+    };
+    const auto note_theme = [&note](const theme::ResolvedTheme& theme) {
+        for (const auto ctx : theme::k_element_contexts) {
+            for (const auto& element : theme.elements.at(ctx)) {
+                note(element.object.text_link);
+            }
+        }
+    };
+    for (const auto& stack : stacks_) {
+        for (const auto side : {StackSide::Program, StackSide::Preview}) {
+            const auto* runtime = stack.side(side);
+            if (runtime == nullptr) {
+                continue;
+            }
+            for (const auto& output : runtime->last_build().outputs) {
+                note_theme(output.theme);
+                std::ranges::for_each(output.segment_themes, note_theme);
+                for (const auto& slide : output.compiled_slides) {
+                    for (const auto& object : slide.objects) {
+                        if (object.text) {
+                            note(object.text->text_link);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return out;
 }
 
 const Stack* Session::find_stack(std::string_view id) const noexcept

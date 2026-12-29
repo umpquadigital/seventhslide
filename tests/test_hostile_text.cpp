@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <seventhslide/canvas/text_link.hpp>
 #include <seventhslide/crypto/sha256.hpp>
 #include <seventhslide/crypto/signing.hpp>
 #include <seventhslide/db/schema.hpp>
@@ -14,6 +15,7 @@
 #include <seventhslide/music/chord.hpp>
 #include <seventhslide/music/transpose.hpp>
 #include <seventhslide/parse/bible.hpp>
+#include <seventhslide/parse/feed.hpp>
 #include <seventhslide/parse/lyrics_blocks.hpp>
 #include <seventhslide/parse/song_import.hpp>
 #include <seventhslide/sync/file_bytes.hpp>
@@ -225,6 +227,18 @@ TEST_CASE("Hostile Bibles are read in time", "[hostile]")
         read_bible("<osis><osisText osisIDWork=\"Hostile\"><div type=\"book\" osisID=\"Gen\">"
                    "<chapter osisID=\"Gen.1\"><verse osisID=\"Gen.1.1\">" + escaped
                    + "</verse></chapter></div></osisText></osis>");
+    });
+}
+
+TEST_CASE("Hostile feeds and linked files are read in time", "[hostile]")
+{
+    reads_each_in_time([](std::string_view text) {
+        const auto escaped = seventhslide::util::xml_escape(text);
+        keep(parse::parse_feed("<rss><channel><item><title>" + escaped + "</title><description>" + escaped
+                                   + "</description></item></channel></rss>",
+                               50)
+                 .size());
+        keep(seventhslide::canvas::text_file_items(text).size());
     });
 }
 

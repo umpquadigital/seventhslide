@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,7 +21,7 @@
 
 namespace seventhslide::scene {
 
-/// Token values, media and the stage message carried beside the rebuild result.
+/// Token values, media, the stage message and linked words carried beside the rebuild result.
 struct SceneExtras {
     /// What the item playing has for its theme's tokens
     /// (``layout::song_template_vars``, ``bible_ref_token_values``). Empty for
@@ -33,6 +34,10 @@ struct SceneExtras {
     /// The stage message up, on one line; empty for none. It shows where a
     /// theme or a Freeform slide has ``layout::k_message_token``.
     std::string message;
+    /// What the boxes linked to a file or a feed show
+    /// (``canvas::linked_lines``). None, as in a design or a thumbnail, and
+    /// they show their own words.
+    std::shared_ptr<const canvas::LinkedWords> linked;
 
     [[nodiscard]] bool operator==(const SceneExtras&) const = default;
 };

@@ -28,6 +28,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
@@ -179,6 +180,8 @@ public:
     /// Have the selected clock follow ``timer``, one of ``clockTimers``'
     /// values. One step to undo.
     Q_INVOKABLE QString followTimer(const QString& timer);
+    /// Link the selected text box to ``file``, a file chooser's.
+    Q_INVOKABLE QString linkToFile(const QUrl& file);
 
     // --- state ----------------------------------------------------------
     [[nodiscard]] QStringList selectedIds() const;

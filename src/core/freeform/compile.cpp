@@ -162,6 +162,7 @@ bool run_on_lines(std::vector<model::RichLine>& lines, std::vector<model::RichLi
     // One column: the upcoming cues are fitted down it.
     box.paragraph.columns = 1;
     box.scroll = {};
+    box.text_link = {};
     box.show_chords = obj.show_chords;
     box.chords = obj.chords;
     if (fills_with_upcoming(doc, obj)) {
@@ -339,7 +340,7 @@ struct SlideCompile {
         auto box =
             compile_text_object(at.doc, at.deck, at.slide_index, obj, at.values, at.measurer);
         box.id = obj.id;
-        if (!box.lines.empty()) {
+        if (!box.lines.empty() || box.text_link.on()) {
             out.text = std::move(box);
         }
         // The frame behind the words, when the box has one; it paints with or

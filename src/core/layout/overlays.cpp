@@ -303,7 +303,7 @@ OverlayScene build_overlay_scene(
         std::erase_if(ob.lines, [](const model::RichLine& line) {
             return !value_nonempty(model::plain_text(line));
         });
-        if (!ob.lines.empty()) {
+        if (!ob.lines.empty() || ob.text_link.on()) {
             scene.boxes.push_back(std::move(ob));
         }
     }
@@ -374,6 +374,9 @@ bool has_words(const OverlayBox& box)
 bool has_title_text(const OverlayScene& overlay)
 {
     return std::ranges::any_of(overlay.boxes, [](const OverlayBox& box) {
+        if (box.text_link.on()) {
+            return false;
+        }
         if (!holds_message(box)) {
             return true;
         }

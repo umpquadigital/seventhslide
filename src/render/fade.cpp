@@ -29,7 +29,7 @@ namespace {
     [[maybe_unused]] const auto& [output_id, output_name, canvas_width, canvas_height, mode,
                                   slide_index, stack_id, is_blank, is_frozen,
                                   background, background_blanks, text, overlay, objects, unfilled,
-                                  image, video, web, live, media_stand_in, stacked_below,
+                                  linked, image, video, web, live, media_stand_in, stacked_below,
                                   clock_timers,
                                   content_transition, builds_end_ms, background_transition] = a;
     return a.output_id == b.output_id && a.output_name == b.output_name
@@ -49,6 +49,8 @@ enum class Difference {
     None,
     /// The stage message alone: sent, changed or taken down.
     Message,
+    /// The words of linked boxes, read or read again.
+    Linked,
     Content,
 };
 
@@ -60,7 +62,10 @@ enum class Difference {
     if (a.overlay == b.overlay && a.objects == b.objects) {
         return Difference::None;
     }
-    return a.unfilled && a.unfilled == b.unfilled ? Difference::Message : Difference::Content;
+    if (!a.unfilled || a.unfilled != b.unfilled) {
+        return Difference::Content;
+    }
+    return a.linked == b.linked ? Difference::Message : Difference::Linked;
 }
 
 [[nodiscard]] bool paints_nothing(const scene::SceneBackground& bg) noexcept
@@ -79,7 +84,11 @@ FadePresentAction FadePresenter::present(scene::SharedSceneFrame next)
         current_ = std::move(next);
         return FadePresentAction::Noop;
     }
-    if (differs == Difference::Message) {
+    if (differs == Difference::Linked && is_fading()) {
+        current_ = std::move(next);
+        return FadePresentAction::Reword;
+    }
+    if (differs == Difference::Message || differs == Difference::Linked) {
         // The slide is the one already in: its transition and builds do not
         // play again. A change still under way is finished.
         return change(std::move(next), false);

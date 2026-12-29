@@ -83,6 +83,11 @@ SlideObjectsSession::SlideObjectsSession(SlideEditSession& owner)
     connect(this, &SlideObjectsSession::selectionChanged, this, &SlideObjectsSession::clockTimersChanged);
 }
 
+QString SlideObjectsSession::linkToFile(const QUrl& file)
+{
+    return setSelectedProperty(QStringLiteral("text_link_file"), file.toLocalFile());
+}
+
 void SlideObjectsSession::rebuild_canvas()
 {
     canvas_objects_ = build_canvas_objects();

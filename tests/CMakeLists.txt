@@ -167,6 +167,7 @@ seventhslide_add_tests(core LIBS seventhslide_flat_style SOURCES
         test_freeform_slide_copy.cpp
         test_hash.cpp
         test_hostile_text.cpp
+        test_text_link.cpp
         test_json_read.cpp
         test_layout_snapshot.cpp
         test_library_db.cpp
@@ -287,6 +288,7 @@ seventhslide_add_tests(app APP
     SOURCES
         test_app_list_models.cpp
         test_app_updater.cpp
+        test_linked_texts.cpp
         test_release_notes.cpp
         test_author_list_model.cpp
         test_convert_controller.cpp
