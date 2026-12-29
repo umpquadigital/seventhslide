@@ -304,7 +304,6 @@ TEST_CASE("element properties read back by the names they are written by", "[the
     const json written = {
         {"rule", "first"},
         {"count", 3},
-        {"show_when", "song_copyright"},
         {"ignore_blank", true},
         {"conditions", conditions_to_json(seventhslide::theme::when_song_shows_copyright())},
         {"active_line_family", "Georgia"},

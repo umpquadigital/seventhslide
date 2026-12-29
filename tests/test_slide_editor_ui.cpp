@@ -1431,29 +1431,139 @@ TEST_CASE("Insert places an upcoming lines box, set in its sidebar section", "[u
     CHECK(w.visible("sideUpcomingCount"));
 }
 
-TEST_CASE("A song theme's elements can follow the song's copyright toggle", "[ui][slide-editor]")
+TEST_CASE("The sidebar sets the conditions a theme's element shows on", "[ui][slide-editor][conditions]")
 {
     EditorWindow w;
+    w.open_theme("song");
+    REQUIRE(w.objects()->insert(QStringLiteral("text")).isEmpty());
+    w.exposed();
+    const auto stored = [&w] { return w.sel("conditions").toMap(); };
+    const auto listed = [&](int at) { return stored().value(QStringLiteral("list")).toList().value(at).toMap(); };
+    const auto count = [&] { return stored().value(QStringLiteral("list")).toList().size(); };
+    /// The control ``name`` of condition ``at``.
+    const auto part = [&](int at, const char* name) {
+        QCoreApplication::processEvents();
+        const auto rows = visible_qml_items_of(w.dialog, "SidebarConditionRow");
+        INFO("condition " << at << ", " << name);
+        REQUIRE(at < rows.size());
+        return need(rows.at(at)->findChild<QQuickItem*>(QString::fromLatin1(name)));
+    };
+    const auto pick = [](QObject* field, const char* value) {
+        REQUIRE(QMetaObject::invokeMethod(field, "picked", Q_ARG(QVariant, QString::fromLatin1(value))));
+    };
 
-    // A song's slides and its title slides both play beside the song's toggle,
-    // and each opens with a notice that follows it.
+    const auto selected = [&](int at) {
+        return visible_qml_items_of(w.dialog, "SidebarConditionRow").at(at)->property("selected").toBool();
+    };
+    // With none, there is only adding one.
+    CHECK_FALSE(w.item("sideConditionRemove")->isEnabled());
+
+    // One added is picked, its values open: searched by typing, Return picks.
+    w.press("sideConditionAdd");
+    REQUIRE(count() == 1);
+    REQUIRE(QTest::qWaitFor([&] { return part(0, "sideConditionValue")->property("open").toBool(); }));
+    for (const char c : std::string("verse num")) {
+        QTest::keyClick(w.window, c);
+    }
+    QTest::keyClick(w.window, Qt::Key_Return);
+    REQUIRE(count() == 1);
+    CHECK(listed(0) == QVariantMap{{"value", "current-verse-num"}, {"compare", "is"}, {"to", "1"}});
+    CHECK_FALSE(w.item("sideConditionsAny")->isEnabled());
+
+    REQUIRE(QMetaObject::invokeMethod(part(0, "sideConditionNumber"), "commit", Q_ARG(double, 2)));
+    pick(part(0, "sideConditionCompare"), "more");
+    CHECK(listed(0) == QVariantMap{{"value", "current-verse-num"}, {"compare", "more"}, {"to", "2"}});
+    // Nothing to compare with: no field for it.
+    pick(part(0, "sideConditionCompare"), "empty");
+    CHECK_FALSE(part(0, "sideConditionNumber")->isVisible());
+    CHECK_FALSE(part(0, "sideConditionText")->isVisible());
+
+    // A second, and whether either is enough.
+    w.press("sideConditionAdd");
+    REQUIRE(count() == 2);
+    CHECK(selected(1));
+    REQUIRE(QTest::qWaitFor([&] { return part(1, "sideConditionValue")->property("open").toBool(); }));
+    QTest::keyClick(w.window, Qt::Key_Escape);
+    pick(part(1, "sideConditionValue"), "current-verse-type");
+    CHECK(part(1, "sideConditionChoice")->property("options").toList().size() == 8);
+    pick(part(1, "sideConditionChoice"), "Chorus");
+    CHECK(listed(1).value("to").toString() == QStringLiteral("Chorus"));
+    CHECK_FALSE(stored().value(QStringLiteral("any")).toBool());
+    REQUIRE(QMetaObject::invokeMethod(w.control("sideConditionsAny"), "chosen", Q_ARG(int, 1)));
+    CHECK(stored().value(QStringLiteral("any")).toBool());
+
+    // Another value starts its condition again.
+    pick(part(0, "sideConditionValue"), "song-title");
+    CHECK(listed(0) == QVariantMap{{"value", "song-title"}, {"compare", "not_empty"}, {"to", ""}});
+    pick(part(0, "sideConditionCompare"), "contains");
+    // The keys in a condition's field pick it, and so does a press in it.
+    auto* text = part(0, "sideConditionText");
+    REQUIRE(QMetaObject::invokeMethod(text, "focusInput"));
+    for (const char c : std::string("hope")) {
+        QTest::keyClick(w.window, c);
+    }
+    CHECK(selected(0));
+    auto* second = visible_qml_items_of(w.dialog, "SidebarConditionRow").at(1);
+    seventhslide::test::click(w.window, seventhslide::test::point_in(second, [](QSizeF size) {
+        return QPointF(2, size.height() - 2);
+    }));
+    CHECK(selected(1));
+    CHECK_FALSE(selected(0));
+    // What is typed stays with its condition as the other is removed.
+    w.press("sideConditionRemove");
+    REQUIRE(count() == 1);
+    CHECK(selected(0));
+    CHECK(listed(0) == QVariantMap{{"value", "song-title"}, {"compare", "contains"}, {"to", "hope"}});
+
+    // One undo step each.
+    REQUIRE(w.edit()->undo().isEmpty());
+    CHECK(count() == 2);
+    REQUIRE(w.edit()->redo().isEmpty());
+
+    w.press("sideConditionRemove");
+    CHECK(count() == 0);
+    CHECK_FALSE(w.item("sideConditionRemove")->isEnabled());
+}
+
+TEST_CASE("A song theme's copyright notices show on the song's copyright setting", "[ui][slide-editor][conditions]")
+{
+    EditorWindow w;
     w.open_theme("song");
     for (const auto& [ctx, notice] : {std::pair{"song", "te_copyright"}, std::pair{"titles", "te_title_copyright"}}) {
         INFO("context " << ctx);
         w.edit()->setContext(QString::fromLatin1(ctx));
         w.objects()->selectObject(QString::fromLatin1(notice));
-        REQUIRE(w.state->property("hasSel").toBool());
-        CHECK(w.visible("sideShowWhen"));
-        CHECK(w.shown("sideShowWhen").toString() == QStringLiteral("song_copyright"));
-        w.pick("sideShowWhen", QStringLiteral("always"));
-        CHECK(w.sel("show_when").toString() == QStringLiteral("always"));
-        w.pick("sideShowWhen", QStringLiteral("song_copyright"));
-        CHECK(w.sel("show_when").toString() == QStringLiteral("song_copyright"));
+        QCoreApplication::processEvents();
+        const auto rows = visible_qml_items_of(w.dialog, "SidebarConditionRow");
+        REQUIRE(rows.size() == 1);
+        CHECK(rows[0]->findChild<QObject*>(QStringLiteral("sideConditionValue"))->property("text").toString()
+              == QStringLiteral("Copyright on screen"));
     }
+}
 
-    // A Bible passage has no song to ask.
-    w.open_theme("bible", "te_bible_ref");
-    CHECK_FALSE(w.visible("sideShowWhen"));
+TEST_CASE("Conditions that cannot be read are said to be, and can be removed", "[ui][slide-editor][conditions]")
+{
+    EditorWindow w;
+    const auto theme = seventhslide::test::make_theme(
+        *w.facade.library_show().themes(), QStringLiteral("song"), QStringLiteral("Damaged"),
+        {{QStringLiteral("elements"),
+          QVariantMap{{QStringLiteral("song"),
+                       QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("te9")},
+                                                {QStringLiteral("type"), QStringLiteral("text")},
+                                                {QStringLiteral("text"), QStringLiteral("Notice")},
+                                                {QStringLiteral("w"), 400},
+                                                {QStringLiteral("h"), 100},
+                                                {QStringLiteral("conditions"), QStringLiteral("damaged")}}}}}}});
+    REQUIRE(w.edit()->openTheme(nullptr, first_output_id(w.facade), QStringLiteral("song"), theme));
+    w.objects()->selectObject(QStringLiteral("te9"));
+    QCoreApplication::processEvents();
+    const auto rows = visible_qml_items_of(w.dialog, "SidebarConditionRow");
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0]->findChild<QObject*>(QStringLiteral("sideConditionValue"))->property("text").toString()
+          == QStringLiteral("Unreadable condition"));
+    CHECK_FALSE(w.item("sideConditionAdd")->isEnabled());
+    w.press("sideConditionRemove");
+    CHECK(w.sel("conditions").toMap().value(QStringLiteral("list")).toList().isEmpty());
 }
 
 TEST_CASE("A theme's own elements can ignore Blank", "[ui][slide-editor]")

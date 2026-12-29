@@ -16,6 +16,8 @@ DropdownField {
     /// What is typed here ("Search fonts"): shown while nothing is, and said to
     /// a screen reader.
     property string searchName: ""
+    /// What the field says while ``value`` is empty and no option.
+    property string emptyText: ""
     /// In the list's place when nothing matches.
     property string noMatchText: ""
     signal picked(var value)
@@ -30,10 +32,12 @@ DropdownField {
     property int cursor: -1
     /// The list shows up to this many, and scrolls through the rest. Odd, so the
     /// choice in the middle has whole rows round it.
-    readonly property int _rowsShown: 11
+    property int rowsShown: 11
+    readonly property string _choice: field.options.find(option => option.value === field.value)?.label
+                                      ?? String(field.value ?? "")
     readonly property int _rowH: 28
 
-    text: field.options.find(option => option.value === field.value)?.label ?? String(field.value ?? "")
+    text: field._choice.length ? field._choice : field.emptyText
     open: menu.visible
     typed: menu.visible
     color: field.typed ? Style.fieldFaceFocus : Style.fieldFace
@@ -42,7 +46,7 @@ DropdownField {
             menu.close()
             return
         }
-        input.text = field.text
+        input.text = field._choice
         menu.openAt()
         input.forceActiveFocus()
         // From its end, so a name longer than the field shows its start.
@@ -88,8 +92,8 @@ DropdownField {
             switch (event.key) {
             case Qt.Key_Up: field._go(field.cursor - 1); break
             case Qt.Key_Down: field._go(field.cursor + 1); break
-            case Qt.Key_PageUp: field._go(field.cursor - field._rowsShown); break
-            case Qt.Key_PageDown: field._go(field.cursor + field._rowsShown); break
+            case Qt.Key_PageUp: field._go(field.cursor - field.rowsShown); break
+            case Qt.Key_PageDown: field._go(field.cursor + field.rowsShown); break
             case Qt.Key_Home: field._go(0); break
             case Qt.Key_End: field._go(field.matches.length - 1); break
             case Qt.Key_Return:
@@ -144,7 +148,7 @@ DropdownField {
         typedIn: typing
         minWidth: Math.max(field.width, 200)
         keepAnchorClear: true
-        itemsTallest: Math.max(1, Math.min(field.options.length, field._rowsShown)) * field._rowH
+        itemsTallest: Math.max(1, Math.min(field.options.length, field.rowsShown)) * field._rowH
         onClosed: {
             field.search = ""
             typing.held = false
@@ -158,7 +162,7 @@ DropdownField {
             // Room for the longest name, searched or not, so it keeps its width.
             implicitWidth: longest.implicitWidth + Style.scrollSize + Style.scrollGap
             width: parent ? parent.width : 0
-            height: field._rowH * Math.max(1, Math.min(field.matches.length, field._rowsShown,
+            height: field._rowH * Math.max(1, Math.min(field.matches.length, field.rowsShown,
                                                        Math.floor(menu.itemsRoom / field._rowH)))
             clip: true
             boundsBehavior: Flickable.StopAtBounds

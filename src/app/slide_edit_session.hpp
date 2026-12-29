@@ -552,7 +552,8 @@ private:
 /// A theme's tags, theme-wide settings, draft preview and owned assets.
 class SlideThemeSession final : public QObject {
     Q_OBJECT
-    QML_ANONYMOUS
+    QML_ELEMENT
+    QML_UNCREATABLE("The slide editor owns it: session.slideEdit.theme")
     /// song | bible | media | bg; empty with no theme open.
     Q_PROPERTY(QString kind READ kind NOTIFY changed)
     Q_PROPERTY(QStringList tags READ tags NOTIFY changed)
@@ -564,6 +565,8 @@ class SlideThemeSession final : public QObject {
     Q_PROPERTY(QVariantMap settingRanges READ settingRanges CONSTANT)
     /// What Insert offers for the context: {id, type, binding}.
     Q_PROPERTY(QVariantList insertKinds READ insertKinds NOTIFY changed)
+    /// The most conditions one element has.
+    Q_PROPERTY(int maxConditions READ maxConditions CONSTANT)
 
 public:
     explicit SlideThemeSession(SlideEditSession& owner);
@@ -605,6 +608,23 @@ public:
     Q_INVOKABLE void uploadAsset(const QString& slot, const QString& local_path);
     Q_INVOKABLE QString clearAsset(const QString& slot);
 
+    /// The values a condition can test where a text theme is designed in
+    /// ``context`` (``theme::condition_values``): each ``{value, label}``.
+    Q_INVOKABLE QVariantList conditionValues(const QString& context,
+                                             const QStringList& songbooks) const;
+    /// How the value ``name`` is tested: ``{label, range, choices,
+    /// comparisons, first}``. ``range`` is a number's ``{min, max}``, none
+    /// for what is not one; ``choices`` are what it can be, none for any
+    /// text; ``comparisons`` each ``{value, label, withText}``, ``compare``
+    /// among them whatever it is; ``first`` what it is compared with until
+    /// another is given.
+    Q_INVOKABLE [[nodiscard]] static QVariantMap conditionValue(const QString& name,
+                                                                const QString& compare);
+    /// The condition on ``name`` as it is added, as an element's
+    /// ``conditions`` lists it.
+    Q_INVOKABLE [[nodiscard]] static QVariantMap newCondition(const QString& name);
+
+    [[nodiscard]] static int maxConditions();
     [[nodiscard]] QString kind() const;
     [[nodiscard]] QStringList tags() const;
     [[nodiscard]] QVariantMap settings() const;

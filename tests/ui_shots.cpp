@@ -2736,6 +2736,40 @@ std::vector<Scene> theme_designer_scenes()
     s.push_back({"designer_bg", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "bg");
                  }});
+    // An element's conditions: none yet, two, and the picker open.
+    const auto conditioned = [](F& facade, OperatorUi& ui, bool any) {
+        open_theme(facade, ui, "song");
+        add_text(*facade.slideEdit()->objects(), QStringLiteral("{song-title}"));
+        set_all(facade, {{"x", 1180}, {"y", 90}, {"width", 640}, {"height", 130}});
+        const auto of = [](const char* value, const char* compare, const char* to) {
+            return QVariant(QVariantMap{{QStringLiteral("value"), QString::fromLatin1(value)},
+                                        {QStringLiteral("compare"), QString::fromLatin1(compare)},
+                                        {QStringLiteral("to"), QString::fromLatin1(to)}});
+        };
+        if (any) {
+            set_all(facade, {{"conditions",
+                              QVariantMap{{QStringLiteral("any"), true},
+                                          {QStringLiteral("list"),
+                                           QVariantList{of("current-verse", "is", "Verse 1"),
+                                                        of("current-verse-plays", "more", "1")}}}}});
+        }
+        set(state_of(ui, "SlideEditorWindow", "SlideEditState"), "sectionClosed",
+            QVariantMap{{QStringLiteral("fill"), true}, {QStringLiteral("line"), true},
+                        {QStringLiteral("effects"), true}, {QStringLiteral("text"), true},
+                        {QStringLiteral("geometry"), true}});
+    };
+    s.push_back({"designer_conditions_none", [conditioned](F& facade, OperatorUi& ui, const L&) {
+                     conditioned(facade, ui, false);
+                 }});
+    s.push_back({"designer_conditions", [conditioned](F& facade, OperatorUi& ui, const L&) {
+                     conditioned(facade, ui, true);
+                 }});
+    s.push_back({"designer_conditions_picker", [conditioned](F& facade, OperatorUi& ui, const L&) {
+                     conditioned(facade, ui, false);
+                     seventhslide::test::laid_out(ui.window());  // for the menu to open by its field
+                     call(need(component(ui, "SlideEditorWindow")
+                                   ->findChild<QObject*>(QStringLiteral("sideConditionAdd"))), "clicked");
+                 }});
     s.push_back({"designer_large", [](F& facade, OperatorUi& ui, const L&) {
                      open_theme(facade, ui, "song");
                  },

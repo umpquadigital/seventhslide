@@ -54,6 +54,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     slide_fields_session.cpp
     slide_objects_session.cpp
     slide_slides_session.cpp
+    slide_theme_conditions.cpp
     slide_theme_session.cpp
     linked_chords.cpp
     background_theme_copier.cpp
