@@ -153,10 +153,11 @@ public:
     /// Pin these rows to stack ``stack_id`` (empty: their type's), all or
     /// none. Empty return = ok.
     Q_INVOKABLE QString setItemsStack(const QVariantList& item_ids, const QString& stack_id);
-    /// Row ``item_id``'s ``actions`` (``[{kind: "play" | "clear", target}]``,
-    /// the target a row's or stack's id as text) and what they can name:
-    /// ``rows`` (``[{id, number, title, itemType}]``) and ``stacks``
-    /// (``[{id, name, icon}]``). Empty when there is no such row.
+    /// Row ``item_id``'s ``actions`` (``[{kind, target}]``: "play", "clear" or
+    /// one of ``model::k_timer_works``, and the row's, stack's or timer's id as
+    /// text) and what they can name: ``rows`` (``[{id, number, title,
+    /// itemType}]``), ``stacks`` (``[{id, name, icon}]``) and ``timers``
+    /// (``[{id, name, ofService}]``). Empty when there is no such row.
     Q_INVOKABLE [[nodiscard]] QVariantMap itemActions(qint64 item_id) const;
     /// Give row ``item_id`` ``actions``, as ``itemActions`` lists them.
     /// Empty return = ok.

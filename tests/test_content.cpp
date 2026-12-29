@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using seventhslide::model::BiblePassage;
@@ -202,27 +203,40 @@ TEST_CASE("A row's actions read back as they were set", "[model][actions]")
     using seventhslide::model::actions_of;
     using seventhslide::model::ClearAction;
     using seventhslide::model::PlayAction;
+    using seventhslide::model::TimerAction;
+    using seventhslide::model::TimerWork;
 
     ServiceItem item{.item_type = "song", .data = {{"title", "Hymn"}}};
     CHECK(actions_of(item).empty());
-    const std::vector<Action> actions{PlayAction{12}, ClearAction{"main"}, PlayAction{15}};
+    const std::vector<Action> actions{PlayAction{12}, ClearAction{"main"}, PlayAction{15},
+                                      TimerAction{TimerWork::Start, "a"}, TimerAction{TimerWork::Pause, "b"}, TimerAction{TimerWork::Reset, "a"}};
     seventhslide::model::set_actions(item, actions);
     CHECK(actions_of(item) == actions);
     CHECK(item.title() == "Hymn");
 
+    CHECK(item.data["actions"][3] == nlohmann::json{{"start_timer", "a"}});
+
     // 12 is 21 now, and 15 is gone.
-    const auto row_for = [](std::int64_t id) {
-        return id == 12 ? std::optional<std::int64_t>(21) : std::nullopt;
-    };
-    CHECK(seventhslide::model::repoint_plays(item, row_for));
-    CHECK(actions_of(item) == std::vector<Action>{PlayAction{21}, ClearAction{"main"}});
-    CHECK_FALSE(seventhslide::model::repoint_plays(item, [](std::int64_t id) { return std::optional(id); }));
+    CHECK(seventhslide::model::edit_actions(item, [](Action& action) {
+        auto* play = std::get_if<PlayAction>(&action);
+        if (play == nullptr) {
+            return true;
+        }
+        const bool kept = play->item_id == 12;
+        play->item_id = 21;
+        return kept;
+    }));
+    CHECK(actions_of(item)
+          == std::vector<Action>{PlayAction{21}, ClearAction{"main"}, TimerAction{TimerWork::Start, "a"},
+                                 TimerAction{TimerWork::Pause, "b"}, TimerAction{TimerWork::Reset, "a"}});
+    CHECK_FALSE(seventhslide::model::edit_actions(item, [](Action&) { return true; }));
 
     seventhslide::model::set_actions(item, {});
     CHECK_FALSE(item.data.contains("actions"));
 
     // What is no action is passed over.
-    item.data["actions"] = nlohmann::json::parse(R"([7, {}, {"play": "x"}, {"clear": ""}, {"clear": "main"}])");
+    item.data["actions"] = nlohmann::json::parse(
+        R"([7, {}, {"play": "x"}, {"clear": ""}, {"start_timer": ""}, {"stop_timer": "a"}, {"clear": "main"}])");
     CHECK(actions_of(item) == std::vector<Action>{ClearAction{"main"}});
     item.data["actions"] = 7;
     CHECK(actions_of(item).empty());

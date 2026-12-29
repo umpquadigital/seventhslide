@@ -194,4 +194,12 @@ void ServiceItemModel::notify_selection_changed()
     }
 }
 
+void ServiceItemModel::notify_actions_changed()
+{
+    // As a service opens, its timers come before ``reload``, which reads its rows.
+    if (rowCount() > 0 && derived_matches_rows()) {
+        emit dataChanged(index(0), index(rowCount() - 1), {HasActionsRole});
+    }
+}
+
 } // namespace seventhslide::app

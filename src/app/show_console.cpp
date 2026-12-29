@@ -287,9 +287,10 @@ void ShowConsole::after_mutation(bool rebuild_models)
     // An output's canvas can change without the rows doing so.
     output_previews_->refresh_slide_aspect();
     stack_ctl_->refresh_state();
+    // Before the signals: what follows from them is presented with it.
+    engine_.queue_present();
     emit focusedStackChanged();
     emit sessionChanged();
-    engine_.queue_present();
 }
 
 void ShowConsole::follow_live_arrivals()

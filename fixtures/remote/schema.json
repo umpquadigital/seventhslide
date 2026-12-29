@@ -2576,7 +2576,7 @@
           "type": "string"
         },
         {
-          "description": "Its actions, in order, at most 100. Each has either `play` or `clear`.",
+          "description": "Its actions, in order, at most 100. Each has one of these.",
           "fields": [
             {
               "description": "The id of the item to play. A divider plays its section.",
@@ -2587,6 +2587,24 @@
             {
               "description": "The id of the stack to clear.",
               "name": "clear",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the timer to start.",
+              "name": "startTimer",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the timer to pause.",
+              "name": "pauseTimer",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "description": "The id of the timer to reset.",
+              "name": "resetTimer",
               "required": false,
               "type": "string"
             }
@@ -3340,7 +3358,7 @@
               "type": "string"
             },
             {
-              "description": "What else happens when it is played, in order. In each, one of `play` and `clear` is set and the other is null. One that cannot run is left out: its stack or item is gone, or is now on the item's own stack.",
+              "description": "What else happens when it is played, in order. In each, one of these is set and the others are null. One that cannot run is left out: its stack, item or timer is gone, its stack or item is now on the item's own stack, or its timer now counts to a time of day.",
               "fields": [
                 {
                   "description": "The id of the item it plays. A divider plays its section.",
@@ -3351,6 +3369,24 @@
                 {
                   "description": "The id of the stack it clears.",
                   "name": "clear",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the timer it starts.",
+                  "name": "startTimer",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the timer it pauses.",
+                  "name": "pauseTimer",
+                  "nullable": true,
+                  "type": "string"
+                },
+                {
+                  "description": "The id of the timer it resets.",
+                  "name": "resetTimer",
                   "nullable": true,
                   "type": "string"
                 }

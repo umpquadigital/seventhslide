@@ -21,6 +21,7 @@
 #include <seventhslide/parse/song_sections.hpp>
 #include <seventhslide/theme/song_theme_pack.hpp>
 #include <seventhslide/theme/theme_picks.hpp>
+#include <seventhslide/util/enum_names.hpp>
 #include <seventhslide/util/leaf_filename.hpp>
 
 #include <algorithm>
@@ -29,6 +30,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace seventhslide::app {
@@ -694,22 +696,38 @@ QVariantMap RundownController::itemActions(qint64 item_id) const
                                          {QStringLiteral("icon"), QString::fromStdString(stack.icon)}});
         }
     }
+    QVariantList timers;
+    if (const auto* board = session_.timers()) {
+        for (const auto& timer : board->timers()) {
+            if (board->takes_actions(timer.uid)) {
+                timers.push_back(QVariantMap{{QStringLiteral("id"), QString::fromStdString(timer.uid)},
+                                             {QStringLiteral("name"), QString::fromStdString(timer.name)},
+                                             {QStringLiteral("ofService"), timer.service_id.has_value()}});
+            }
+        }
+    }
     QVariantList actions;
+    const auto list = [&actions](std::string_view kind, const QString& target) {
+        actions.push_back(QVariantMap{{QStringLiteral("kind"), QString::fromUtf8(kind)},
+                                      {QStringLiteral("target"), target}});
+    };
     for (const auto& action : model::actions_of(own)) {
         // What it names may have gone, or moved to the row's own stack.
         if (!session_.takes_action(own, action)) {
             continue;
         }
-        const auto* play = std::get_if<model::PlayAction>(&action);
-        const auto* clear = std::get_if<model::ClearAction>(&action);
-        actions.push_back(QVariantMap{
-            {QStringLiteral("kind"), play != nullptr ? QStringLiteral("play") : QStringLiteral("clear")},
-            {QStringLiteral("target"), play != nullptr ? QString::number(play->item_id)
-                                                       : QString::fromStdString(clear->stack_id)}});
+        if (const auto* play = std::get_if<model::PlayAction>(&action)) {
+            list("play", QString::number(play->item_id));
+        } else if (const auto* clear = std::get_if<model::ClearAction>(&action)) {
+            list("clear", QString::fromStdString(clear->stack_id));
+        } else if (const auto* timer = std::get_if<model::TimerAction>(&action)) {
+            list(util::name_of(model::k_timer_works, timer->work), QString::fromStdString(timer->timer_uid));
+        }
     }
     return {{QStringLiteral("actions"), actions},
             {QStringLiteral("rows"), rows},
-            {QStringLiteral("stacks"), stacks}};
+            {QStringLiteral("stacks"), stacks},
+            {QStringLiteral("timers"), timers}};
 }
 
 QString RundownController::setItemActions(qint64 item_id, const QVariantList& actions)
@@ -717,9 +735,12 @@ QString RundownController::setItemActions(qint64 item_id, const QVariantList& ac
     std::vector<model::Action> kept;
     for (const auto& value : actions) {
         const auto action = value.toMap();
+        const auto kind = action.value(QStringLiteral("kind")).toString().toStdString();
         const auto target = action.value(QStringLiteral("target")).toString();
-        if (action.value(QStringLiteral("kind")).toString() == QLatin1String("play")) {
+        if (kind == "play") {
             kept.emplace_back(model::PlayAction{target.toLongLong()});
+        } else if (const auto work = util::find_value(model::k_timer_works, kind)) {
+            kept.emplace_back(model::TimerAction{*work, target.toStdString()});
         } else {
             kept.emplace_back(model::ClearAction{target.toStdString()});
         }
@@ -749,7 +770,10 @@ try {
             return refusal::items_gone();
         }
         if (!session_.takes_action(*item, action)) {
-            return tr("An item cannot play itself or another item on its stack, or clear that stack.");
+            return std::holds_alternative<model::TimerAction>(action)
+                       ? tr("An action can work a timer of this service or the library, but not one that counts to a "
+                            "time of day.")
+                       : tr("An item cannot play itself or another item on its stack, or clear that stack.");
         }
     }
     model::set_actions(*item, actions);

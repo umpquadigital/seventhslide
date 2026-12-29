@@ -10,6 +10,7 @@
 #include <seventhslide/db/database.hpp>
 #include <seventhslide/db/record_uids.hpp>
 #include <seventhslide/json/read.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/live_source.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 
@@ -54,6 +55,13 @@ inline nlohmann::json or_null(int value)
 {
     return value < 0 ? nlohmann::json() : nlohmann::json(value);
 }
+
+/// What an action that works a timer is called on the wire.
+inline constexpr std::pair<const char*, model::TimerWork> k_timer_works_sent[] = {
+    {"startTimer", model::TimerWork::Start},
+    {"pauseTimer", model::TimerWork::Pause},
+    {"resetTimer", model::TimerWork::Reset},
+};
 
 /// The table a service's items are rows of.
 inline constexpr std::string_view k_items = "service_items";

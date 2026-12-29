@@ -22,6 +22,7 @@
 
 #include "seventhslide/canvas/media_refs.hpp"
 #include "seventhslide/geom/canvas.hpp"
+#include "seventhslide/model/action.hpp"
 #include "seventhslide/model/content_kind.hpp"
 #include "seventhslide/model/timer.hpp"
 
@@ -31,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace seventhslide::exchange {
@@ -149,15 +151,32 @@ struct Manifest {
 /// (``open_freeform_file``).
 [[nodiscard]] std::optional<Manifest> read_manifest(const nlohmann::json& j, std::string& refusal);
 
-/// One of a row's actions (``model::Action``): it plays row ``play``, by place
-/// in the rundown, or with none clears the stack.
-struct RowAction {
-    std::optional<std::size_t> play;
+/// Plays a row, by place in the rundown.
+struct RowPlay {
+    std::size_t row = 0;
+
+    [[nodiscard]] bool operator==(const RowPlay&) const = default;
+};
+
+struct RowClear {
     std::string stack_id;
     std::string stack_name;
 
-    [[nodiscard]] bool operator==(const RowAction&) const = default;
+    [[nodiscard]] bool operator==(const RowClear&) const = default;
 };
+
+/// Works a timer, found by name as a clock finds it: one of the service's own
+/// (``Rundown::timers``), or of the library the package is opened in.
+struct RowTimer {
+    model::TimerWork work = model::TimerWork::Start;
+    std::string name;
+    bool of_service = false;
+
+    [[nodiscard]] bool operator==(const RowTimer&) const = default;
+};
+
+/// One of a row's actions (``model::Action``).
+using RowAction = std::variant<RowPlay, RowClear, RowTimer>;
 
 /// One row of a service's rundown.
 struct RundownRow {

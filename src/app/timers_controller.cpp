@@ -293,6 +293,25 @@ void TimersController::set_running(const QString& uid, bool running)
     }
 }
 
+void TimersController::work(const std::vector<model::TimerAction>& asked)
+{
+    if (asked.empty()) {
+        return;
+    }
+    const auto at = now();
+    bool changed = false;
+    for (const auto& [work, uid] : asked) {
+        switch (work) {
+        case model::TimerWork::Start: changed = board_.start(uid, at) || changed; break;
+        case model::TimerWork::Pause: changed = board_.pause(uid, at) || changed; break;
+        case model::TimerWork::Reset: changed = board_.reset(uid) || changed; break;
+        }
+    }
+    if (changed) {
+        run_changed();
+    }
+}
+
 void TimersController::resetTimer(const QString& uid)
 {
     if (board_.reset(uid.toStdString())) {

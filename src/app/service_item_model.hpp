@@ -64,6 +64,8 @@ public:
     /// Re-read only which row is live and which is cued, after the focused
     /// stack changes.
     void notify_selection_changed();
+    /// Re-read only which rows have actions, after the timers change.
+    void notify_actions_changed();
 
     /// The roles that follow the stacks (which is focused, what it shows and
     /// cues, the stacks' icons, whether they are there to act on) rather than

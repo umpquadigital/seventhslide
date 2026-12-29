@@ -142,6 +142,9 @@ void RemoteController::wire_facade_signals()
     }
     // The timers, as they are edited, worked and count.
     connect(facade_.timers(), &TimersController::timesRead, this, mark(Section::Timers));
+    // An item lists the actions that can run: one that works a timer can while
+    // there is that timer.
+    connect(facade_.timers(), &TimersController::timersChanged, this, mark(Section::Rundown));
     // Destinations switched, opened, closed or lost, here or there, and what
     // a stream or a card says of itself. (Outputs switched come with
     // sessionChanged.)

@@ -102,9 +102,9 @@ public:
     /// The media folder moved: the host finds the pictures it paints under
     /// the new one.
     void media_root_changed();
-    /// The timers, or how they run, changed: the clocks on its outputs read
-    /// ``timers`` from now on.
-    void set_clock_timers(std::shared_ptr<const scene::ClockTimers> timers);
+    /// The timers, or how they run, changed: the clocks on its outputs read,
+    /// and its rows' actions work, ``timers`` from now on.
+    void set_timers(std::shared_ptr<const session::TimerBoard> timers);
     /// Draw pages and receive sources with the resources' factories now.
     void follow_factories();
 

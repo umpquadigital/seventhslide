@@ -457,9 +457,12 @@ std::vector<CommandSpec> build_table()
          Scope::Rundown, "Choose the stack an item plays on."},
         {C::RundownSetActions, "rundown.setActions",
          {item,
-          {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each has either `play` or `clear`.", {},
+          {"actions", A::ObjectArray, true, "Its actions, in order, at most 100. Each has one of these.", {},
            {{"play", A::String, false, "The id of the item to play. A divider plays its section."},
-            {"clear", A::String, false, "The id of the stack to clear."}}}},
+            {"clear", A::String, false, "The id of the stack to clear."},
+            {"startTimer", A::String, false, "The id of the timer to start."},
+            {"pauseTimer", A::String, false, "The id of the timer to pause."},
+            {"resetTimer", A::String, false, "The id of the timer to reset."}}}},
          Scope::Rundown, "Set what else happens when an item is played."},
 
         // ---- timers ----

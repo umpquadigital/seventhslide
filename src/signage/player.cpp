@@ -89,7 +89,7 @@ struct Player::Show {
     {
         // An edition carries no timers: a clock that follows one shows nothing
         // here, not the sample a design has.
-        engine.set_clock_timers(std::make_shared<const session::TimerBoard>());
+        engine.set_timers(std::make_shared<const session::TimerBoard>());
     }
 };
 

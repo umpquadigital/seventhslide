@@ -354,7 +354,7 @@ ShowConsole* SessionFacade::open_show(std::unique_ptr<IShowSetup> setup,
     auto& show = opening->console;
     wire_show(show);
     show.set_output_host(&opening->host);
-    show.engine().set_clock_timers(timers_->snapshot());
+    show.engine().set_timers(timers_->snapshot());
     show.session().set_outputs(opening->setup->load_outputs());
     show.load_outputs_off();
     apply_library_settings(show);
@@ -496,6 +496,8 @@ void SessionFacade::wire_show(ShowConsole& show)
     // A font waiting for nothing to be live tries again whenever that may
     // have changed, in any show.
     connect(&show, &ShowConsole::sessionChanged, fonts_.get(), &FontController::retry_waiting);
+    connect(&show, &ShowConsole::sessionChanged, timers_.get(),
+            [this, &show] { timers_->work(show.session().take_timers_asked()); });
     // This computer's Fade is every show's.
     connect(show.stacks(), &StackController::takeFadeEdited, this, [this, &show] {
         for (auto* other : shows()) {
@@ -576,12 +578,18 @@ void SessionFacade::wire_controllers()
     const auto show_timers = [this] {
         const auto timers = timers_->snapshot();
         for (auto* show : shows()) {
-            show->engine().set_clock_timers(timers);
+            show->engine().set_timers(timers);
         }
         slide_edit_->objects()->set_timers(timers);
     };
     connect(timers_.get(), &TimersController::timersChanged, this, show_timers);
     connect(timers_.get(), &TimersController::runChanged, this, show_timers);
+    // An action that works a timer comes and goes with it.
+    connect(timers_.get(), &TimersController::timersChanged, this, [this] {
+        for (auto* show : shows()) {
+            show->rundown()->items()->notify_actions_changed();
+        }
+    });
     // A service made in the library opens in the library show.
     auto* rundown = library_console_->rundown();
     connect(library_.get(), &LibraryController::serviceCreated, this,

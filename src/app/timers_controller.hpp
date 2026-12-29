@@ -14,6 +14,7 @@
 #include "open_library.hpp"
 #include "timer_list_model.hpp"
 
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/session/timer_board.hpp>
 
 #include <QtQml/qqmlregistration.h>
@@ -32,6 +33,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace seventhslide::app {
 
@@ -90,6 +92,8 @@ public:
     [[nodiscard]] QString place_timer(const QString& uid, int at);
     /// Start timer ``uid``, or pause it; nothing for one already so.
     void set_running(const QString& uid, bool running);
+    /// Do the work a show's actions asked for (Session::take_timers_asked).
+    void work(const std::vector<model::TimerAction>& asked);
 
     // For the Timers panel, and Settings' and Service Settings' Timers pages.
     // ``fields`` are a timer's settings (timer_fields.hpp). Those that return

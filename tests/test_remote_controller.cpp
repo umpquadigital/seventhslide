@@ -13,12 +13,14 @@
 #include "pixel_compare.hpp"
 #include "remote_controller.hpp"
 #include "row_values.hpp"
+#include "rundown_controller.hpp"
 #include "sample_library.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
 
 #include <seventhslide/library/api_token_store.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/render/output_window.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/session/session.hpp>
@@ -473,6 +475,28 @@ TEST_CASE("A program is sent the open service's new name as it is renamed", "[ap
 
     REQUIRE(library->updateService(service, {{QStringLiteral("name"), QStringLiteral("Evening")}}).isEmpty());
     REQUIRE(program.waited_patch(showing("rundown", "/service/name", "Evening")));
+}
+
+TEST_CASE("A program is sent an item without its action as the action's timer is deleted", "[app][remote][actions]")
+{
+    ApiOn api;
+    auto& facade = api.facade;
+    REQUIRE(facade.library()->createService(QStringLiteral("Sunday")) > 0);
+    auto& timers = *facade.timers();
+    auto fields = timers.newFields();
+    fields[QStringLiteral("name")] = QStringLiteral("Sermon");
+    REQUIRE(timers.keepTimer(fields).isEmpty());
+    const auto uid = timers.globalFields().front().toMap().value(QStringLiteral("uid")).toString();
+    auto& rundown = *facade.library_show().rundown();
+    REQUIRE(rundown.addDivider(QStringLiteral("Welcome")));
+    REQUIRE(rundown.set_item_actions(
+                       *facade.library_show().session().service_items().front().item_id,
+                       {seventhslide::model::TimerAction{seventhslide::model::TimerWork::Start, uid.toStdString()}})
+                .isEmpty());
+    Program program(api.port, api.token(QStringLiteral("Planner")));
+
+    REQUIRE(timers.deleteTimer(uid).isEmpty());
+    REQUIRE(program.waited_patch(showing("rundown", "/items/0/actions", nlohmann::json::array())));
 }
 
 TEST_CASE("A program is sent a destination as it is switched on the console", "[app][remote]")

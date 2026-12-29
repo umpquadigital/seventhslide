@@ -223,13 +223,17 @@ std::vector<SectionSpec> build_sections()
                   {"stack", F::String, true,
                    "The stack chosen for it; null when it goes by its type."},
                   {"actions", F::ObjectArray, false,
-                   "What else happens when it is played, in order. In each, one of `play` and "
-                   "`clear` is set and the other is null. One that cannot run is left out: its stack "
-                   "or item is gone, or is now on the item's own stack.",
+                   "What else happens when it is played, in order. In each, one of these is set and "
+                   "the others are null. One that cannot run is left out: its stack, item or timer is "
+                   "gone, its stack or item is now on the item's own stack, or its timer now counts to a "
+                   "time of day.",
                    {
                        {"play", F::String, true,
                         "The id of the item it plays. A divider plays its section."},
                        {"clear", F::String, true, "The id of the stack it clears."},
+                       {"startTimer", F::String, true, "The id of the timer it starts."},
+                       {"pauseTimer", F::String, true, "The id of the timer it pauses."},
+                       {"resetTimer", F::String, true, "The id of the timer it resets."},
                    }},
                   {"filename", F::String, true, "An image's file."},
                   {"section", F::Object, true,

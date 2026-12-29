@@ -14,11 +14,15 @@
 #include <seventhslide/model/rich_text.hpp>
 #include <seventhslide/model/stack.hpp>
 #include <seventhslide/session/session.hpp>
+#include <seventhslide/session/timer_board.hpp>
 #include <seventhslide/theme/resolved_theme.hpp>
 
 #include <nlohmann/json.hpp>
 
+#include <QDateTime>
+
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -1383,6 +1387,61 @@ TEST_CASE("An item's actions run as it goes live, and those of what they play do
     REQUIRE(session.select_service_item(3));
     CHECK(main.service_item_id() == 4);
     CHECK_FALSE(audio.occupied());
+}
+
+TEST_CASE("Timers are asked for as an item goes live, and not by what its actions play", "[session][actions][timers]")
+{
+    using seventhslide::model::Timer;
+    using seventhslide::model::TimerAction;
+    using seventhslide::model::TimerKind;
+    using seventhslide::model::TimerWork;
+    using Asked = std::vector<TimerAction>;
+    AudioSession t;
+    auto& session = t.session;
+    const TimerAction start{TimerWork::Start, "sermon"};
+    const TimerAction pause{TimerWork::Pause, "doors"};
+    const TimerAction reset{TimerWork::Reset, "sermon"};
+    const auto item = song_row(1, {reset, PlayAction{2}, start});
+    session.open_service(1, {},
+                         {item, audio_row(2, {pause}), song_row(3, {pause, TimerAction{TimerWork::Start, "gone"}})});
+
+    // With no timers there are none to work.
+    CHECK_FALSE(session.takes_action(item, start));
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.take_timers_asked().empty());
+
+    seventhslide::session::TimerBoard board;
+    (void)board.set_timers({Timer{.uid = "doors", .name = "Doors"},
+                            Timer{.uid = "noon", .name = "Noon", .kind = TimerKind::CountdownTo},
+                            Timer{.uid = "sermon", .service_id = 1, .name = "Sermon"},
+                            Timer{.uid = "other", .service_id = 2, .name = "Other"}},
+                           QDateTime::currentDateTime());
+    board.set_open_service(1, std::nullopt);
+    session.set_timers(std::make_shared<const seventhslide::session::TimerBoard>(board));
+    CHECK(session.takes_action(item, start));
+    CHECK(session.takes_action(item, pause));
+    CHECK_FALSE(session.takes_action(item, TimerAction{TimerWork::Start, "noon"}));
+    CHECK_FALSE(session.takes_action(item, TimerAction{TimerWork::Start, "other"}));
+    CHECK_FALSE(session.takes_action(item, TimerAction{TimerWork::Start, "gone"}));
+
+    // In the order they stand, once.
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.take_timers_asked() == Asked{reset, start});
+    CHECK(session.take_timers_asked().empty());
+    REQUIRE(session.select_service_item(2));
+    CHECK(session.take_timers_asked() == Asked{pause});
+
+    // Cued, they wait for the take.
+    session.set_preview_stacks({std::string(main_id)});
+    REQUIRE(session.select_service_item(0));
+    CHECK(session.take_timers_asked().empty());
+    REQUIRE(session.transition(main_id));
+    CHECK(session.take_timers_asked() == Asked{reset, start});
+
+    // Not taken before another service opens, they go with it.
+    REQUIRE(session.select_service_item(2, true, seventhslide::session::Land::Live));
+    session.open_service(2, {}, {});
+    CHECK(session.take_timers_asked().empty());
 }
 
 TEST_CASE("An action on the item's own stack is not to be had, and does nothing", "[session][actions]")

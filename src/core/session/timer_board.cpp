@@ -120,6 +120,12 @@ const Timer* TimerBoard::worked(std::string_view uid) const
     return timer != nullptr && timer->kind != TimerKind::CountdownTo ? timer : nullptr;
 }
 
+bool TimerBoard::takes_actions(std::string_view uid) const
+{
+    const auto* timer = worked(uid);
+    return timer != nullptr && (!timer->service_id || timer->service_id == open_service_);
+}
+
 TimerRun TimerBoard::run_of(const Timer& timer, const QDateTime& now) const
 {
     const auto it = runs_.find(timer.uid);

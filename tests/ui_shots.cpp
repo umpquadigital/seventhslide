@@ -3552,7 +3552,14 @@ std::vector<Scene> section_scenes()
         auto& rundown = *show.rundown();
         CHECK(rundown.set_item_actions(divider_id(facade, "Pre-service"),
                                        {seventhslide::model::PlayAction{divider_id(facade, "Walk-in music")}}).isEmpty());
-        CHECK(rundown.set_item_actions(song, {clear_audio, seventhslide::model::PlayAction{*items[6].item_id}}).isEmpty());
+        auto sermon = facade.timers()->newFields();
+        sermon[QStringLiteral("name")] = QStringLiteral("Sermon");
+        REQUIRE(facade.timers()->keepTimer(sermon).isEmpty());
+        const seventhslide::model::TimerAction start_sermon{
+            seventhslide::model::TimerWork::Start,
+            facade.timers()->globalFields().back().toMap().value(QStringLiteral("uid")).toString().toStdString()};
+        CHECK(rundown.set_item_actions(song, {clear_audio, seventhslide::model::PlayAction{*items[6].item_id},
+                                              start_sermon}).isEmpty());
         CHECK(rundown.set_item_actions(*items[2].item_id, {clear_audio}).isEmpty());
         call(component(ui, "ServicePanel")->property("itemSelection").value<QObject*>(), "selectOnly",
              QVariant::fromValue<qint64>(song));

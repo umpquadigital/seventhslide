@@ -5,6 +5,8 @@
 #include "facade_helpers.hpp"
 #include "row_signals.hpp"
 #include "row_values.hpp"
+#include "rundown_adds.hpp"
+#include "service_item_model.hpp"
 #include "test_temp_dir.hpp"
 #include "test_wait.hpp"
 #include "timers_controller.hpp"
@@ -12,6 +14,7 @@
 #include <seventhslide/db/timer_repository.hpp>
 #include <seventhslide/freeform/document.hpp>
 #include <seventhslide/library/timer_run_store.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/render/scene_presenter.hpp>
 #include <seventhslide/render/text_painter.hpp>
@@ -28,6 +31,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 using seventhslide::app::SessionFacade;
 using seventhslide::app::TimerListModel;
@@ -451,6 +455,113 @@ TEST_CASE("A clock that changes while its frames are handed out is presented aga
     half_second.start(500);
     REQUIRE(seventhslide::test::wait_until([&] { return presented > 1 || !half_second.isActive(); }));
     CHECK(presented > 1);
+}
+
+namespace {
+
+using seventhslide::model::TimerAction;
+using seventhslide::model::TimerWork;
+
+/// Add a song to the service open, with ``actions``. Its row's id.
+qint64 add_row(SessionFacade& facade, const char* title, const std::vector<seventhslide::model::Action>& actions)
+{
+    auto& show = facade.library_show();
+    REQUIRE(seventhslide::test::rundown_adds::add_song(
+        *show.rundown(), static_cast<qint64>(seventhslide::test::insert_song(facade, title, "v1\nLine", ""))));
+    const auto id = *show.session().service_items().back().item_id;
+    REQUIRE(show.rundown()->set_item_actions(id, actions).isEmpty());
+    return id;
+}
+
+} // namespace
+
+TEST_CASE("An item's actions start, pause and reset timers as it goes live", "[app][timers][actions]")
+{
+    MemoryFacade facade;
+    const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
+    const auto sermon = add_timer(facade, {.service_id = service, .name = "Sermon", .length_s = 1800}).uid;
+    const auto doors = add_timer(facade, {.name = "Doors", .length_s = 600}).uid;
+    (void)add_row(facade, "Start", {TimerAction{TimerWork::Start, sermon}, TimerAction{TimerWork::Start, doors}});
+    (void)add_row(facade, "Pause", {TimerAction{TimerWork::Pause, sermon}});
+    (void)add_row(facade, "Again", {TimerAction{TimerWork::Reset, sermon}, TimerAction{TimerWork::Start, sermon}});
+    TestClocks clocks(*facade.timers());
+    const auto play = [&facade](int row) { REQUIRE(facade.library_show().live()->selectServiceItem(row)); };
+    const auto elapsed = [&facade](const std::string& uid) {
+        return facade.timers()->snapshot()->read(uid, facade.timers()->time())->elapsed_ms;
+    };
+    const auto state = [&facade](const std::string& uid) {
+        return facade.timers()->snapshot()->read(uid, facade.timers()->time())->state;
+    };
+
+    play(0);
+    CHECK(state(sermon) == TimerState::Running);
+    CHECK(state(doors) == TimerState::Running);
+    clocks.pass(k_minute);
+    play(0);  // running already
+    CHECK(elapsed(sermon) == k_minute);
+    play(1);
+    CHECK(state(sermon) == TimerState::Paused);
+    CHECK(state(doors) == TimerState::Running);
+    clocks.pass(k_minute);
+    CHECK(elapsed(sermon) == k_minute);
+
+    // Reset, then started: said once.
+    QSignalSpy ran(facade.timers(), &TimersController::runChanged);
+    play(2);
+    CHECK(state(sermon) == TimerState::Running);
+    CHECK(elapsed(sermon) == 0);
+    CHECK(ran.count() == 1);
+}
+
+TEST_CASE("A row has the actions its timers leave it", "[app][timers][actions]")
+{
+    MemoryFacade facade;
+    const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
+    const auto uid = add_timer(facade, {.name = "Doors"}).uid;
+    const auto row = add_row(facade, "Welcome", {TimerAction{TimerWork::Start, uid}});
+    auto& rundown = *facade.library_show().rundown();
+    const auto has = [&] {
+        return seventhslide::test::rundown_row(facade, 0, seventhslide::app::ServiceItemModel::HasActionsRole).toBool();
+    };
+    CHECK(has());
+    CHECK(values_of(rundown.itemActions(row).value(QStringLiteral("timers")).toList(), "name") == QStringList{"Doors"});
+
+    // Another service open meanwhile makes no difference to it.
+    (void)facade.library()->createService(QStringLiteral("Vespers"));
+    REQUIRE(rundown.openService(service));
+    CHECK(has());
+
+    auto fields = facade.timers()->globalFields().front().toMap();
+    QSignalSpy changed(rundown.items(), &QAbstractItemModel::dataChanged);
+    fields[QStringLiteral("kind")] = QStringLiteral("countdown_to");
+    REQUIRE(facade.timers()->keepTimer(fields).isEmpty());
+    CHECK_FALSE(has());
+    CHECK(changed.count() == 1);
+    CHECK(rundown.itemActions(row).value(QStringLiteral("timers")).toList().isEmpty());
+    CHECK_FALSE(rundown.set_item_actions(row, {TimerAction{TimerWork::Start, uid}}).isEmpty());
+    fields[QStringLiteral("kind")] = QStringLiteral("countdown");
+    REQUIRE(facade.timers()->keepTimer(fields).isEmpty());
+    CHECK(has());
+    REQUIRE(facade.timers()->deleteTimer(QString::fromStdString(uid)).isEmpty());
+    CHECK_FALSE(has());
+}
+
+TEST_CASE("A timer an action starts is presented with the item that has the action", "[app][timers][actions][clock]")
+{
+    MemoryFacade facade;
+    const auto service = facade.library()->createService(QStringLiteral("Sabbath"));
+    const auto uid = add_timer(facade, {.service_id = service, .name = "Sermon", .length_s = 1800}).uid;
+    (void)add_row(facade, "Welcome", {TimerAction{TimerWork::Start, uid}});
+    const Output output(facade);
+    play_clock(facade, {.follows = seventhslide::canvas::ClockFollows::Service, .name = "Sermon"});
+
+    int presented = 0;
+    const auto watch = output.watch([&] { ++presented; });
+    REQUIRE(facade.library_show().live()->selectServiceItem(0));
+    REQUIRE(read(facade, uid)->state == TimerState::Running);
+    CHECK(presented == 0);
+    QCoreApplication::processEvents();  // the pass that queued
+    CHECK(presented == 1);
 }
 
 TEST_CASE("The Timers panel lists the open service's timers and the library's apart", "[app][timers][panel]")
