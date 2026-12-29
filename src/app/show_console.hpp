@@ -151,10 +151,9 @@ public:
         return pointer_confinement_;
     }
 
-    /// The show's output host (null for none): the engine presents to it, the
-    /// lists of outputs ask it which are open, and the destinations, output
-    /// settings and previews work its destinations. A host destroyed while
-    /// held is let go of.
+    /// The show's output host (null for none): the engine presents to it, and
+    /// the destinations, output settings and previews work its destinations.
+    /// A host destroyed while held is let go of.
     void set_output_host(render::OutputWindowHost* host);
 
     /// Live content or the rundown changed: the engine follows what is live,
@@ -179,8 +178,8 @@ public:
     void reload_outputs();
     /// The outputs were edited and saved: rebuild what is live.
     void rebuild_after_outputs_edited();
-    /// Tell the output host every output's display name, by id, and have the
-    /// lists of outputs ask it again which are open.
+    /// Tell the output host every output's display name, by id, and refresh
+    /// the screens' rows, which say which output uses each.
     void sync_output_host_state();
     /// Hand the output host the destinations this computer keeps for the
     /// show. Nothing without a store or a key to keep them under.

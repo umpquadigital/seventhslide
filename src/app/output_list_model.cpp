@@ -1,7 +1,6 @@
 #include "output_list_model.hpp"
 
 #include <seventhslide/model/output_library.hpp>
-#include <seventhslide/render/output_window_host.hpp>
 #include <seventhslide/util/find.hpp>
 
 namespace seventhslide::app {
@@ -33,12 +32,11 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
         return {};
     }
     const auto& oc = *found;
-    const QString qid = QString::fromStdString(oc.id);
     const auto canvas = model::output_canvas(oc);
 
     switch (role) {
     case IdRole:
-        return qid;
+        return QString::fromStdString(oc.id);
     case NameRole:
         return QString::fromStdString(oc.name);
     case IconRole:
@@ -55,8 +53,6 @@ QVariant OutputListModel::data(const QModelIndex& index, int role) const
         return session_.output_is_frozen(oc.id);
     case IsOnRole:
         return session_.output_is_on(oc.id);
-    case IsOpenRole:
-        return host_ != nullptr && host_->is_open(qid);
     default:
         return {};
     }
@@ -70,7 +66,6 @@ QHash<int, QByteArray> OutputListModel::roleNames() const
         {IsBlankRole, "isBlank"},
         {IsFrozenRole, "isFrozen"},
         {IsOnRole, "isOn"},
-        {IsOpenRole, "isOpen"},
         {IconRole, "icon"},
         {AspectRole, "aspect"},
         {CanvasWidthRole, "canvasWidth"},
@@ -122,12 +117,6 @@ void OutputListModel::notify_rows_changed()
     const auto top = index(0);
     const auto bottom = index(rowCount() - 1);
     emit dataChanged(top, bottom);
-}
-
-void OutputListModel::set_output_host(const render::OutputWindowHost* host)
-{
-    host_ = host;
-    notify_rows_changed();
 }
 
 } // namespace seventhslide::app

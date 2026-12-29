@@ -207,7 +207,7 @@ Rectangle {
             }
         }
 
-        // Live: its dot lit red while the enabled destinations send. Turning it
+        // Live: its dot lit blue while the enabled destinations send. Turning it
         // off while something is sending asks first.
         BarButton {
             id: liveButton

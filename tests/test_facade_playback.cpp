@@ -830,7 +830,7 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
     QCoreApplication::processEvents();
     REQUIRE(host.window(QStringLiteral("out-main")) == win);
     CHECK(win->title().contains(QStringLiteral("Stage")));
-    CHECK(cell(*facade.library_show().outputs(), 0, OutputListModel::IsOpenRole).toBool());
+    CHECK(host.is_open(QStringLiteral("out-main")));
     CHECK(facade.library_show().destinations()->list(QStringLiteral("out-main")).size() == 1);
 
     REQUIRE(facade.library_show().program()->nextSlide());
@@ -841,38 +841,6 @@ TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][des
     CHECK(shown->slide_index == facade.library_show().session().scene_frame("out-main")->slide_index);
 }
 
-TEST_CASE("An output is listed as open while its host has it open", "[app][destinations]")
-{
-    MainFacade facade;
-    const auto* outputs = facade.library_show().outputs();
-    const auto open = [outputs] {
-        return cell(*outputs, 0, OutputListModel::IsOpenRole).toBool();
-    };
-    CHECK_FALSE(open());
-    QSignalSpy told(outputs, &QAbstractItemModel::dataChanged);
-    {
-        seventhslide::render::OutputWindowHost host;
-        facade.set_output_host(&host);
-        facade.enable_audience_outputs();
-        auto& destinations = *facade.library_show().destinations();
-        const auto id = destinations.add(QStringLiteral("out-main"), QStringLiteral("display"))
-                            .value(QStringLiteral("id"))
-                            .toString();
-        REQUIRE(destinations.setEnabled(id, true).isEmpty());
-        CHECK(open());
-
-        // Taken away and given back.
-        facade.set_output_host(nullptr);
-        CHECK_FALSE(open());
-        facade.set_output_host(&host);
-        CHECK(open());
-        told.clear();
-    }
-    // The host went first, with the output open: the rows are told of it.
-    CHECK(told.count() == 1);
-    CHECK_FALSE(open());
-}
-
 TEST_CASE("Each change to a destination is told once", "[app][destinations]")
 {
     MainFacade facade;
@@ -880,10 +848,7 @@ TEST_CASE("Each change to a destination is told once", "[app][destinations]")
     facade.set_output_host(&host);
     facade.enable_audience_outputs();
     auto& destinations = *facade.library_show().destinations();
-    const auto open = [&facade] {
-        const auto* outputs = facade.library_show().outputs();
-        return cell(*outputs, 0, OutputListModel::IsOpenRole).toBool();
-    };
+    const auto open = [&host] { return host.is_open(QStringLiteral("out-main")); };
     const auto id =
         destinations.add(QStringLiteral("out-main"), QStringLiteral("display")).value(QStringLiteral("id")).toString();
 

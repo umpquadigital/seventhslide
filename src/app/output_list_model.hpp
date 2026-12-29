@@ -1,7 +1,7 @@
 #pragma once
 
 // QAbstractListModel over Session outputs, every one or only those switched
-// on, with their on / blank / freeze / open state.
+// on, with their on / blank / freeze state.
 
 #include <seventhslide/session/session.hpp>
 
@@ -14,10 +14,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-namespace seventhslide::render {
-class OutputWindowHost;
-}
 
 namespace seventhslide::app {
 
@@ -36,7 +32,6 @@ public:
         IsFrozenRole,
         /// Switched on, on this computer (Settings > Outputs).
         IsOnRole,
-        IsOpenRole,
         /// Stable id: the key for anything stored per output (theme maps).
         IdRole,
         /// One of model::k_output_icons.
@@ -68,9 +63,6 @@ public:
     /// Refresh all rows without resetting the model (nav / flag updates).
     void notify_rows_changed();
 
-    /// The host that knows which outputs are open, not owned; null for none.
-    void set_output_host(const render::OutputWindowHost* host);
-
 signals:
     /// Rows were added, removed, renamed or reordered (the model was reset).
     void rowsReplaced();
@@ -82,7 +74,6 @@ private:
     bool on_only_ = false;
     /// The rows as last reset: their ids and names.
     std::vector<std::pair<std::string, std::string>> rows_;
-    const render::OutputWindowHost* host_ = nullptr;
 };
 
 } // namespace seventhslide::app

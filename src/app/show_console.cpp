@@ -272,7 +272,7 @@ void ShowConsole::after_mutation(bool rebuild_models)
             side->lines()->reload();
         }
         // An output added, removed, renamed or switched on or off: refresh
-        // the host's names and which outputs the output strip shows open.
+        // the host's names and which output each screen's row names.
         const bool outputs_changed = outputs_model_->reload();
         if (outputs_on_model_->reload() || outputs_changed) {
             sync_output_host_state();
