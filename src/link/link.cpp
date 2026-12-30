@@ -213,6 +213,7 @@ void Link::remove_library(const std::string& uid)
     own_files_.erase(uid);
     shared_.owed_media.erase(uid);
     shared_.heard_waits.erase(uid);
+    shared_.given_twice.erase(uid);
     shared_.fetches.forget(uid);
     std::erase_if(shared_.said_too_large, [&](const auto& file) { return std::get<1>(file) == uid; });
     share_media_soon();  // room, for the others' files
@@ -856,6 +857,9 @@ HeardOf Link::heard(const std::string& library)
         for (const auto& [by, counts] : waits->second) {
             sync::raise(out.heard.waits, counts);
         }
+    }
+    if (const auto twice = shared_.given_twice.find(library); twice != shared_.given_twice.end()) {
+        out.heard.given_twice = twice->second;
     }
     out.heard.settled = settled(library);
     return out;

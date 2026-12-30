@@ -85,8 +85,8 @@ void StoreLabels::look_at_files(const Members& list)
                 unread_ = true;
                 continue;
             }
-            if (auto label = reading(file, [&] { return read_change_file_label(list.library, file, *key, text); })) {
-                add(std::move(*label), static_cast<std::int64_t>(text.size()));
+            if (auto read = reading(file, [&] { return read_change_file_label(list.library, file, *key, text); })) {
+                add(std::move(read->label), static_cast<std::int64_t>(text.size()), std::move(read->stamp));
             }
         }
     }
@@ -143,12 +143,28 @@ std::vector<SnapshotLabel> StoreLabels::joinable(const Gate& gate) const
     return out;
 }
 
-void StoreLabels::add(FileLabel label, std::int64_t size)
+Stamps StoreLabels::stamps() const
+{
+    Stamps out;
+    for (const auto& [file, there] : files_) {
+        if (!there.stamp.digest.empty()) {
+            out.emplace_hint(out.end(), file, there.stamp);
+        }
+    }
+    for (const auto& [name, snapshot] : snapshots_) {
+        for (const auto& [machine, files] : snapshot.label.files) {
+            out.try_emplace({machine, files.count}, files.stamp);
+        }
+    }
+    return out;
+}
+
+void StoreLabels::add(FileLabel label, std::int64_t size, Stamp stamp)
 {
     vouches_.add(label);
     const bool newer = is_newer(label.format, k_change_file_format, label.schema);
     const auto file = label.file;
-    files_.insert_or_assign(file, File{std::move(label), size, newer});
+    files_.insert_or_assign(file, File{std::move(label), size, newer, std::move(stamp)});
 }
 
 void StoreLabels::add(SnapshotLabel label)

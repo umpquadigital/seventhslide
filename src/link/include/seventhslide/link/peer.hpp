@@ -608,6 +608,14 @@ private:
     void take_offer(const std::string& uid, const nlohmann::json& message);
     void take_have(const SyncedLibrary& lib, const nlohmann::json& message);
     void take_have_media(const SyncedLibrary& lib, const nlohmann::json& message);
+    /// Tells the other end, once, the stamps of change files here that it wrote, about
+    /// the last it says it has (``wrote``): it may have been put back from an older copy
+    /// and have written others under those numbers, which nothing else tells it.
+    void say_wrote(const SyncedLibrary& lib);
+    void take_wrote(const SyncedLibrary& lib, const nlohmann::json& message);
+    /// Whether what the other end says this computer wrote shows, now, that it gave a
+    /// number twice (``PeerShared::given_twice``).
+    bool compare_wrote(const SyncedLibrary& lib);
     void take_coming(const SyncedLibrary& lib, const nlohmann::json& message);
     void serve(const SyncedLibrary& lib, const nlohmann::json& want);
     /// Throws for a ``want`` that asks for more than any computer does at once.
@@ -1193,6 +1201,11 @@ private:
         std::optional<std::chrono::steady_clock::time_point> waits_passed_on;
         /// ``yet_to_say``.
         bool yet_to_say = false;
+        /// It was told what it wrote (``say_wrote``).
+        bool said_wrote = false;
+        /// What it says this computer wrote, but for what is the same here
+        /// (``compare_wrote``).
+        sync::Stamps wrote;
         /// Media, snapshots' parts, an edition's files and member list entries asked
         /// for. Whose turn an entry is, the fetch table says: another connection may have
         /// it (``pass_on_overdue_entries``).

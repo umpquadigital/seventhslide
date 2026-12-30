@@ -288,6 +288,12 @@ void Peer::library_changed(const std::string& uid)
                 return;  // the rest of what is here, now that it may know
             }
         }
+        if (shared && allowed_.contains(uid)) {
+            say_wrote(*lib);
+            if (compare_wrote(*lib)) {
+                emit heard(uid);
+            }
+        }
         // A snapshot stored since may hold all that one waiting here does.
         settle_waiting(uid);
         // The member list may name a signage machine, or a Send's sender,
@@ -578,6 +584,7 @@ const std::map<std::string, Peer::Handler, std::less<>>& Peer::handlers()
         {"have", &Peer::take_have},
         {"have_media", &Peer::take_have_media},
         {"coming", &Peer::take_coming},
+        {"wrote", &Peer::take_wrote},
         {"want", &Peer::serve},
         {"want_entries", &Peer::serve_entries},
         {"entries", &Peer::take_entries},
@@ -803,6 +810,8 @@ void Peer::new_session(const std::string& uid)
     // It may have forgotten: told again at the next look.
     st.told_coming.clear();
     st.told_met.clear();
+    st.said_wrote = false;
+    st.wrote.clear();
 }
 
 void Peer::let_go_of_asked(const std::string& uid)

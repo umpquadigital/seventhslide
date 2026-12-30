@@ -159,6 +159,7 @@ void Peer::undecide(const std::string& uid)
             // To the other end what was asked of it is over (``new_session``), so it is
             // here: asked for again as the library goes on.
             say_nothing(uid);
+            state_[uid].said_wrote = false;
             let_go_of_asked(uid);
         }
     }

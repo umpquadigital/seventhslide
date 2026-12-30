@@ -77,6 +77,10 @@ struct Heard {
     /// from an older copy it may be all that says which numbers were given. What
     /// those connected now say is enough: a sync keeps what it needs of it.
     std::map<std::string, FileCounts> has;
+    /// The machine ids under which this computer gave a number twice: another has a
+    /// file of its own, with its signature, that is not the one here. Its library was
+    /// put back from an older copy, and edited before it heard from the others.
+    std::set<std::string> given_twice;
 };
 
 /// What a sync goes by that is neither the library's nor the store's.

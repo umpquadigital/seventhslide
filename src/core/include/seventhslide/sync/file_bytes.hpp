@@ -75,8 +75,8 @@ struct FileLabel {
 /// A change file read.
 struct ReadChangeFile {
     FileLabel label;
-    /// nullopt for a file of a later format or schema, of which only the
-    /// label is read.
+    /// nullopt where only the label was read, as for a file of a later format or
+    /// schema.
     std::optional<FileChanges> changes;
     Stamp stamp;
 };
@@ -107,10 +107,10 @@ struct WrittenFile {
 [[nodiscard]] ReadChangeFile read_change_file(std::string_view library, const FileId& file,
                                               const crypto::PublicKey& key, std::string_view text);
 
-/// Its label, whatever the rest of it holds. Throws as ``read_change_file``
-/// does.
-[[nodiscard]] FileLabel read_change_file_label(std::string_view library, const FileId& file,
-                                               const crypto::PublicKey& key, std::string_view text);
+/// Its label, and no changes, whatever the rest of it holds. Throws as
+/// ``read_change_file`` does.
+[[nodiscard]] ReadChangeFile read_change_file_label(std::string_view library, const FileId& file,
+                                                    const crypto::PublicKey& key, std::string_view text);
 
 /// The bytes a media file takes where a change file declares it.
 [[nodiscard]] std::size_t entry_size(const db::MediaDigest& media);

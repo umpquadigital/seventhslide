@@ -34,11 +34,13 @@ using Clock = std::chrono::steady_clock;
 
 /// ``sync_state``'s keys: whether this computer was an editor at its last sync,
 /// and, with a machine id of its after it, how many files it sent as that, where
-/// one of them was damaged here before it was folded in; and how many of those
-/// others said they have, by who said so, where its library held fewer.
+/// one of them was damaged here before it was folded in; how many of those others
+/// said they have, by who said so, where its library held fewer; and whether it gave
+/// a number twice.
 constexpr std::string_view k_edited = "edited";
 constexpr std::string_view k_sent = "sent/";
 constexpr std::string_view k_said = "said/";
+constexpr std::string_view k_twice = "twice/";
 
 /// How often the media files let go of are looked for while the app writes.
 constexpr int k_media_tries = 3;
@@ -126,6 +128,7 @@ struct SyncPass::State {
     /// One time through the steps; whether that was all.
     bool pass();
     void join(const Gate& gate);
+    void check_numbers(const std::vector<std::string>& ids);
     void keep_role(bool editing);
     bool move(const Gate& gate, const std::vector<std::string>& ids);
     void build_anew(const Gate& gate, const std::vector<std::string>& ids);
@@ -348,6 +351,7 @@ bool SyncPass::State::pass()
         return held().empty() && end(Outcome::End::Arriving);
     }
     out.arrived = true;
+    check_numbers(ids);
     if (owed == Owed::Move) {
         return !move(gate, ids) && end(Outcome::End::WaitsForMove);
     }
@@ -380,6 +384,24 @@ void SyncPass::State::join(const Gate& gate)
         }
     }
     out.waits = lacking({}, gate, heard.let_go);
+}
+
+/// Throws ``PutBack`` once this computer, which has or had ``ids``, is known to have
+/// given a number twice. That is kept: once the others' files have filled the gap,
+/// nothing else shows it. Joining again gives it a new id.
+void SyncPass::State::check_numbers(const std::vector<std::string>& ids)
+{
+    for (const auto& id : ids) {
+        const auto key = std::string(k_twice) + id;
+        const bool kept_before = kept.state(key).has_value();
+        if (!kept_before && !heard.given_twice.contains(id)) {
+            continue;
+        }
+        if (!kept_before) {
+            kept.set_state(key, "1");
+        }
+        throw PutBack("Other computers hold files that this one sent as " + id + " and does not have");
+    }
 }
 
 /// Keeps whether this computer edits. What one that edited did not send goes once
