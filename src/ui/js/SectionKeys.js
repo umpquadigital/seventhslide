@@ -12,8 +12,3 @@ const sections = {
 }
 
 const keys = Object.keys(sections)
-
-/// The key that goes to section ``code`` ("v1"); empty when none does.
-function keyOf(code) {
-    return keys.find(key => sections[key] === code || sections[key] === code.charAt(0)) ?? ""
-}

@@ -7,7 +7,6 @@
 import { $, el, emptyNote, glyph, placeChildren, retryPicture } from './dom.js';
 import { focusedStackId, isAdvancing, state } from './state.js';
 import { send } from './connection.js';
-import { verseKey } from './verse-keys.js';
 
 const FOLLOW_ANCHOR = 0.37;
 
@@ -107,8 +106,6 @@ export function makeWell(box, side) {
     const body = row.text || '(empty)';
     if (content.textContent !== body) content.textContent = body;
     content.classList.toggle('is-empty', !row.text);
-    // The keys work what is live.
-    if (!cued) div.querySelector('.verse-key').textContent = verseKey(row.verse);
     div.onclick = () => pick(line);
   }
 
@@ -117,7 +114,6 @@ export function makeWell(box, side) {
     const label = el('div', 'line-label');
     label.append(el('span'));
     div.append(label, el('div', 'line-content'));
-    if (!cued) div.append(el('div', 'verse-key'));
     return div;
   }
 

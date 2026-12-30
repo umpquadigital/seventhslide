@@ -62,11 +62,6 @@ bool LineMapModel::line_is_visible(int line) const
     return false;
 }
 
-const build::SectionStart* LineMapModel::section_from(int row) const
-{
-    return util::find_by(sections_, row, &build::SectionStart::line);
-}
-
 int LineMapModel::next_change_line() const
 {
     const auto next = shown().player().find_next_change_line(
@@ -99,8 +94,6 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
         case IsNextRole:
         case SectionStartRole:
             return false;
-        case SectionRole:
-            return QString{};
         default:
             return {};
         }
@@ -138,11 +131,7 @@ QVariant LineMapModel::data(const QModelIndex& index, int role) const
     case CurrentStepRole:
         return row == player.line_cursor() ? player.step() : -1;
     case SectionStartRole:
-        return section_from(row) != nullptr;
-    case SectionRole: {
-        const auto* section = section_from(row);
-        return section != nullptr ? QString::fromStdString(section->code) : QString{};
-    }
+        return util::find_by(sections_, row, &build::SectionStart::line) != nullptr;
     default:
         return {};
     }
@@ -161,7 +150,6 @@ QHash<int, QByteArray> LineMapModel::roleNames() const
         {StepsRole, "steps"},
         {CurrentStepRole, "currentStep"},
         {SectionStartRole, "sectionStart"},
-        {SectionRole, "section"},
     };
 }
 
