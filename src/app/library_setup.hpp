@@ -5,8 +5,8 @@
 //
 // Loading the outputs puts right what the app relies on in them. A library
 // this computer only views is put right here and not written, as the
-// computers that edit it write it; ``write_repairs`` writes it once the
-// library can be written here.
+// computers that edit it write it; one that waits for that
+// (``repairs_wait``) is written by the next load once it can be here.
 
 #include "default_outputs.hpp"
 #include "open_library.hpp"
@@ -41,10 +41,10 @@ public:
     [[nodiscard]] int save_outputs_fitted(const std::vector<model::OutputConfig>& outputs,
                                           const std::string& output_id,
                                           geom::CanvasSize canvas) override;
-    /// Write ``outputs`` (the show's, as they are now) when loading them put
-    /// them right while the library could not be written here. Throws when
-    /// that fails.
-    void write_repairs(const std::vector<model::OutputConfig>& outputs);
+    /// The outputs as last loaded were put right, and are not written yet:
+    /// the library could not be written here. Loading them again writes them
+    /// once it can.
+    [[nodiscard]] bool repairs_wait() const noexcept { return outputs_unwritten_; }
 
     [[nodiscard]] ShowStacks stacks() const override;
     void save_stacks(const ShowStacks& stacks) override;
@@ -77,8 +77,7 @@ private:
     OpenLibrary& library_;
     std::string store_key_;
     QString default_outputs_dir_ = QLatin1String(k_default_outputs_dir);
-    /// The outputs were put right when loaded, and not written: the library
-    /// was read-only.
+    /// ``repairs_wait``.
     bool outputs_unwritten_ = false;
 };
 

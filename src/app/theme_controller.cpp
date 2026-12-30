@@ -201,18 +201,17 @@ const model::OutputConfig* ThemeController::find_output(const QString& id) const
     return model::find_output_by_id(session_.outputs(), id.toStdString());
 }
 
-model::OutputConfig* ThemeController::find_output_mutable(const QString& id)
-{
-    return model::find_output_by_id(session_.outputs(), id.toStdString());
-}
-
-QString ThemeController::save_or_put_back(model::OutputConfig& oc, model::OutputConfig before)
+QString ThemeController::save(std::optional<db::Transaction>& change, std::vector<model::OutputConfig> outputs)
 {
     try {
-        setup_.save_outputs(session_.outputs());
+        setup_.save_outputs(outputs);
+        if (change) {
+            change->commit();
+        }
+        session_.outputs() = std::move(outputs);
         return {};
     } catch (const std::exception& ex) {
-        oc = std::move(before);
+        change.reset();
         return report_entry_error("save_outputs", ex);
     }
 }
@@ -359,15 +358,15 @@ QVariantMap ThemeController::create(const QString& output_id,
                                        const QString& tags,
                                        const QString& duplicate_from_id)
 try {
-    auto* oc = find_output_mutable(output_id);
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
+    auto* oc = model::find_output_by_id(outputs, output_id.toStdString());
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr || !parsed) {
         return {{QStringLiteral("error"),
                  oc == nullptr ? refusal::output_gone() : unknown_theme_kind()}};
     }
     const auto style_json = to_json(style);
-    // Put back if the theme cannot be kept yet, or is not saved.
-    auto before = *oc;
     auto result = theme::create_theme(*oc,
                                       *parsed,
                                       name.toStdString(),
@@ -381,7 +380,6 @@ try {
     if (*parsed == theme::ThemeKind::Bg) {
         if (auto* t = theme::find_theme(*oc, *parsed, result.theme.id)) {
             if (const auto why = why_still_coming(*t, {}); !why.isEmpty()) {
-                *oc = std::move(before);
                 return {{QStringLiteral("error"), why}};
             }
             copies = theme::sync_theme_owned_assets(*t, library_.media_root());
@@ -389,7 +387,7 @@ try {
         }
     }
     // Not saved: no theme, and none of the files made for it.
-    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
+    if (auto why = save(change, std::move(outputs)); !why.isEmpty()) {
         if (*parsed == theme::ThemeKind::Bg) {
             theme::delete_theme_owned_files(result.theme.id, library_.media_root());
         }
@@ -410,7 +408,9 @@ QString ThemeController::update_theme(const QString& output_id,
                                       nlohmann::json style,
                                       const QString& tags)
 try {
-    auto* oc = find_output_mutable(output_id);
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
+    auto* oc = model::find_output_by_id(outputs, output_id.toStdString());
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr) {
         return refusal::output_gone();
@@ -423,9 +423,7 @@ try {
     if (!style.is_object()) {
         style = nlohmann::json::object();
     }
-    // Put back if the theme cannot be kept yet, or is not saved. What it
-    // shared before stays as it was.
-    auto before = *oc;
+    // What it shared before stays as it was.
     std::vector<std::string> held;
     if (bg) {
         if (const auto* t = theme::find_theme(*oc, *parsed, id)) {
@@ -441,20 +439,19 @@ try {
     if (bg) {
         if (auto* t = theme::find_theme(*oc, *parsed, id)) {
             if (const auto why = why_still_coming(*t, held); !why.isEmpty()) {
-                *oc = std::move(before);
                 return why;
             }
             copies = theme::sync_theme_owned_assets(*t, library_.media_root());
         }
     }
-    auto why = save_or_put_back(*oc, std::move(before));
+    auto why = save(change, std::move(outputs));
     if (why.isEmpty()) {
         emit outputsEdited();
         library_changed();
         copy_shared_assets(output_id, id, copies);
     }
     // The files no theme names can go: saved, those this one named before;
-    // not saved and put back, those just made for it.
+    // not saved, those just made for it.
     if (bg) {
         theme::prune_unused_theme_assets(library_.background_themes(), id, library_.media_root());
     }
@@ -479,7 +476,9 @@ QString ThemeController::remove(const QString& output_id,
                                    const QString& kind,
                                    const QString& theme_id)
 try {
-    auto* oc = find_output_mutable(output_id);
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
+    auto* oc = model::find_output_by_id(outputs, output_id.toStdString());
     const auto parsed = theme::parse_theme_kind(kind.toStdString());
     if (oc == nullptr) {
         return refusal::output_gone();
@@ -487,13 +486,12 @@ try {
     if (!parsed) {
         return unknown_theme_kind();
     }
-    auto before = *oc;
     const auto result = theme::delete_theme(*oc, *parsed, theme_id.toStdString());
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
     // Not saved: the theme stays, and so do its files.
-    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
+    if (auto why = save(change, std::move(outputs)); !why.isEmpty()) {
         return why;
     }
     emit outputsEdited();
@@ -512,17 +510,18 @@ QString ThemeController::setDefault(const QString& output_id,
                                        const QString& field,
                                        const QString& theme_id)
 try {
-    auto* oc = find_output_mutable(output_id);
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
+    auto* oc = model::find_output_by_id(outputs, output_id.toStdString());
     if (oc == nullptr) {
         return refusal::output_gone();
     }
-    auto before = *oc;
     const auto result = theme::set_category_default(
         *oc, category.toStdString(), field.toStdString(), theme_id.toStdString());
     if (!result.ok) {
         return QString::fromStdString(result.message);
     }
-    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
+    if (auto why = save(change, std::move(outputs)); !why.isEmpty()) {
         return why;
     }
     emit outputsEdited();
@@ -670,7 +669,7 @@ qint64 ThemeController::upload_asset(const QString& output_id,
         return id;
     };
     try {
-        auto* oc = find_output_mutable(output_id);
+        const auto* oc = find_output(output_id);
         if (oc == nullptr) {
             return refuse(refusal::output_gone());
         }
@@ -731,7 +730,7 @@ void ThemeController::copy_shared_assets(const QString& output_id,
             try {
                 (void)commit_asset(output_id, theme_id, copy.slot, copy.url, done);
             } catch (const std::exception& ex) {
-                emit errorOccurred(report_entry_error("copy_shared_assets", ex));
+                (void)report_entry_error("copy_shared_assets", ex);
             }
         });
     }
@@ -756,7 +755,10 @@ QString ThemeController::commit_asset(const QString& output_id,
     if (media_dir.empty() || theme::theme_assets_dir(media_dir) != batch.dir) {
         return asset_not_imported(file, import_stopped());
     }
-    auto* oc = find_output_mutable(output_id);
+    // A draft's file is put in place, and nothing written to the library.
+    auto change = drafted == nullptr ? library_.begin_change() : std::nullopt;
+    auto outputs = drafted == nullptr ? setup_.load_outputs() : session_.outputs();
+    auto* oc = model::find_output_by_id(outputs, output_id.toStdString());
     auto* theme =
         oc != nullptr ? theme::find_theme(*oc, theme::ThemeKind::Bg, theme_id) : nullptr;
     if (theme == nullptr) {
@@ -780,14 +782,13 @@ QString ThemeController::commit_asset(const QString& output_id,
         *drafted = std::string(theme::k_theme_bg_url_prefix) + filename;
         return {};
     }
-    auto before = *oc;
     const auto result = theme::set_owned_theme_asset(*theme, slot, filename);
     if (!result.ok) {
         std::filesystem::remove(owned, ec);
         return QString::fromStdString(result.message);
     }
     // Not saved: the theme keeps the background it had, and the new file goes.
-    if (auto why = save_or_put_back(*oc, std::move(before)); !why.isEmpty()) {
+    if (auto why = save(change, std::move(outputs)); !why.isEmpty()) {
         std::filesystem::remove(owned, ec);
         return why;
     }

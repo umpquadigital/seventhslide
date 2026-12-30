@@ -100,11 +100,12 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
             .theme_map = {{"out-main", {{"song", {{"theme", "song_live"}}}}}}};
     const auto sid = songs.insert(s1);
 
+    config.save_outputs(outputs);
     StyleProfileService svc(profiles, songs, config, outputs);
     REQUIRE_FALSE(svc.active_profile_id().has_value());
 
     svc.ensure_seeded();
-    CHECK(config.load_outputs().empty());
+    CHECK(config.load_outputs().at(0).to_persist_dict() == outputs[0].to_persist_dict());
     const auto default_id = svc.active_profile_id();
     REQUIRE(default_id);
     auto def = profiles.get(*default_id);
@@ -121,6 +122,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 
     // Edit live while Clean is active, then switch back to Default -> captures Clean.
     outputs[0].category_defaults = {{"song", {{"theme", "t_clean_edit"}, {"bg", "b_x"}}}};
+    config.save_outputs(outputs);
     songs.set_theme_maps({{sid, {{"out-main", {{"song", {{"theme", "during_clean"}}}}}}}});
 
     REQUIRE(svc.activate(*default_id));
@@ -134,6 +136,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
 
     // A copy of the one in use is made from what is live.
     outputs[0].category_defaults = {{"song", {{"theme", "t_dup_src"}}}};
+    config.save_outputs(outputs);
     const auto dup_id = svc.duplicate(*default_id, "Copy");
     REQUIRE(dup_id);
     auto dup = profiles.get(*dup_id);
@@ -156,6 +159,7 @@ TEST_CASE("A profile switch that fails leaves the live outputs as they were", "[
     std::vector<OutputConfig> outputs = {
         {.id = "out-main", .name = "Main", .category_defaults = {{"song", {{"theme", "t_live"}, {"bg", "b_live"}}}}},
     };
+    config.save_outputs(outputs);
     StyleProfileService svc(profiles, songs, config, outputs);
     svc.ensure_seeded();
     const auto default_id = svc.active_profile_id();
@@ -193,13 +197,14 @@ TEST_CASE("StyleProfileService ensure_seeded repairs stale id without apply", "[
         });
 
     config.set_setting(k_active_profile_setting, 99999);  // stale
+    config.save_outputs(outputs);
     StyleProfileService svc(profiles, songs, config, outputs);
     svc.ensure_seeded();
 
     REQUIRE(svc.active_profile_id() == pid);
     // Repair must NOT apply the profile blob onto live outputs.
     REQUIRE(outputs[0].category_defaults["song"]["theme"] == "keep_me");
-    CHECK(config.load_outputs().empty());
+    CHECK(config.load_outputs().at(0).to_persist_dict() == outputs[0].to_persist_dict());
 }
 
 TEST_CASE("Style profiles with the same number list in the order every computer has alike",
@@ -240,6 +245,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     config.set_setting(k_setting_theme_priority,
                        nlohmann::json::array({"global", "service", "content"}));
 
+    config.save_outputs(outputs);
     StyleProfileService svc(profiles, songs, config, outputs);
     svc.ensure_seeded();
     const auto sunday = svc.active_profile_id();
@@ -270,6 +276,7 @@ TEST_CASE("Profiles carry song verse order and theme priority", "[theme][db]")
     // order, and has the default priority.
     REQUIRE(svc.activate(*sunday));
     outputs[0].category_defaults = {{"song", {{"theme", "kept"}}}};
+    config.save_outputs(outputs);
     REQUIRE(svc.activate(profiles.create("Bare", nlohmann::json::object())));
     CHECK(outputs[0].category_defaults["song"]["theme"] == "kept");
     CHECK(songs.get(sid)->verse_order == "V1 C1 V2");
@@ -284,6 +291,7 @@ TEST_CASE("A profile's verse order is used only while it fits the song", "[theme
               .verse_order = "v1 v2"};
     const auto sid = songs.insert(song);
 
+    config.save_outputs(outputs);
     StyleProfileService svc(profiles, songs, config, outputs);
     svc.ensure_seeded();
     const auto first = svc.active_profile_id();

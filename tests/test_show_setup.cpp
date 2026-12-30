@@ -86,7 +86,8 @@ TEST_CASE("Outputs are kept by the show's setup, a new canvas with what is laid 
     MemoryShowSetup setup;
     OpenLibrary library;
     OutputSettingsController outputs(session, setup, library);
-    session.set_outputs({seventhslide::theme::new_output("Main", {})});
+    setup.outputs = {seventhslide::theme::new_output("Main", {})};
+    session.set_outputs(setup.outputs);
 
     const auto created = outputs.createOutput(QStringLiteral("Side"));
     REQUIRE_FALSE(created.contains(QStringLiteral("error")));
@@ -134,7 +135,8 @@ TEST_CASE("Themes are kept with the outputs by the show's setup", "[app][themes]
     MemoryShowSetup setup;
     OpenLibrary library;
     ThemeController themes(session, setup, library, previews, QStringLiteral("show"));
-    session.set_outputs({seventhslide::theme::new_output("Main", {})});
+    setup.outputs = {seventhslide::theme::new_output("Main", {})};
+    session.set_outputs(setup.outputs);
     const auto main = QString::fromStdString(session.outputs().front().id);
 
     const auto created = themes.create(main, QStringLiteral("song"),

@@ -474,6 +474,7 @@ TEST_CASE_METHOD(ThemeAssets, "The second of two outputs with one name goes with
     output = show.outputSettings()->createOutput(QStringLiteral("Side")).value(QStringLiteral("id")).toString();
     // As when two computers each added one.
     show.session().outputs().back().name = show.session().outputs().front().name;
+    facade.open_library().config()->save_outputs(show.session().outputs());
     const auto theme_id = new_bg_theme(QStringLiteral("Going"));
     give_background(theme_id, dir.path / "going.png", 1000);
     const auto going = owned_file(bg_image(theme_id));

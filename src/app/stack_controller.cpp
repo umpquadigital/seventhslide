@@ -72,18 +72,22 @@ StackController::StackController(session::Session& session,
     connect(&advance_, &AdvanceTimer::errorOccurred, this, &StackController::errorOccurred);
 }
 
-QString StackController::commit(const std::string& why, const ShowStacks& stacks)
+QString StackController::commit(std::optional<db::Transaction>& change, const std::string& why,
+                                const ShowStacks& stacks)
 {
     if (!why.empty()) {
         return QString::fromStdString(why);
     }
-    persist(stacks);
+    persist(change, stacks);
     return {};
 }
 
-void StackController::persist(const ShowStacks& stacks)
+void StackController::persist(std::optional<db::Transaction>& change, const ShowStacks& stacks)
 {
     setup_.save_stacks(stacks);
+    if (change) {
+        change->commit();
+    }
     apply_settings();
     // Paint order, rundown pins and focus can all move with the stack list;
     // the application's reaction to liveChanged refreshes this controller too.
@@ -114,13 +118,14 @@ try {
     if (!setup_.keeps_loops()) {
         return tr("This show's stacks have no Loop.");
     }
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     const auto id = stack_id.trimmed().toStdString();
     if (!model::find_stack(stacks.defs, id)) {
         return refusal::stack_gone();
     }
     stacks.loops.insert_or_assign(id, on);
-    persist(stacks);
+    persist(change, stacks);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -291,6 +296,7 @@ bool StackController::toggleStackFreeze(const QString& stack_id)
 
 QString StackController::addStack(const QString& name, const QString& icon)
 try {
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     const auto result = model::add_stack(stacks.defs, name.toStdString(), icon.toStdString());
     if (result.ok && setup_.keeps_loops()) {
@@ -298,33 +304,35 @@ try {
         // schedule.
         stacks.loops.insert_or_assign(result.id, true);
     }
-    return commit(result.message, stacks);
+    return commit(change, result.message, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::removeStack(const QString& stack_id)
 try {
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     if (!model::find_stack(stacks.defs, stack_id.toStdString())) {
         return refusal::stack_gone();
     }
     const auto why = model::remove_stack(stacks.defs, stack_id.toStdString(), stacks.type_defaults);
     stacks.loops.erase(stack_id.toStdString());
-    return commit(why, stacks);
+    return commit(change, why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
 
 QString StackController::renameStack(const QString& stack_id, const QString& name)
 try {
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     auto* stack = model::find_stack(stacks.defs, stack_id.toStdString());
     if (stack == nullptr) {
         return refusal::stack_gone();
     }
     model::rename_stack(stacks.defs, *stack, name.toStdString());
-    persist(stacks);
+    persist(change, stacks);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -332,13 +340,14 @@ try {
 
 QString StackController::setStackIcon(const QString& stack_id, const QString& icon)
 try {
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     auto* stack = model::find_stack(stacks.defs, stack_id.toStdString());
     if (stack == nullptr) {
         return refusal::stack_gone();
     }
     model::set_stack_icon(*stack, icon.toStdString());
-    persist(stacks);
+    persist(change, stacks);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -347,6 +356,7 @@ try {
 QString StackController::reorderStacks(const QStringList& ordered_ids)
 try {
     const auto ids = ids_from_list(ordered_ids);
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     for (const auto& id : ids) {
         if (!model::find_stack(stacks.defs, id)) {
@@ -354,7 +364,7 @@ try {
         }
     }
     const auto why = model::reorder_stacks(stacks.defs, ids);
-    return commit(why, stacks);
+    return commit(change, why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }
@@ -421,15 +431,16 @@ try {
         return tr("That is not a kind of content a stack receives.");
     }
     const auto id = stack_id.trimmed().toStdString();
+    if (model::find_stack(applied_.defs, id) && applied_.type_defaults.for_type(key) == id) {
+        return {};
+    }
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     if (!model::find_stack(stacks.defs, id)) {
         return refusal::stack_gone();
     }
-    if (stacks.type_defaults.for_type(key) == id) {
-        return {};
-    }
     stacks.type_defaults.for_type(key) = id;
-    persist(stacks);
+    persist(change, stacks);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -442,11 +453,12 @@ QString StackController::fallbackStackId() const
 
 QString StackController::releaseStackTypeDefault(const QString& type_key, const QString& stack_id)
 try {
+    auto change = library_.begin_change();
     auto stacks = setup_.stacks();
     const auto why = model::release_type_default(stacks.type_defaults, stacks.defs,
                                                  type_key.trimmed().toStdString(),
                                                  stack_id.trimmed().toStdString());
-    return commit(why, stacks);
+    return commit(change, why, stacks);
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
 }

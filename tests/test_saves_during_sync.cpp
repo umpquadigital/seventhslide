@@ -14,9 +14,11 @@
 #include "signage_machines_controller.hpp"
 #include "test_temp_dir.hpp"
 
+#include <seventhslide/db/config_repository.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/json/read.hpp>
 #include <seventhslide/library/library.hpp>
+#include <seventhslide/model/action.hpp>
 #include <seventhslide/model/signage_machine.hpp>
 #include <seventhslide/remote/remote_bridge.hpp>
 #include <seventhslide/remote/remote_protocol.hpp>
@@ -32,6 +34,7 @@
 using namespace seventhslide::test::facade;
 using namespace seventhslide::test::rundown_adds;
 using seventhslide::db::SignageRepository;
+using seventhslide::model::OutputAction;
 using seventhslide::remote::Command;
 using seventhslide::test::insert_song;
 using seventhslide::test::record_uid;
@@ -212,5 +215,89 @@ TEST_CASE_METHOD(SyncedLibrary, "A look profile copied or deleted while a sync c
         CHECK(switched.count() == 1);
         CHECK(profiles()->styleProfiles().size() == 1);
         CHECK(profiles()->activeProfileId() == in_use);
+    }
+}
+
+// These the window holds in memory, and saves whole. What it holds is older
+// than the library until the sync's reload.
+
+TEST_CASE_METHOD(SyncedLibrary, "Settings saved while a sync changes others keep both changes", "[app][library]")
+{
+    const auto name = QStringLiteral("organizationName");
+    const auto licence = QStringLiteral("ccliLicenceNumber");
+    REQUIRE(updateAppSettings({{name, QStringLiteral("Hope")}}).isEmpty());
+    save_during("UPDATE app_settings SET value = '\"Grace\"' WHERE value = '\"Hope\"'",
+                [&] { return updateAppSettings({{licence, QStringLiteral("12345")}}); });
+    CHECK(getAppSettings().value(name) == QStringLiteral("Grace"));
+    CHECK(getAppSettings().value(licence) == QStringLiteral("12345"));
+}
+
+TEST_CASE_METHOD(SyncedLibrary, "A stack renamed while a sync renames another keeps both names", "[app][stacks]")
+{
+    const auto lobby = seventhslide::test::new_stack(*this, "Lobby");
+    auto& stacks = *library_show().stacks();
+    save_during("UPDATE app_settings SET value = json_set(value, '$[0].name', 'Slides') WHERE key = 'stacks'",
+                [&] { return stacks.renameStack(lobby, QStringLiteral("Foyer")); });
+    const auto names = seventhslide::test::values_of(stacks.stacks(), "name");
+    CHECK(names.front() == QStringLiteral("Slides"));
+    CHECK(names.back() == QStringLiteral("Foyer"));
+}
+
+TEST_CASE_METHOD(SyncedLibrary, "An output edited while a sync changes the outputs keeps what it changed",
+                 "[app][outputs]")
+{
+    auto& show = library_show();
+    const auto main = QString::fromStdString(show.session().outputs().front().id);
+    const auto stored = [&] { return open_library().config()->load_outputs(); };
+    const std::string adds_one = "INSERT INTO outputs (order_num, data) "
+                                 "SELECT 99, json_set(data, '$.id', 'theirs', '$.name', 'Stage') FROM outputs LIMIT 1";
+    const std::string renames_main = "UPDATE outputs SET data = json_set(data, '$.name', 'Hall') WHERE order_num = 0";
+    const auto outputs_before = stored().size();
+
+    SECTION("a theme is made")
+    {
+        QVariantMap made;
+        save_during(adds_one, [&] {
+            made = show.themes()->create(main, QStringLiteral("song"), QStringLiteral("Evening"));
+            return made.value(QStringLiteral("error")).toString();
+        });
+        REQUIRE(stored().size() == outputs_before + 1);
+        CHECK(stored().back().name == "Stage");
+        CHECK(stored()[0].song_themes.back().name == "Evening");
+        CHECK(show.session().outputs().size() == outputs_before + 1);
+    }
+    SECTION("its settings are saved")
+    {
+        save_during(renames_main, [&] {
+            return show.outputSettings()
+                ->updateOutputSettings(main, {{QStringLiteral("blankBackgrounds"), true}})
+                .value(QStringLiteral("error"))
+                .toString();
+        });
+        CHECK(stored()[0].name == "Hall");
+        CHECK(stored()[0].blank_backgrounds);
+        CHECK(show.session().outputs()[0].name == "Hall");
+    }
+    SECTION("an item going live turns something off on it")
+    {
+        save_during(renames_main, [&] {
+            show.outputSettings()->work(
+                {OutputAction{seventhslide::model::OutputWork::HideContent, "image", main.toStdString()}});
+            return QString();
+        });
+        CHECK(stored()[0].name == "Hall");
+        CHECK(stored()[0].disabled_content_types == std::vector<std::string>{"image"});
+        CHECK(show.session().outputs()[0].disabled_content_types == std::vector<std::string>{"image"});
+        // Nothing is rebuilt for it: the rest waits for the sync's reload.
+        CHECK(show.session().outputs()[0].name != "Hall");
+    }
+    SECTION("another look profile is chosen")
+    {
+        REQUIRE(profiles()->createProfile(QStringLiteral("Easter")).isEmpty());
+        const auto easter = profiles()->styleProfiles().back().toMap().value(QStringLiteral("id")).toLongLong();
+        save_during(adds_one, [&] { return profiles()->activateProfile(easter); });
+        CHECK(profiles()->activeProfileId() == easter);
+        CHECK(stored().size() == outputs_before + 1);
+        CHECK(show.session().outputs().size() == outputs_before + 1);
     }
 }

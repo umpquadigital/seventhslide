@@ -61,8 +61,8 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
     }
     const bool first = changed;
     changed = repair(outputs) || changed;
-    outputs_unwritten_ = changed && (library_.read_only() || library_.held());
-    if (changed && !outputs_unwritten_) {
+    outputs_unwritten_ = changed;
+    if (changed && !library_.read_only() && !library_.held()) {
         db::Transaction tx(*library_.database());
         if (!first) {
             // What a sync wrote since is repaired, not written over.
@@ -73,6 +73,7 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
             config->save_outputs(outputs);
         }
         tx.commit();
+        outputs_unwritten_ = false;
     }
     return outputs;
 }
@@ -130,18 +131,13 @@ int LibrarySetup::save_outputs_fitted(const std::vector<model::OutputConfig>& ou
     return items;
 }
 
-void LibrarySetup::write_repairs(const std::vector<model::OutputConfig>& outputs)
-{
-    if (!outputs_unwritten_) {
-        return;
-    }
-    save_outputs(outputs);
-    outputs_unwritten_ = false;
-}
-
 ShowStacks LibrarySetup::stacks() const
 {
-    const auto& settings = library_.settings();
+    // As the library has them now: a sync may have written them since its
+    // settings were read.
+    auto* config = library_.config();
+    const auto settings = config != nullptr ? model::AppSettings::from_json(config->load_settings())
+                                            : library_.settings();
     return {settings.stacks, settings.stack_type_defaults};
 }
 

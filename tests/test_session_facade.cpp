@@ -529,7 +529,7 @@ TEST_CASE("Only a library made here starts with an output; one opened keeps what
 TEST_CASE("A library refuses an output past the most it may have", "[app][library][outputs]")
 {
     InOwnFolder<LibrariesFacade> facade;
-    facade.library_show().session().outputs().resize(seventhslide::model::k_max_outputs);
+    keep_outputs(facade, std::vector<OutputConfig>(seventhslide::model::k_max_outputs));
     const auto created = facade.library_show().outputSettings()->createOutput(QStringLiteral("Spare"));
     CHECK(created.value(QStringLiteral("error")).toString().contains(QStringLiteral("at most 64 outputs")));
     CHECK(facade.library_show().session().outputs().size() == seventhslide::model::k_max_outputs);
@@ -1082,6 +1082,9 @@ TEST_CASE("A viewed library made writable while open takes what opening it put r
     REQUIRE(lib.facade.readOnly());
     const auto ids = lib.ids();
     REQUIRE(lib.count("SELECT COUNT(*) FROM style_profiles") == 0);
+    // Another computer's rename, written by a sync and not read here yet.
+    seventhslide::db::Database::open_file(lib.file)
+        .exec("UPDATE outputs SET data = json_set(data, '$.name', 'Hall') WHERE json_extract(data, '$.name') = 'Stage'");
 
     // This computer is made an editor.
     lib.facade.set_read_only(false);
@@ -1093,6 +1096,7 @@ TEST_CASE("A viewed library made writable while open takes what opening it put r
         CHECK(stored[i].id == ids[i]);
         CHECK_FALSE(stored[i].song_themes.empty());
     }
+    CHECK(stored[1].name == "Hall");
     CHECK(lib.count("SELECT COUNT(*) FROM style_profiles") == 1);
     CHECK(lib.facade.profiles()->activeProfileId() >= 0);
     CHECK(lib.ids() == ids);

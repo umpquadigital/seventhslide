@@ -402,7 +402,7 @@ TEST_CASE("A gallery's next picture is drawn from the one made ready for it", "[
 TEST_CASE("An output with every stack off is black, or see-through where it is keyed", "[app][present][preview]")
 {
     MediaFacade facade;
-    facade.set_outputs({make_main(), {.id = "out-stage", .name = "Stage"}});
+    keep_outputs(facade, {make_main(), {.id = "out-stage", .name = "Stage"}});
     save_picture(facade.media_root() / "images" / "red.png", {64, 36}, Qt::red);
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
@@ -636,9 +636,9 @@ TEST_CASE("A painted item paints again as a file arrives in the session it holds
 
 TEST_CASE("A host that goes before the session is let go everywhere", "[app][preview]")
 {
-    SessionFacade facade;
+    MemoryFacade facade;
     const OutputConfig stage{.id = "out-stage", .name = "Stage"};
-    facade.set_outputs({make_main(), stage});
+    keep_outputs(facade, {make_main(), stage});
     QSignalSpy displays_changed(facade.library_show().destinations(),
                                 &seventhslide::app::DestinationEditor::displaysChanged);
     {
@@ -815,6 +815,7 @@ TEST_CASE("Of two outputs with one name, a command changes the one it is given",
     const auto second = settings->createOutput(QStringLiteral("Side")).value(QStringLiteral("id")).toString();
     // As when two computers each added one.
     show.session().outputs().back().name = show.session().outputs().front().name;
+    facade.open_library().config()->save_outputs(show.session().outputs());
     const auto first_before = settings->getOutputSettings(first);
 
     const auto song = QStringLiteral("song");
@@ -844,7 +845,8 @@ TEST_CASE("Of two outputs with one name, a command changes the one it is given",
 // open window and leaves it showing the live content.
 TEST_CASE("Renaming an output keeps its open window on air", "[app][outputs][destinations]")
 {
-    MainFacade facade;
+    MemoryFacade facade;
+    keep_outputs(facade, {make_main()});
     seventhslide::render::OutputWindowHost host;
     facade.set_output_host(&host);
     facade.library_show().live()->play_song(demo_song());
@@ -2214,7 +2216,7 @@ TEST_CASE("A background video plays beside a content video an output leaves out"
     seventhslide::test::set_look(thirds,
                                  {{"background_type", "video"},
                                   {"background_video", "/static/theme_backgrounds/loop.mp4"}});
-    facade.set_outputs({main, thirds});
+    keep_outputs(facade, {main, thirds});
 
     const auto background = [&] {
         const auto* player = facade.library_show().playback()->background_player(background_key("loop.mp4"));
