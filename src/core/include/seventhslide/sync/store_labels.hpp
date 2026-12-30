@@ -47,6 +47,8 @@ public:
         std::int64_t size = 0;
         /// A newer SeventhSlide's: only its label is read here.
         bool newer = false;
+        /// Empty for one written here (``add``).
+        Stamp stamp;
     };
     struct Snapshot {
         SnapshotLabel label;
@@ -87,12 +89,15 @@ public:
     /// Whether the label of every snapshot in the store is here.
     [[nodiscard]] bool knows_every_snapshot() const noexcept { return knows_every_snapshot_; }
     [[nodiscard]] Vouches& vouches() noexcept { return vouches_; }
+    /// The stamp of each change file that ``look`` read here, and of the last file of
+    /// each computer that a snapshot here holds.
+    [[nodiscard]] Stamps stamps() const;
 
     /// The snapshots that may be joined by ``gate``.
     [[nodiscard]] std::vector<SnapshotLabel> joinable(const Gate& gate) const;
 
     /// One that is in the store since now, written here.
-    void add(FileLabel label, std::int64_t size);
+    void add(FileLabel label, std::int64_t size, Stamp stamp = {});
     void add(SnapshotLabel label);
 
     /// All that the change file ``file`` says; nullopt where it is damaged or

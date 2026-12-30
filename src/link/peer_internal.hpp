@@ -36,6 +36,9 @@ using nlohmann::json;
 /// any library has. The computers it names have no such bound: whoever has a
 /// code can make thousands, and refusing it would stop every computer.
 inline constexpr std::size_t k_have_most = 4096;
+/// The most files a ``wrote`` names: it stays below what is read of a computer that no
+/// library is shared with (``k_max_json_frame_unadmitted``), as one just removed may be.
+inline constexpr std::size_t k_most_wrote = 200;
 /// The most files of a library refused over one connection: each was asked
 /// for, and is not again but for what a change of who may write could let
 /// in, so a computer that sends more is not worth keeping.

@@ -85,12 +85,14 @@ void LibraryStore::Core::read(bool labeled)
                 listed.snapshots.push_back({name, sync::counts_in(snapshot.label)});
             }
             listed.in_snapshots = sync::held_together(labels.joinable(sync::Gate(*list, &labels.vouches())));
+            listed.stamps = std::make_shared<const sync::Stamps>(labels.stamps());
             listed.damaged = labels.left_damaged();
             listed.unread = labels.unread();
             listed.labeled = true;
         } else if (before) {
             listed.snapshots = before->snapshots;
             listed.in_snapshots = before->in_snapshots;
+            listed.stamps = before->stamps;
             listed.labeled = before->labeled;
         }
         out->log = std::move(listed.log);
@@ -98,6 +100,7 @@ void LibraryStore::Core::read(bool labeled)
         out->dropped = std::move(listed.dropped);
         out->snapshots = std::move(listed.snapshots);
         out->in_snapshots = std::move(listed.in_snapshots);
+        out->stamps = std::move(listed.stamps);
         out->labeled = listed.labeled;
         out->damaged = listed.damaged;
         out->unread = listed.unread;
@@ -114,6 +117,7 @@ void LibraryStore::Core::read(bool labeled)
             out->dropped = before->dropped;
             out->snapshots = before->snapshots;
             out->in_snapshots = before->in_snapshots;
+            out->stamps = before->stamps;
             out->labeled = before->labeled;
             out->admin_keys = before->admin_keys;
         }

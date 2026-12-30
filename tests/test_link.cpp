@@ -2211,6 +2211,91 @@ TEST_CASE("A have whose counts of files are none closes its connection", "[link]
     CHECK(church.link.heard(church.uid).heard.waits.empty());
 }
 
+TEST_CASE("Only its own signature tells a computer that it gave a number twice", "[link][hardening]")
+{
+    namespace sync = seventhslide::sync;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    admit(raw, church, founded);
+    const auto number = church.store.sequences(Numbered::Changes, "church").back();
+    const auto name = sync::change_file_name(church.uid, {"church", number});
+    const auto say = [&](const sync::Stamp& stamp, std::int64_t of) {
+        raw.send({{"type", "wrote"},
+                  {"library", church.uid},
+                  {"files", nlohmann::json::array({nlohmann::json::array({"church", of, stamp.digest, stamp.signature})})}});
+    };
+    const auto other = [&](const SigningKey& key) {
+        return sync::read_signed(name, sync::sign_file(name, R"({"another":1})", key)).stamp;
+    };
+    const auto twice = [&] { return church.link.heard(church.uid).heard.given_twice; };
+
+    // The same as here, and one of a number that is not here.
+    say(sync::read_signed(name, church.store.read(Numbered::Changes, "church", number)).stamp, number);
+    say(other(church.me.key), number + 1);
+    raw.send({{"type", "want"},
+              {"library", church.uid},
+              {"changes", nlohmann::json::array({nlohmann::json::array({"church", number})})}});
+    REQUIRE(raw.run_until("change"));
+    CHECK(twice().empty());
+
+    SECTION("by another key")
+    {
+        say(other(raw.me.key), number);
+        CHECK(raw.run_until_closed());
+        CHECK(twice().empty());
+    }
+    SECTION("by its own")
+    {
+        say(other(church.me.key), number);
+        CHECK(wait_until([&] { return twice() == std::set<std::string>{"church"}; }));
+        CHECK(raw.connected());
+    }
+}
+
+TEST_CASE("A computer is told what it wrote, about the last it has of its own, in a message any connection may read",
+          "[link]")
+{
+    namespace sync = seventhslide::sync;
+    Computer church{"church", "Church PC"};
+    const auto founded = put_online(church);
+    RawPeer raw("raw");
+    join_raw(raw, church, founded);
+    // Said before its files are here, as it is before they are read.
+    raw.send({{"type", "have"}, {"library", church.uid}, {"changes", {{raw.me.machine, 150}}}});
+    raw.run({&church});
+    CHECK(raw.first("wrote") == nullptr);
+    std::map<std::int64_t, sync::Stamp> stamps;
+    for (std::int64_t n = 1; n <= 400; ++n) {
+        sync::FileChanges file;
+        file.file = {raw.me.machine, n};
+        file.last = n;
+        file.counter = n;
+        file.records[{"songs", std::string(32, 'a')}].fields["title"].value = "Joy " + std::to_string(n);
+        const auto written = sync::write_change_file({church.uid, "Raw", "2026-12-25T10:00:00Z"}, file, raw.me.key);
+        church.store.write(Numbered::Changes, raw.me.machine, n, written.text);
+        stamps.emplace(n, written.stamp);
+    }
+    church.changed();
+    REQUIRE(raw.run_until("wrote"));
+    const auto& wrote = *raw.first("wrote");
+    CHECK(wrote.dump().size() < seventhslide::link::k_max_json_frame_unadmitted);
+    std::set<std::int64_t> numbers;
+    for (const auto& file : wrote.at("files")) {
+        REQUIRE(file.at(0) == raw.me.machine);
+        const auto n = file.at(1).get<std::int64_t>();
+        numbers.insert(n);
+        CHECK(file.at(2) == stamps.at(n).digest);
+        CHECK(file.at(3) == stamps.at(n).signature);
+    }
+    CHECK(numbers.size() == seventhslide::link::k_most_wrote);
+    CHECK(numbers.contains(150));
+    // Once a connection.
+    church.changed();
+    raw.run({&church});
+    CHECK(std::ranges::count(raw.got, "wrote", [](const auto& m) { return m.value("type", ""); }) == 1);
+}
+
 TEST_CASE("What a computer waits for reaches one it is not connected to, and is said no more once it has come",
           "[link]")
 {

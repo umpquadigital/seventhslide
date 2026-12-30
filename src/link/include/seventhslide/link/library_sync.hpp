@@ -453,6 +453,7 @@ private:
     sync::FileCounts waits_heard_;
     /// The most that others let go of, by a sync that knew.
     sync::FileCounts let_go_heard_;
+    std::set<std::string> twice_heard_;
     bool syncing_ = false;
     /// Whether a turn (``Options::turns``) is this library's now.
     bool holding_turn_ = false;

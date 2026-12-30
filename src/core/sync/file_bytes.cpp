@@ -174,12 +174,14 @@ ReadChangeFile read_change_file(std::string_view library, const FileId& file, co
     });
 }
 
-FileLabel read_change_file_label(std::string_view library, const FileId& file, const crypto::PublicKey& key,
-                                 std::string_view text)
+ReadChangeFile read_change_file_label(std::string_view library, const FileId& file, const crypto::PublicKey& key,
+                                      std::string_view text)
 {
     const auto name = change_file_name(library, file);
-    const auto read = read_signed_by(key, name, text);
-    return refusing(name, [&] { return label_from_json(parse_body(read.body), library, file); });
+    auto read = read_signed_by(key, name, text);
+    return refusing(name, [&] {
+        return ReadChangeFile{label_from_json(parse_body(read.body), library, file), std::nullopt, std::move(read.stamp)};
+    });
 }
 
 WrittenFile write_change_file(const FileOrigin& origin, const FileChanges& changes, const crypto::SigningKey& key)

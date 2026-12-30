@@ -169,6 +169,8 @@ struct PeerShared {
     /// still or gone; and who hears that some of it changed.
     std::map<std::string, std::map<std::string, sync::FileCounts>> heard_waits;
     std::function<void(const std::string& library)> waits_heard;
+    /// By library, ``sync::Heard::given_twice``.
+    std::map<std::string, std::set<std::string>> given_twice;
     /// Told each time something could not be kept here (``not_kept``): of
     /// which library, and why (``Link::troubled``).
     std::function<void(const std::string& library, const std::string& why)> troubled;

@@ -627,7 +627,7 @@ void LibrarySync::heard_from()
     const bool lacks = std::ranges::any_of(heard.let_go, [&](const auto& gone) {
         return gone.second > std::max(sync::count_of(held, gone.first), sync::count_of(let_go_heard_, gone.first));
     });
-    if (heard.waits != waits_heard_ || lacks) {
+    if (heard.waits != waits_heard_ || lacks || heard.given_twice != twice_heard_) {
         schedule_sync();
     }
 }
@@ -721,6 +721,7 @@ void LibrarySync::run_sync()
     auto& heard = now.heard;
     waits_heard_ = heard.waits;
     sync::raise(let_go_heard_, heard.let_go);
+    twice_heard_ = heard.given_twice;
     owed_ = false;
     bool first = false;
     {

@@ -73,6 +73,8 @@ struct StoreView {
     std::vector<SnapshotCounts> snapshots;
     /// How many files of each computer those that may be joined hold together.
     sync::FileCounts in_snapshots;
+    /// What proves the content of the change files here (``sync::StoreLabels::stamps``).
+    std::shared_ptr<const sync::Stamps> stamps = std::make_shared<const sync::Stamps>();
     /// A change file here is damaged: the library's next sync sets it aside, for it
     /// to be fetched again.
     bool damaged = false;

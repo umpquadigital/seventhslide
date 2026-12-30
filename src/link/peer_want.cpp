@@ -8,6 +8,7 @@
 
 #include "seventhslide/json/read.hpp"
 #include "seventhslide/link/library_store.hpp"
+#include "seventhslide/sync/file_bytes.hpp"
 #include "seventhslide/sync/member_list.hpp"
 #include "seventhslide/sync/sync_pass.hpp"
 
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <span>
 #include <utility>
@@ -45,7 +47,7 @@ const json& bounded_list(const json& message, const char* name, std::size_t most
 std::int64_t file_number(const json& n, std::int64_t least)
 {
     if (!n.is_number_integer() || n.get<std::int64_t>() < least || n.get<std::int64_t>() >= sync::k_max_counter) {
-        malformed("a have whose numbers are not files'");
+        malformed("numbers that are not files'");
     }
     return n.get<std::int64_t>();
 }
@@ -527,8 +529,97 @@ void Peer::take_have(const SyncedLibrary& lib, const json& message)
             came.since = now;
         }
     }
+    say_wrote(lib);
     want_more(lib.uid);
     emit heard(lib.uid);
+}
+
+void Peer::say_wrote(const SyncedLibrary& lib)
+{
+    auto& st = state_[lib.uid];
+    const auto view = lib.files->view();
+    const auto read = members(lib);
+    const auto* list = read.now();
+    if (st.said_wrote || !st.their_have || !key_ || list_only(lib) || !view->labeled || list == nullptr) {
+        return;
+    }
+    std::vector<std::string> ids;
+    for (const auto& [id, member] : list->members) {
+        if (member.key == *key_) {
+            ids.push_back(id);
+        }
+    }
+    if (ids.empty()) {
+        return;
+    }
+    // About the last it has of each: there it gives numbers again.
+    const auto each = std::max<std::size_t>(k_most_wrote / ids.size(), 1);
+    json files = json::array();
+    for (const auto& id : ids) {
+        const auto last = std::max(sync::count_of(st.their_have->changes, id), st.their_have->let_go(id));
+        auto at = view->stamps->upper_bound({id, last + static_cast<std::int64_t>(each / 2)});
+        for (std::size_t n = 0; n < each && files.size() < k_most_wrote && at != view->stamps->begin(); ++n) {
+            const auto& [file, stamp] = *--at;
+            if (file.machine != id) {
+                break;
+            }
+            files.push_back({file.machine, file.sequence, stamp.digest, stamp.signature});
+        }
+    }
+    if (!files.empty()) {
+        st.said_wrote = true;
+        send({{"type", "wrote"}, {"library", lib.uid}, {"files", std::move(files)}});
+    }
+}
+
+void Peer::take_wrote(const SyncedLibrary& lib, const json& message)
+{
+    sync::Stamps wrote;
+    for (const auto& f : bounded_list(message, "files", k_most_wrote)) {
+        if (!f.is_array() || f.size() != 4 || !f[0].is_string() || !f[2].is_string() || !f[3].is_string()) {
+            malformed("a wrote whose file is not one");
+        }
+        wrote.insert_or_assign({f[0].get<std::string>(), file_number(f[1], 1)},
+                               sync::Stamp{f[2].get<std::string>(), f[3].get<std::string>()});
+    }
+    state_[lib.uid].wrote = std::move(wrote);
+    if (compare_wrote(lib)) {
+        emit heard(lib.uid);
+    }
+}
+
+bool Peer::compare_wrote(const SyncedLibrary& lib)
+{
+    auto& wrote = state_[lib.uid].wrote;
+    const auto read = members(lib);
+    const auto* list = read.now();
+    const auto* me = list != nullptr ? list->key_of(lib.machine) : nullptr;
+    if (wrote.empty() || me == nullptr) {
+        return false;
+    }
+    const auto view = lib.files->view();
+    auto& twice = shared_.given_twice[lib.uid];
+    const auto before = twice.size();
+    std::erase_if(wrote, [&](const auto& there) {
+        const auto& [file, stamp] = there;
+        if (twice.contains(file.machine)) {
+            return true;
+        }
+        const auto here = view->stamps->find(file);
+        if (here == view->stamps->end()) {
+            return false;  // it may be read, or written, later
+        }
+        const auto* writer = list->key_of(file.machine);
+        if (here->second.digest != stamp.digest && writer != nullptr && *writer == *me) {
+            // By this computer's own signature: nobody else can say so.
+            if (!sync::is_stamp(*me, stamp, sync::change_file_name(lib.uid, file))) {
+                malformed("a wrote whose stamp is not this computer's");
+            }
+            twice.insert(file.machine);
+        }
+        return true;
+    });
+    return twice.size() != before;
 }
 
 sync::FileCounts Peer::waits_to_say(const SyncedLibrary& lib) const

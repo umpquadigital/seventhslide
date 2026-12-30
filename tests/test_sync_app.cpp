@@ -5499,6 +5499,75 @@ TEST_CASE("A synced library put back from an older copy catches up, or says so a
     CHECK(church.text("SELECT COUNT(*) FROM songs WHERE title = 'Be Thou My Vision'") == "1");
 }
 
+TEST_CASE("A library folder put back and edited before it meets the others says so", "[syncapp]")
+{
+    Joined pair;
+    auto& [church, laptop] = pair;
+    settle(church, laptop);
+    const auto id = laptop.facade.libraries()->activeLibraryId();
+    const auto root = laptop.sync->open_sync()->root();
+    const auto older = laptop.dir.path / "older";
+    const auto close = [&] {
+        laptop.sync.reset();
+        REQUIRE(laptop.facade.libraries()->switchLibrary(QStringLiteral("default")).isEmpty());
+    };
+    const auto open = [&] {
+        laptop.start();
+        REQUIRE(wait_until([&] { return laptop.facade.libraries()->switchLibrary(id).isEmpty(); }));
+    };
+    /// A song, sent in a file of its own.
+    const auto add = [&](const std::string& title) {
+        const auto sent = changes_sent(laptop);
+        laptop.db().exec("INSERT INTO songs (title, lyrics) VALUES ('" + title + "', '[V1]\nline')");
+        REQUIRE(wait_until([&] { return changes_sent(laptop) > sent && !busy(laptop); }));
+    };
+    close();
+    std::filesystem::copy(root, older, std::filesystem::copy_options::recursive);
+    open();
+    add("Lost 1");
+    add("Lost 2");
+    REQUIRE(wait_until([&] { return church.text("SELECT COUNT(*) FROM songs WHERE title LIKE 'Lost%'") == "2"; }));
+    settle(church, laptop);
+
+    // The whole folder is put back, and edited with the church's computer off.
+    close();
+    std::filesystem::remove_all(root);
+    std::filesystem::copy(older, root, std::filesystem::copy_options::recursive);
+    const auto port = church.sync->link().port();
+    church.sync.reset();
+    open();
+    const int edits = GENERATE(0, 1, 2, 3);
+    CAPTURE(edits);
+    for (int i = 1; i <= edits; ++i) {
+        add("New " + std::to_string(i));
+    }
+    church.start(port);
+
+    if (edits == 0) {
+        CHECK(wait_until([&] { return laptop.text("SELECT COUNT(*) FROM songs WHERE title LIKE 'Lost%'") == "2"; }));
+        CHECK(wait_until([&] { return laptop.state_of(id) == QStringLiteral("uptodate"); }));
+        seventhslide::test::check_same_records(laptop.db(), church.db());
+        return;
+    }
+    const auto says_so = [&] {
+        return laptop.sync->libraryStates().value(id).toMap().value(QStringLiteral("text")).toString().startsWith(
+            QStringLiteral("This library was put back from an older copy."));
+    };
+    const auto all_here = [&] {
+        CHECK(church.text("SELECT COUNT(*) FROM songs WHERE title LIKE 'Lost%'") == "2");
+        CHECK(laptop.text("SELECT COUNT(*) FROM songs WHERE title LIKE 'New%'") == std::to_string(edits));
+    };
+    CHECK(wait_until(says_so));
+    settle(church, laptop);
+    CHECK(says_so());
+    all_here();
+    // Started again, with the files the other sent since in its folder.
+    close();
+    open();
+    CHECK(wait_until(says_so));
+    all_here();
+}
+
 TEST_CASE("While a large library is put online a save in it never waits long, and does again after", "[syncapp]")
 {
     AppComputer church(QStringLiteral("Church PC"));

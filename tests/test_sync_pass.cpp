@@ -843,6 +843,41 @@ TEST_CASE("A record too large for any file is said, and nothing is sent until it
     check_same(p.church, p.ada);
 }
 
+TEST_CASE("A computer that gave a number twice syncs no more under that id, whatever comes back", "[sync][pass]")
+{
+    const test::TempDir copy;
+    Parish p;
+    p.ada.back_up(copy.path / "old");
+    write(p.ada, k_joy, "Joy");
+    REQUIRE(p.ada.sync() == Did::Synced);
+    p.church.meet(p.ada);
+    REQUIRE(p.church.sync() == Did::Synced);
+    // Another under the same number, before it hears of the first.
+    p.ada.put_back(copy.path / "old", true);
+    write(p.ada, k_peace, "Peace");
+    REQUIRE(p.ada.sync(sync::Heard()) == Did::Synced);
+    const auto sent = p.ada.store().sequences(sync::Numbered::Changes, p.ada.id());
+
+    write(p.ada, k_grace, "Grace");
+    CHECK(p.ada.sync({.given_twice = {p.ada.id()}}) == Did::Failed);
+    CHECK(p.ada.outcome.end == End::PutBack);
+    SECTION("nor once the app starts again, with nobody there to say it") {}
+    SECTION("nor as a viewer, nor as an editor again")
+    {
+        p.make(p.ada, Role::Viewer);
+        p.ada.take_entries(p.church);
+        CHECK(p.ada.sync() == Did::Failed);
+        p.make(p.ada, Role::Editor);
+        p.ada.take_entries(p.church);
+    }
+    p.ada.start();
+    CHECK(p.ada.sync() == Did::Failed);
+    CHECK(p.ada.outcome.end == End::PutBack);
+    CHECK(p.ada.store().sequences(sync::Numbered::Changes, p.ada.id()) == sent);
+    CHECK(title(p.ada, k_peace) == "Peace");
+    CHECK(title(p.ada, k_grace) == "Grace");
+}
+
 TEST_CASE("A library put back from an older copy sends nothing under a number it gave, and goes on by what comes back",
           "[sync][pass]")
 {

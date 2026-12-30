@@ -213,7 +213,7 @@ TEST_CASE("Of a later SeventhSlide's file the label is read, and its media here 
     CHECK(read.label.counter == 812);
     CHECK(read.label.seen == sample().seen);
     CHECK(read.label.media == sample().media);
-    CHECK(read_change_file_label(k_library, k_file, key().public_key(), text).media == sample().media);
+    CHECK(read_change_file_label(k_library, k_file, key().public_key(), text).label.media == sample().media);
 
     // What a label says is held to the same whatever comes after it.
     for (const auto& [change, why] : std::vector<std::pair<Change, std::string_view>>{
