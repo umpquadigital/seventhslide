@@ -20,6 +20,7 @@
 #include <QVariantMap>
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace seventhslide::render {
@@ -100,6 +101,10 @@ private:
     /// nothing moved. Throws when they cannot be kept.
     [[nodiscard]] QString fit_to_canvas(std::vector<model::OutputConfig>& outputs,
                                         std::size_t index);
+
+    /// Commit ``change``, in which ``outputs`` were saved, then give them to the
+    /// session.
+    void finish(std::optional<db::Transaction>& change, std::vector<model::OutputConfig> outputs);
 
     session::Session& session_;
     IShowSetup& setup_;

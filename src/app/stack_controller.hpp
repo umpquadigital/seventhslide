@@ -186,12 +186,13 @@ signals:
     void sidesSwapped(const QString& stackId);
 
 private:
-    /// Keep ``stacks`` as the show's and push them into the session. Throws,
-    /// with nothing changed, when they cannot be kept.
-    void persist(const ShowStacks& stacks);
+    /// Save ``stacks``, commit ``change``, then push them into the session.
+    /// Throws, with nothing changed, when they cannot be kept.
+    void persist(std::optional<db::Transaction>& change, const ShowStacks& stacks);
     /// A stack edit's result for QML: ``why`` the model refused it, else
     /// ``stacks``, as it edited them, kept (``persist``).
-    [[nodiscard]] QString commit(const std::string& why, const ShowStacks& stacks);
+    [[nodiscard]] QString commit(std::optional<db::Transaction>& change, const std::string& why,
+                                 const ShowStacks& stacks);
     /// Give the session's stacks the Previews this computer keeps for the
     /// show, forgetting those kept for stacks it no longer has. Without a
     /// console store (an in-memory library in tests) the session's own last

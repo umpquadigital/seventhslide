@@ -103,6 +103,7 @@ using seventhslide::test::MemoryFacade;
 using seventhslide::test::cell;
 using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
+using seventhslide::test::keep_outputs;
 using seventhslide::test::ms_since;
 using seventhslide::test::placed;
 using seventhslide::test::plain_frame;
@@ -1201,9 +1202,9 @@ TEST_CASE("bench: theme edits", "[.bench]")
     // Editing one theme rewrites every output row. Whether that matters depends
     // on how big an output's serialized theme library actually gets.
     MemoryFacade facade;
-    facade.set_outputs({make_output("Main", 1920, 1080, 0, 60),
-                       make_output("Stage", 1920, 1080, 3, 60),
-                       make_output("Lower Third", 1920, 240, 0, 60)});
+    keep_outputs(facade, {make_output("Main", 1920, 1080, 0, 60),
+                          make_output("Stage", 1920, 1080, 3, 60),
+                          make_output("Lower Third", 1920, 240, 0, 60)});
 
     const auto themes = facade.library_show().themes()->list(first_output_id(facade), QStringLiteral("song"));
     REQUIRE(!themes.isEmpty());

@@ -84,6 +84,13 @@ public:
     [[nodiscard]] bool is_open() const noexcept { return db_.has_value(); }
     /// Null while no library is open.
     [[nodiscard]] db::Database* database() noexcept { return db_ ? &*db_ : nullptr; }
+    /// Take the library's write lock, before reading what is to be changed:
+    /// nothing else writes the library until it is committed. None while no
+    /// library is open.
+    [[nodiscard]] std::optional<db::Transaction> begin_change()
+    {
+        return db_ ? std::optional<db::Transaction>(std::in_place, *db_) : std::nullopt;
+    }
     [[nodiscard]] db::ConfigRepository* config() noexcept { return config_.get(); }
     [[nodiscard]] db::StyleProfileRepository* profile_repository() noexcept
     {

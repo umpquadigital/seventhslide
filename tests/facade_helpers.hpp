@@ -25,6 +25,8 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace seventhslide::test {
 
@@ -60,6 +62,14 @@ template <class Facade>
 struct InOwnFolder : private TempDir, Facade {
     InOwnFolder() : Facade(static_cast<const TempDir&>(*this).path) {}
 };
+
+/// Give the library show ``outputs``, kept in the open library: what an edit of
+/// one starts from.
+inline void keep_outputs(app::SessionFacade& facade, std::vector<model::OutputConfig> outputs)
+{
+    facade.open_library().config()->save_outputs(outputs);
+    facade.set_outputs(std::move(outputs));
+}
 
 /// Put a song in the open library; its id. The lists show it once they are
 /// read again. An empty ``order`` stores none: read back, the song has the order

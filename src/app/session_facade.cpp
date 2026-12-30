@@ -1017,7 +1017,10 @@ void SessionFacade::set_library_held(bool held)
 void SessionFacade::write_open_repairs()
 {
     try {
-        library_setup_.write_repairs(library_engine_->session().outputs());
+        if (library_setup_.repairs_wait()) {
+            library_console_->reload_outputs();
+            library_console_->after_mutation(true);
+        }
         open_library_.seed_profiles();
         profile_ctl_->refresh();
     } catch (const std::exception& ex) {
@@ -1299,8 +1302,14 @@ try {
     emit appSettingsChanged();
 
     if (library_changed) {
+        // Over the settings as they are there now: a sync may have written
+        // some since these were read.
+        db::Transaction tx(*open_library_.database());
+        merged = model::AppSettings::from_json(config->load_settings()).to_json();
+        apply_qml_fields(merged, fields, k_app_setting_fields);
         auto next = model::AppSettings::from_json(merged);
         config->save_settings(next.to_json());
+        tx.commit();
 
         const bool ccli_changed = next.ccli_licence_number != settings.ccli_licence_number;
         const bool name_changed = next.organization_name != settings.organization_name;

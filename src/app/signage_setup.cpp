@@ -160,8 +160,8 @@ void SignageSetup::save_stacks(const ShowStacks& stacks)
 {
     auto& db = database_of(library_);
     db::SignageRepository repo(db);
-    const auto now = settings();
     db::Transaction tx(db);
+    const auto now = settings();
     if (stacks.defs != now.stacks || stacks.type_defaults != now.stack_type_defaults) {
         repo.set_stacks(program_id(), stacks.defs, stacks.type_defaults);
     }

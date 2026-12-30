@@ -67,12 +67,14 @@ QVariantMap OutputSettingsController::getOutputSettings(const QString& output_id
 QVariantMap OutputSettingsController::updateOutputSettings(const QString& output_id,
                                                            const QVariantMap& fields)
 try {
-    auto outputs = session_.outputs();
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
     const auto found = model::find_output_index(outputs, output_id.toStdString());
     if (!found) {
         return {{QStringLiteral("error"), refusal::output_gone()}};
     }
     const std::size_t index = *found;
+    const auto canvas_before = model::output_canvas(outputs[index]);
     auto edited = outputs[index];
     const auto set = [&fields](const char* key, const auto& to) {
         if (const auto it = fields.constFind(QLatin1String(key)); it != fields.constEnd()) {
@@ -102,13 +104,13 @@ try {
     // Saved once: an output whose canvas changed goes with what is laid out on
     // it, or neither does.
     QString fitted;
-    if (model::output_canvas(outputs[index]) != model::output_canvas(session_.outputs()[index])) {
+    if (model::output_canvas(outputs[index]) != canvas_before) {
         fitted = fit_to_canvas(outputs, index);
     } else {
         setup_.save_outputs(outputs);
     }
     QVariantMap out{{QStringLiteral("name"), QString::fromStdString(outputs[index].name)}};
-    session_.outputs() = std::move(outputs);
+    finish(change, std::move(outputs));
     emit outputsEdited();
     if (!fitted.isEmpty()) {
         emit canvasFitted(fitted);
@@ -116,6 +118,15 @@ try {
     return out;
 } catch (const std::exception& ex) {
     return {{QStringLiteral("error"), report_entry_error(__func__, ex)}};
+}
+
+void OutputSettingsController::finish(std::optional<db::Transaction>& change,
+                                      std::vector<model::OutputConfig> outputs)
+{
+    if (change) {
+        change->commit();
+    }
+    session_.outputs() = std::move(outputs);
 }
 
 void OutputSettingsController::work(const std::vector<model::OutputAction>& actions)
@@ -127,29 +138,43 @@ void OutputSettingsController::work(const std::vector<model::OutputAction>& acti
     for (const auto& [work, id, output_id] : actions) {
         wanted[{output_id, model::works_stack(work), id}] = work == Work::ShowStack || work == Work::ShowContent;
     }
-    auto outputs = session_.outputs();
-    bool changed = false;
-    for (const auto& [what, on] : wanted) {
-        const auto& [output_id, stack, id] = what;
-        auto* output = model::find_output_by_id(outputs, output_id);
-        if (output == nullptr) {
-            continue;
+    // Turned on and off in ``outputs``: whether anything changed.
+    const auto turn = [&wanted](std::vector<model::OutputConfig>& outputs) {
+        bool changed = false;
+        for (const auto& [what, on] : wanted) {
+            const auto& [output_id, stack, id] = what;
+            auto* output = model::find_output_by_id(outputs, output_id);
+            if (output == nullptr) {
+                continue;
+            }
+            auto& disabled = stack ? output->disabled_stack_ids : output->disabled_content_types;
+            if (model::output_enables(disabled, id) == on) {
+                continue;
+            }
+            changed = true;
+            if (on) {
+                std::erase(disabled, id);
+            } else {
+                disabled.push_back(id);
+            }
         }
-        auto& disabled = stack ? output->disabled_stack_ids : output->disabled_content_types;
-        if (model::output_enables(disabled, id) == on) {
-            continue;
-        }
-        changed = true;
-        if (on) {
-            std::erase(disabled, id);
-        } else {
-            disabled.push_back(id);
-        }
+        return changed;
+    };
+    auto shown = session_.outputs();
+    if (!turn(shown)) {
+        return;
     }
-    if (changed) {
-        setup_.save_outputs(outputs);
-        session_.set_outputs_shown(std::move(outputs));
+    auto change = library_.begin_change();
+    auto kept = setup_.load_outputs();
+    if (turn(kept)) {
+        setup_.save_outputs(kept);
     }
+    if (change) {
+        change->commit();
+    }
+    // The show takes this change alone: anything else a sync wrote to its
+    // outputs needs a rebuild, which comes with the sync's own reload.
+    session_.set_outputs_shown(std::move(shown));
 }
 
 QString OutputSettingsController::fit_to_canvas(std::vector<model::OutputConfig>& outputs,
@@ -222,7 +247,8 @@ QVariantMap OutputSettingsController::describeCanvas(int width, int height) cons
 
 QVariantMap OutputSettingsController::createOutput(const QString& name)
 try {
-    auto outputs = session_.outputs();
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
     if (outputs.size() >= model::k_max_outputs) {
         return {{QStringLiteral("error"),
                  tr("There may be at most %n outputs.", nullptr, static_cast<int>(model::k_max_outputs))}};
@@ -231,7 +257,7 @@ try {
     const QVariantMap created{{QStringLiteral("id"), QString::fromStdString(outputs.back().id)},
                               {QStringLiteral("name"), QString::fromStdString(outputs.back().name)}};
     setup_.save_outputs(outputs);
-    session_.outputs() = std::move(outputs);
+    finish(change, std::move(outputs));
     emit outputsEdited();
     return created;
 } catch (const std::exception& ex) {
@@ -240,7 +266,8 @@ try {
 
 QString OutputSettingsController::deleteOutput(const QString& output_id)
 try {
-    auto outputs = session_.outputs();
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
     const auto found = model::find_output_index(outputs, output_id.toStdString());
     if (!found) {
         return refusal::output_gone();
@@ -260,7 +287,7 @@ try {
     }
     outputs.erase(outputs.begin() + static_cast<std::ptrdiff_t>(index));
     setup_.save_outputs(outputs);
-    session_.outputs() = std::move(outputs);
+    finish(change, std::move(outputs));
     if (windows_ != nullptr) {
         windows_->remove_output(output_id);
     }
@@ -293,12 +320,13 @@ try {
 
 QString OutputSettingsController::reorderOutputs(const QStringList& ordered_ids)
 try {
-    auto outputs = session_.outputs();
+    auto change = library_.begin_change();
+    auto outputs = setup_.load_outputs();
     if (const auto why = model::reorder_outputs(outputs, ids_from_list(ordered_ids)); !why.empty()) {
         return QString::fromStdString(why);
     }
     setup_.save_outputs(outputs);
-    session_.outputs() = std::move(outputs);
+    finish(change, std::move(outputs));
     emit outputsEdited();
     return {};
 } catch (const std::exception& ex) {

@@ -110,7 +110,7 @@ StyleProfileService::StyleProfileService(StyleProfileRepository& profiles,
 
 nlohmann::json StyleProfileService::snapshot_live() const
 {
-    return db::snapshot_live(outputs_, songs_.list_summaries(), live_theme_priority());
+    return db::snapshot_live(config_.load_outputs(), songs_.list_summaries(), live_theme_priority());
 }
 
 void StyleProfileService::apply_snapshot(const nlohmann::json& data)
@@ -173,6 +173,7 @@ bool StyleProfileService::activate(std::int64_t target_id)
             return true;
         }
         capture_active();
+        outputs_ = config_.load_outputs();
         apply_snapshot(prof->data);
         config_.set_setting(k_active_profile_setting, target_id);
         config_.save_outputs(outputs_);

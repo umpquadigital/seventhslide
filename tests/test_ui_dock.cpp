@@ -215,7 +215,7 @@ TEST_CASE("Horizontal, the Outputs' cards stand side by side, scroll and reorder
         outputs.push_back(output);
     }
     const std::string first = outputs.front().name;
-    facade.set_outputs(outputs);
+    seventhslide::test::keep_outputs(facade, outputs);
     OperatorUi ui(facade);
     seventhslide::test::laid_out(ui.window());
     DockLayout* layout = ui.dock_layout();

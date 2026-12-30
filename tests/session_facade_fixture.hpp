@@ -65,6 +65,7 @@ using seventhslide::test::chip_pack;
 using seventhslide::test::element_text;
 using seventhslide::test::first_output_id;
 using seventhslide::test::insert_song;
+using seventhslide::test::keep_outputs;
 using seventhslide::test::make_theme;
 using seventhslide::test::new_freeform;
 using seventhslide::test::new_stack;

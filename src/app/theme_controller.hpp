@@ -3,8 +3,8 @@
 // The theme library of every output, and the images that preview it.
 //
 // Themes live on the session's outputs: CRUD and category defaults go through
-// the output's own list and persist with it. Edits change them in place, keep
-// them as the show's through its setup (IShowSetup), and then emit
+// the output's own list and persist with it. Edits change the outputs as the
+// show's setup (IShowSetup) has them, keep them there, and then emit
 // outputsEdited, on which the application rebuilds what is live. A file a
 // theme no longer names is deleted only once the outputs without it are
 // saved. Owned theme assets go under the open library's media folder.
@@ -36,6 +36,7 @@
 
 #include <deque>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -288,11 +289,10 @@ private:
     /// Set ``ThumbJobs`` on the next ones listed, as many as run at once.
     void warm_next();
     [[nodiscard]] const model::OutputConfig* find_output(const QString& id) const;
-    [[nodiscard]] model::OutputConfig* find_output_mutable(const QString& id);
-    /// Keep the session's outputs, as they are after an edit of ``oc``, as the
-    /// show's. Every edit saves through it before ``outputsEdited``. Empty
-    /// when saved; otherwise why not, with ``oc`` put back as ``before``.
-    [[nodiscard]] QString save_or_put_back(model::OutputConfig& oc, model::OutputConfig before);
+    /// Save ``outputs``, commit ``change``, then give them to the session. Every
+    /// edit saves through it before ``outputsEdited``. Empty when saved;
+    /// otherwise why not, with ``change`` over and the session as it was.
+    [[nodiscard]] QString save(std::optional<db::Transaction>& change, std::vector<model::OutputConfig> outputs);
 
     /// Theme ``theme_id`` on ``output_id`` shares a background another theme
     /// owns and the filesystem could not link it: copy it in the background.
