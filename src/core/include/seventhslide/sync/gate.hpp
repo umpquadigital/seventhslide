@@ -1,66 +1,42 @@
 #pragma once
 
 // What a computer checks before putting another computer's file in its store:
-// the signature is the writer's key, and the writer is a member. For a change
-// file, the writer may also have written it: an editor always; a viewer or a
-// removed computer up to the files the list keeps for it, or any later one
-// another computer's file was made on top of (``Vouches``). That last makes
-// every computer agree: one that took a file before hearing its writer was
-// removed, and built on it, makes it count everywhere, so no computer waits
-// for a file the others refused. A snapshot only an editor writes. A signage
-// machine writes nothing: its change files are refused before any vouching,
-// whoever built on them. So a removed laptop or a viewer cannot slip changes in
-// through a church computer on the local network, and a viewer that holds the
-// library for the others and faces the internet cannot write its contents even
-// with its key in the wrong hands: what it passes on, the computers that wrote it
-// signed.
+// the signature is the writer's key, and the writer is a member that may write
+// it. The link asks the gate for every file it is offered. ``NotYet`` says one may
+// be let in later: once this computer knows its writer, or a file built on it.
 //
-// A change file's label (``FileLabel``) and its stamp, its writer's word that it
-// wrote the file, are checked here, its bytes by that stamp, and what it says
-// (``read_change_file``). Of one from a newer SeventhSlide only the label is read:
-// it is let in too, to be kept and passed on.
+// **A change file**: every one of an editor's, but for one that is to move
+// (``Member::to_move``); that one's, a viewer's or a removed computer's up to the files
+// the list keeps for it, or any later one another computer's file was made on top of
+// (``Vouches``), so that every computer agrees on one that somebody took,
+// and built on, before hearing that its writer was removed. Never a signage
+// machine's. So a removed laptop or a viewer cannot slip changes in, nor whoever
+// has the key of a viewer that faces the internet: what it passes on is signed by
+// the computers that wrote it. Its label (``FileLabel``), its stamp and what it says
+// are checked; of one from a newer SeventhSlide the label and stamp alone, and it is
+// kept and passed on.
 //
-// A snapshot's index is let in when each count of a computer's change files
-// in it is that computer's word: the stamp of the last file counted, by the
-// key of a computer the list knows of, on it, off it or never let on it
-// (``Members::key_of``; ``NotYet`` while none is known). Its
-// writer may have let go of every file it counts, and so may every computer
-// it reached: the stamps still say they were written.
+// **A snapshot's index**: an editor's, signed, where each count of a computer's
+// change files in it is that computer's own word: the stamp of the last file
+// counted, by a key the list knows (``Members::key_of``). Its parts are not signed:
+// one is let in when it is what an index let in names, by its hash.
 //
-// A snapshot's index is signed; its parts are not. A part is let in when it
-// is what an index let in names, by its hash.
+// **A member list entry** (``EntryGate``) by what it says and the entries it names,
+// and by nothing else that is or isn't here, so that any two computers come to have
+// the same ones: genuine, in the one form (``seal_entry``), of the size of an honest
+// one, and with every entry it names here. A computer's first is signed by the key it
+// gives, any later by the key of the one before. The founding is let in when this
+// computer's own invite names it (``Invite::founding``), or again after it was lost,
+// when an entry here or its damaged file does. Whether an entry counts is the list's
+// to say (``member_list.hpp``).
 //
-// A member list entry is let in (``EntryGate``) by what it says and by the
-// entries it names, and by nothing else that is or isn't here: a computer
-// refuses for good only what every other would, and lacks for a while only
-// what whoever has the entry has too. So any two computers come to have the
-// same entries. It is let in when it is genuine: signed by the computer it is
-// from and by whoever else it says signs it, in the one form
-// (``seal_entry``); of the size, and naming as many, as an honest one does; a
-// computer's first by the key it gives, whose machine id is worked out from
-// it, an invite it proves it holds or an id it leaves; any later by the key of
-// the one before, which it names. And when every entry it names is here
-// (``NotYet``): so a store has all that the entries in it rest on. The
-// founding is let in first, when this computer's own invite names it
-// (``Invite::founding``), or again after it was lost, when an entry here or
-// its damaged file does. Whether an entry counts is the list's to say (``member_list``), the
-// same on every computer: other computers may have counted what does not, and
-// what they wrote since rests on it.
+// **A shared log entry** (``shared_log.hpp``) when its writer signed it and is an
+// editor on the list now, under that machine id or another it joined again under.
 //
-// A shared log entry (``shared_log.hpp``) is let in when its writer signed
-// it and is an editor on the list now, under that machine id or another it
-// joined again under: a viewer says nothing there, as it writes nothing
-// else.
-//
-// The link asks the gate for every file it is offered, member list entries
-// first (they may change who the others are), then locked admin keys,
-// change files and snapshots' indexes. ``NotYet`` says a file may be let in
-// later: once this computer knows its writer, or a file built on it.
-//
-// Reading a large file through is the cost, and it needs only the list: a
-// gate on a copy of it may check files on another thread (``changes``,
-// ``snapshot_label``), with no ``Vouches``. Whether a change file counts on
-// another's word (``admit_change_file``) is asked where the ``Vouches`` live.
+// Reading a large file through is the cost, and it needs only the list: a gate on a
+// copy of it may check files on another thread (``changes``, ``snapshot_label``), with
+// no ``Vouches``. Whether a change file counts on another's word
+// (``admit_change_file``) is asked where the ``Vouches`` live.
 //
 // Seam: the files' formats and the member list.
 

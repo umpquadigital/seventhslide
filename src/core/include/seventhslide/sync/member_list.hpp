@@ -3,260 +3,111 @@
 // The member list: who belongs to a synced library, and what each may do. It
 // is the library's own signed log, kept in the store (``SyncStore::entries``):
 // each computer writes entries of its own, and every computer resolves the
-// same list from the union of them. Nothing here is decided by "the later
-// change wins" on a record.
+// same list from the union of them.
 //
-// The first entry founds the library: the founding computer, the admin key
-// and the recovery key. Every later entry is signed by the computer that
-// wrote it, which alone may take itself off the list or give itself a new
-// name, and, for admin work, by the admin key: a computer joining by an
-// invite (signed by the admin key when the invite was made, so nobody need
-// be online), an invite made or withdrawn, a role changed, a viewer given
-// the locked admin key or not, a computer removed, the size limit set, the
-// recovery key replaced, or the admin key replaced: by the old admin key (a
-// new password; the recovery code stands) or by the recovery key, which may
-// sign nothing else (a forgotten password; the code is spent, and a new one is
-// made).
+// The first entry founds the library: the founding computer, the admin key and
+// the recovery key. Every later one is signed by the computer that wrote it,
+// which alone may leave, move, or say its own name, picture and addresses. It
+// joins by an invite, which the admin key signed when it was made, so nobody
+// need be online. All else is admin work, signed by the admin key too. A new
+// admin key is given by the old one (a new password) or by the recovery key,
+// which signs nothing else and is spent by it.
 //
-// **An entry is named by its digest** (``EntryName``), the SHA-256 of what its
-// writer signed. A computer numbers its entries too, but one whose disk was
-// put back from an old copy writes a number again: both are entries, and
-// nothing goes by which of the two came first.
+// **An entry is named by its digest** (``EntryName``), as a computer whose disk
+// was put back from an old copy writes a number again. It names the last entries
+// its writer had (``seen``). Those, and all that they rest on, are what it **had
+// seen**: a store takes an entry in only once it has them all (``EntryGate``),
+// but for this computer's own join. Where one was lost from the disk the list is
+// not told until it has come again, or a person goes on without it
+// (``MemberList::lost``, ``set_aside_lost``).
 //
-// **Before and after are facts, not claims.** Each entry names the last ones its
-// writer had when it wrote it (``seen``, by digest): those that no other it had
-// names, its own last one among them or under them. All that those rest on it
-// had too: that is what it **had seen**, the same on every computer that has the
-// entry, as nobody can name one not written yet. A store takes an entry in only
-// once all that it had seen is here (``EntryGate``), but for this computer's own
-// join, so the list is worked out from what is whole. Where an entry was lost
-// from the disk the list is not told until that has come again, or a person
-// goes on without it (``MemberList::lost``, ``set_aside_lost``).
+// Entries that count take effect each after all that it had seen; of two of which
+// neither had seen the other, the one with the shorter longest chain under it
+// first, then by machine id, number and digest. Of two that set one thing, the
+// later holds.
 //
-// Those that count have their effect in an order where each comes after
-// everything it had seen. Of two of which neither had seen the other, the one
-// whose longest chain of entries, each seen by the next, is shorter comes first,
-// then the one of the lower machine id, number and digest: that only has every
-// computer take them alike. Of two size limits, roles of a computer or recovery
-// codes given so, all of which count, the one placed later holds.
-//
-// **Two entries are made apart unless the writer of one had the other in force:**
-// had seen it, and it counted by their list.
-//
-// **What was made apart from a change of authority, with what it ends, does not
-// count, if the change does.** A removed laptop, or whoever kept an old
-// password, could else slip an entry in by claiming to have written it earlier,
-// or to have seen the change cancelled: only the entries say what came first, and
-// they are the same whether that claim is honest. The cost is that what somebody
-// did in good faith just then, not having heard, is undone too, and said so
+// **What counts.** Two entries are made *apart* unless the writer of one had the
+// other in force: had seen it, and it counted by their list. Nobody's word on
+// when they wrote something is taken, so what was made apart from a change of
+// authority, with what that ends, is undone, honest or not, and said so
 // (``Members::refused``).
 //
-// The changes of authority are entries themselves, so they may cancel each
-// other. What counts follows from four rules, the same on every computer:
-//
-// 1. *An entry counts only if it counts by the list its writer had:* that of the
-//    entries it had seen, worked out by these same rules. That is a fact of the
-//    entry: nothing that it had not seen changes it. So what an admin did
-//    counts though it was made a viewer meanwhile, and what a viewer did as an admin
-//    does not though it was made an editor meanwhile. Nor does work signed with a
-//    password or a code its writer had not seen given, or about a machine id it had
-//    not seen come in: anybody can work out the one a computer will move to. A role,
-//    or the admin key given or taken, is for a computer on that list; a removal is
-//    for any that had come in, off it already or not.
-// 2. *A change of authority that counts cancels what was made apart from it with what
-//    it ends, but never a change of a stronger kind.* The kinds, the strongest first: a use of
-//    a sure recovery code, which ends every recovery key and every admin key; a use of
-//    any other, which ends the same; a removal, which ends its computer, under each
-//    machine id it had or has moved on to, on the list still or not; a withdrawal, which
-//    ends its invite; a new password, which ends every admin key (what is signed with the
-//    one it gives had it in force). A new recovery code cancels nothing, as only the uses
-//    of one are made with a recovery key. Of two of a kind that cancel each
-//    other, the one whose computer joined under the lower machine id is the stronger,
-//    whichever it has moved on to; of two of one computer's, the one placed later. The
-//    stronger wins. But a removal cancels no removal that its writer had seen.
-//    Removals alone can cancel each other in a ring: going from each to the strongest that
-//    cancels it, and on, some lead back to where they began. The ring with the strongest
-//    of those is broken first: its weakest is refused, and the rest is gone through anew.
-//    So what an admin does who has every entry counts, and nothing else comes to count by
-//    it, or no longer does.
-//    An entry is made with its writer's computer; admin work with an admin key too, but
-//    a use of a code with a recovery key instead; a join with its invite too, and the
+// 1. *An entry counts only if it counts by the list its writer had*, worked out by
+//    these same rules from what it had seen. A role, or the admin key given or
+//    taken, is for a computer on that list; a removal for any that had come in.
+// 2. *A change of authority that counts cancels what was made apart from it with
+//    what it ends, but never a change of a stronger kind.* The strongest first:
+//    - a use of a sure recovery code, which ends every recovery and admin key;
+//    - a use of any other, which ends the same;
+//    - a removal, which ends its computer, under every machine id it had or has
+//      moved on to, on the list still or not;
+//    - a withdrawal, which ends its invite;
+//    - a new password, which ends every admin key. A removal or a withdrawal
+//      signed with one of those stands, as the stronger.
+//    A new recovery code cancels nothing. Of two of a kind that would each cancel
+//    the other only the stronger does: the one whose computer joined under the lower
+//    machine id, or of two of one computer's, the one placed later. A removal cancels
+//    no removal that its writer had seen. Where removals cancel each other in a ring,
+//    the weakest of the ring with the strongest is refused, and the rest is gone
+//    through anew.
+//    An entry is made with its writer's computer; admin work with an admin key too,
+//    a use of a code with a recovery key instead, and a join with its invite and the
 //    admin key that signed that.
-//    A code is sure if the founding gave it, or a use of a sure code did, whether that
-//    use counts or not, and is so though others say that they gave that code: whoever
-//    kept an old password could else give a code of their own as if before, use it, and
-//    win by the machine id.
-// 3. *What takes a machine id off the list takes off with it each that its computer
-//    moves on to from there.* That is a removal, a leave, or a join again that had seen
-//    the id, as its invite had. Whoever left or was removed could else come back by a
-//    move as if before. Only a join again leaves one on the list: an id moved on to that
-//    it had seen and its invite had not, unless another join by that invite takes it off.
-//    A leave or a join takes the place alone: what
-//    was written under those ids, not having seen it, counts, admin work too, or whoever
-//    changed the password could undo that by leaving as if before.
-//    An id off the list from its start has no files that count by the list.
-// 4. *An entry names all that its writer had* (``Members::ends``), also what did
-//    not count, or is of a computer never let on the list: that may have decided
-//    what counts.
+//    A code is sure if the founding gave it, or a use of a sure code did, whether
+//    that use counts or not (``Members::recovery_sure``).
+// 3. *What takes a machine id off the list takes off each that its computer moves on
+//    to from there*: a removal, a leave, or a join again that had seen the id, as its
+//    invite had. Only a join again leaves one on: an id moved on to that it had seen
+//    and its invite had not, unless another join by that invite takes it off. After a
+//    leave or a join, entries written under those ids, not having seen it, count. Their
+//    change files do not, but for those a join's invite says (``Invite::files``).
+// 4. *An entry names all that its writer had* (``Members::ends``), also what did not
+//    count: that may have decided what counts.
 //
-// **An entry that counts by rule 1 and is not cancelled counts, whether its writer is
-// on the list in the end or not.** One other than a removal, about a computer never
-// let on the list, its join cancelled, has no effect, and that is said as for one
-// refused. So whoever was removed by a computer that is off the list itself, or that
-// was given the admin key by an entry since cancelled, stays removed: an admin sees
-// it, and lets them in again.
+// What counts by rule 1 and is not cancelled counts, whether its writer is on the
+// list in the end or not.
 //
-// **Who is kept out for sure.** Whoever knows no password and no recovery code: by a
-// removal, that counts, of each machine id they joined under, those off the list
-// already too (``MemberLog::remove`` writes them all: a join that took one off may be
-// cancelled), but for an invite they hold that is not withdrawn. The removal
-// withdraws those the admin's computer knew them to have used; one not used, or that
-// it had not heard of, is the admin's to withdraw. Whoever knew passwords, and no
-// sure recovery code: by a use of a sure recovery code that counts and then the
-// removal, as above, of each computer they have on the list, in that order. A code
-// given with a password is as sure as that, and so is what comes down from it. Whoever
-// knows the password while they are a member can give a new code: once that counts,
-// the sure one is ended, and none is left (``Members::recovery_sure``). Whoever knew
-// an earlier sure code can use it as if before, and no rule tells that from an honest
-// use.
+// **To shut a computer out**, remove it: one made a viewer may be an editor again
+// where that change is cancelled. ``MemberLog::remove`` also removes the ids it joined
+// under that are off the list already, and withdraws the invites it is known to have
+// used. Another of its ids still on the list is removed by itself, and an invite it may
+// hold unused is the admin's to withdraw. Where it knew the password, use a sure
+// recovery code first (``Members::recovery_sure``), then remove it.
 //
-// **To be sure, remove a computer, don't make it a viewer.** One made a viewer is an
-// editor again where a new password made apart from that cancels it, or where the join
-// it was made one under is cancelled and it was an editor before that join.
+// **An invite admits one computer.** Its code holds the secret half of a one-time
+// key (``Invite::proof``), which signs the join, so an entry passed around lets
+// nobody in. A join on an invite that it had seen used is refused. Two that had not
+// seen each other both stand, each under its own machine id, for an admin to remove
+// one. Whether an invite has run out is checked by the computer that lets the other
+// in, by its own clock, not here. It names the founding entry (``Invite::founding``),
+// so nobody can found another library under the same uid for the one joining; and the
+// latest entries its maker had, passing over those that say an invite, a name or
+// addresses, as those decide nothing.
 //
-// **A new password alone does not stop a removal, or the withdrawal of an invite,**
-// made apart from it, signed with the one before: whoever was shut out by either stays
-// out. It cancels whatever else was signed so. A use of the recovery code cancels all
-// that was signed with a password, if made apart from it. A removal in force on its
-// user's list stays, and so does the number of files it says: whoever it removed is
-// let in again. Of two uses made apart one is cancelled, and a removal made after that
-// one falls with it.
+// **A machine id is worked out, not chosen**, but for the founding computer's: from
+// the invite and the key (``joined_id``), or from the id moved from (``moved_id``).
+// The computer's first entry says so; any other that founds, joins or moves adds none
+// (``detail::added_by``). Where more than one entry adds an id, it has come in for
+// whoever had seen any of them, and is on the list if any counts: as the first of
+// those that count says, but where the first of all is placed.
 //
-// **An invite admits one computer.** A join on an invite an earlier join used
-// (one it had seen) is refused, whether that one counts or not. Anyone holding
-// a copy of the code can still join with it, also after it was used, by
-// writing a join that says it had not seen that use: each such computer is on
-// the list beside the first, under a machine id of its own, for an admin to
-// remove. Changing the admin password ends every code made before it: a join
-// on one of them made apart from the change is cancelled, as anything signed
-// with a key the change ended is. The app keeps no code once it has joined by
-// it. An invite's expiry is checked when the joining computer is let in (by
-// the computer letting it in, by its own clock), not here: the time an entry
-// gives is its writer's say. Whoever holds an invite's code joins by it, as
-// the role it names, whatever the list says of the key joining. So
-// removing a computer, or making it a viewer, withdraws with it the invites
-// that computer joined by: their codes bring nobody back beside what the admin
-// did. One it may hold and has not used is the admin's to withdraw.
-//
-// **A machine id is worked out, not chosen**, but for the founding computer's.
-// A computer joins under the one its invite gives its key (``joined_id``) and
-// moves to the one that follows the id it leaves (``moved_id``); its first
-// entry says so, and any other that founds, joins or moves adds no computer
-// (``detail::added_by``). So nobody writes under somebody else's id, an id is
-// moved from to one other only, and a computer that joins again writes under
-// numbers it never wrote under before, unless it is by the same invite. Whether
-// an id is a computer's is the same wherever the entries are, whatever counts:
-// one whose join or move does not count is not on the list, but its key is
-// known (``Members::never_on``). A join that had seen another on its invite
-// adds none, and neither does one that is signed with no admin key the list was
-// given.
-//
-// More than one entry may add an id, by a computer put back from an old copy
-// of its disk before it wrote the first. *A machine id has come in for an entry if
-// that had seen any entry that adds it. It comes in on the list if any of those counts:
-// as the first placed of those that count says, but where the first of all that add it
-// is placed, whether that one counts or not.* So whatever is written about it comes
-// after that.
-//
-// A join takes the computer's id on the list that it and its invite saw join
-// (the invite's ``seen``, which the admin key signed) off it: from then on,
-// what was written under that id counts as it did, but for an entry whose
-// writer had the join in force, and its change files count as far as the
-// invite's maker had them (``Invite::files``): none of an id they had not seen
-// come in. An id one of the two had not seen join stays on the list beside the
-// new one, the same on every computer, as an earlier entry for an admin to remove
-// (``Members::earlier_entry``).
-//
-// **A computer may move** to another machine id (``MemberLog::move``), with no
-// password: it carries on in the place of its own on the list, as that one,
-// which it takes off the list as a leave would. It needs no more say than a
-// leave does, and gains none: what an admin did to the id it left holds for the
-// one it moved to, whichever was placed first. A computer removed while it was
-// away stays removed (rule 2), and one that had left, or joined again, stays
-// off the list under the id it moved to (rule 3): a copy of a library that goes
-// on, not having heard of that, is to be invited again.
-//
-// **An invite made is said on the list**, without its secret: its id, role and
-// expiry, for every member to show it waiting, to reach out with it where
-// someone said the computer joining is, and for an admin to withdraw it.
-//
-// **An invite names the latest entries its maker had, passing over those that
-// say an invite, a name or addresses** to what those rest on: they decide
-// nothing of who is on the list, and its join would wait for them where the
-// computer that wrote them has not passed them on. Where that would be
-// ``k_most_seen`` or more, it names the latest as they are. It never names the
-// one that says it was made: a join placed before that leaves it used, not
-// waiting. A withdrawal lets no computer in by the invite from then on, and
-// cancels a join by it made apart from the withdrawal: whoever withdrew it had
-// not that computer on their list.
-//
-// **An invite's secret stays with whoever was given it.** An invite names a
-// one-time key (``Invite::proof``) the admin key signed; the secret half is
-// only in the code pasted (``invite_code``). A join entry is signed with it
-// as well as by the computer joining, and that covers the machine and key the
-// entry adds. So the entry can be passed around, and the signed invite in it
-// read by every member, and neither lets anyone else join. An invite without
-// a proof is refused, and so is any join on it.
-//
-// **An invite names the library's founding entry**, by its digest
-// (``Invite::founding``), and the computer joining lets in no other while its
-// list is not founded (``EntryGate``): no computer it joins through can found
-// another library under the same uid for it.
+// A join takes the id its computer had off the list, where it and its invite had seen
+// that one join; otherwise that stays beside the new one, for an admin to remove
+// (``Members::earlier_entry``). A computer may also move to another id with no password
+// (``MemberLog::move``): it carries on in its own place, and what was done to the id it
+// left holds for the new one.
 //
 // **How many of its change files count** goes with a computer
-// (``Member::files_kept``). An editor's all do, if it was never an editor
-// before. One made an editor again keeps the count it had, as others may have
-// dropped what was past it, and moves (``Member::to_move``); an "editor" entry
-// that was cancelled is such a time too, unless it had seen the one that
-// counts. An editor that leaves or moves says itself how many it had. That holds
-// as if before too: one made a viewer can still say so for the time it was an
-// editor, and no more files count than that admin had. Of one removed none do. An
-// admin's entry that removes a computer or makes it a viewer says what the
-// admin's computer had of everybody's (``held``), and holds to that what it had
-// seen others say of the computer it is about, and that one of others
-// (``Members::claimed``). Each removal of a computer that counts holds its files to
-// what that admin had, also of one that had left by its own word: whoever left, or
-// removed it with a password since ended, may have said any number, and it writes on
-// up to that until an admin removes it. The count is of numbers, not of what the
-// files say: of a computer that wrote a number again after its disk was put back,
-// others may have taken in the one file or the other, and no list mends that. That
-// computer is to join again.
+// (``Member::files_kept``): all of an editor's, if it was never one before. One made an
+// editor again keeps the count it had and moves (``Member::to_move``). One that leaves
+// or moves says how many it had. Where an admin removes it or makes it a viewer, no
+// more count than the admin's computer had (``held``), whatever the files that one had
+// say (``Members::claimed``); a file it did not have may still add to that (``Vouches``).
 //
-// A computer's name entry may carry its picture (``Picture``), shown beside
-// what it says and does in the shared log: a later name entry without one
-// takes it away. A picture that is not one is no picture; it refuses nothing.
-// A name that is not one a computer may go by (``is_computer_name``: control
-// characters, or too long) is refused in a name entry; in the entry a
-// computer joins, founds or moves by, it is no name, and the entry stands.
-//
-// A member may also say where it takes connections (``set_addresses``), no
-// password needed, as for its name: an invite names every member that has, for
-// the computer joining to join through, and every member reaches the others
-// there. The key is checked wherever a computer connects, so what a member
-// says gets it only a computer's attempts.
-//
-// A computer always on, which keeps a library for the others, is a viewer
-// unless it is wanted to edit: its key, the one most exposed, then changes
-// nothing.
-//
-// **A signage machine** (``Role::Signage``) is a member only to be sent
-// signage programs, and to know who may send them: it holds nothing of the
-// library, writes nothing to it, may hold no admin key and do no admin
-// work, and is a signage machine for good (no role changes to or from it).
-// Its change files, snapshots and shared log entries are refused, whoever
-// built on them. What each role may do is asked by name (``holds_library``
-// and the questions beside it), so a role added later is weighed at every
-// place one is.
+// **A signage machine** (``Role::Signage``) is a member only to be sent signage
+// programs, and to know who may send them: it holds and writes nothing of the library,
+// does no admin work, and never changes role. What each role may do is asked by name
+// (``holds_library`` and the questions beside it).
 //
 // Refused entries are kept with the reason, for the operator.
 //

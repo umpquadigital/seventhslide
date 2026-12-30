@@ -10,155 +10,80 @@
 // only once the media it declares is on the disk (or no one has it). A store
 // that changes, here or by what arrived, is announced with a fresh ``have``.
 //
-// A snapshot is kept only once all its parts are. Of each library those are
-// fetched that hold a file no snapshot here holds (``sync::of_use``), the newest
-// first, one at a time. The index, let in at the gate, waits here while the
-// parts it names that are not in the store are asked of the connection that sent
-// it, at once (not behind media) and ``k_parts_at_once`` at a time, each checked
-// by its size and hash and written as it comes. A part
-// written through any connection is waited for by none. Each part is kept once
-// more just before the index is stored, and one gone meanwhile fetched again. There
-// must be room on the disk for the parts first, or the index is refused for
-// now. It never waits for media (that follows the join), nor is it stored on
-// a timeout or as the connection closes. It is let go of, for another
-// connection to fetch with only the parts still missing, when the other end
-// says it has not got a part, sends a bad one, or sends nothing for
-// ``PeerShared::unanswered_ms`` while things are asked of it; and once what is
-// stored here leaves it of no use. A part that is not what its index names is
-// blamed on the computer that sent it, as a media piece is; one this computer
-// could not write is its own trouble.
+// The peer decides what is asked for, of whom, and whether what came is kept;
+// ``Outbox`` sends, held to what the network takes, and ``MediaIn`` takes media
+// in, each piece checked against its hash before it is written, so a transfer
+// cut off goes on from where it ends, from any computer.
 //
-// Messages are JSON frames (``frames.hpp``): ``hello``, ``offer`` (a library
-// synced here once connected), ``have``, ``have_media`` (a media file come
-// here since), ``want``, ``want_entries`` and ``entries`` (the names of member list
-// entries), ``member``, ``log``, ``admin_key``, ``change``, ``snapshot``,
-// ``part``, ``piece``, ``pieces`` and ``media`` (each of the last three
-// followed by a bytes frame), ``cancel``, ``missing``, ``coming``, ``introduce``, ``met``,
-// ``pause`` and ``ping``. Those about a
-// library are handled by a table, by type (``handlers``); one this version
-// does not know is let alone. A connection that says nothing is asked
-// ``ping`` now and then, and one silent for long is closed: a laptop that
-// went to sleep is not taken for connected.
+// Messages are JSON frames (``frames.hpp``), those with bytes followed by a
+// bytes frame. Those about a library are handled by a table, by type
+// (``handlers``); one this version does not know is let alone, and so is one
+// about a library the two do not share, as the other end may see the member list
+// differently for a while. A connection that says nothing is asked ``ping`` now
+// and then, and one silent for long is closed.
 //
-// The peer decides what is asked for, of whom, and whether what came is
-// kept; two parts of it move the bytes. ``Outbox`` is what goes out: the
-// messages, then the change files, snapshots' indexes and their parts asked
-// for (in pieces when large), then media, each file's pieces' hashes ahead of its bytes, held to
-// what the network takes. ``MediaIn`` is the media coming in, each piece
-// checked against its hash before it is written, off this thread, so a part
-// on the disk holds only checked pieces: a cut-off transfer goes on from
-// where it ends,
-// from any computer, and a piece that does not match is blamed on the
-// computer that sent it, which is not asked for the file again over that
-// connection and is told to stop sending it (``cancel``).
+// **Snapshots** are fetched one at a time, the newest first, of those that hold a
+// file no snapshot here holds (``sync::of_use``). The index waits here while the
+// parts that are not in the store are asked of the connection that sent it, ahead
+// of media and ``k_parts_at_once`` at a time, and is stored only once all are, each
+// checked by its size and hash. It is let go of, for another connection to fetch
+// with only the parts still missing, when the other end has not got a part, sends a
+// bad one, or sends nothing for ``PeerShared::unanswered_ms``; and once it is of no
+// more use here.
 //
-// Nothing that reads a file through holds up the window (or the server's
-// other connections): a change file, snapshot's index or part that arrives
-// is checked at the gate on a thread of the link's (it may be 16 MiB,
-// ``sync::k_largest_store_file``), one at a time, in the order they came, and
-// written to the store there; only
-// whether a change file counts on another's word is asked here, of the list
-// as it is by then.
-//
-// A computer not on a library's list yet offers the library with its own join
-// entry (``Joining::entry``), which proves it holds the invite: the entry says
-// which computer it adds, and TLS says which computer this is
-// (``sync::proved_invite``). The entry gets no other computer in, so it may be
-// offered to any computer. A hello tells who this computer is, by name, only
-// where it offers a library: anyone can connect.
-//
-// A connection made because a better way to the computer was found says so in
-// its hello (``replaces``): both ends then keep it and close the one there was,
-// unless a plain one crosses it just then (``Link::keep_one``).
+// **Joining.** A computer not on a library's list yet offers the library with its
+// own join entry (``Joining::entry``), which proves it holds the invite
+// (``sync::proved_invite``) and gets no other computer in, so it may be offered to
+// any. A hello tells who this computer is, by name, only where it offers a library:
+// anyone can connect.
 //
 // **The opening** is fixed for good, in every protocol version from 11: the
 // ``hello`` says ``app``, the SeventhSlide version ("1.4.0", "1.4.0-beta.2"),
 // and one ``update_now`` may follow it, naming a version to update to
-// (``PeerShared::update_now``). Each end reads them before it compares
-// protocol versions: one that speaks another still closes the connection,
-// but only once it knows what the other end runs (``app``), and has read an
-// ``update_now`` sent with the hello. TLS proved the other end's key first,
-// so what it says is its own. Acting on ``update_now`` is for whoever holds
-// the peer (``update_asked``). One may come later too, over a connection let
-// in (``send_update_now``).
+// (``PeerShared::update_now``). Each end reads them before it compares protocol
+// versions: one that speaks another still closes the connection, but only once it
+// knows what the other end runs. Acting on ``update_now`` is for whoever holds the
+// peer (``update_asked``).
 //
-// **A signage machine** (``sync::Role::Signage``) holds nothing of a
-// library: over a connection where either end is one, only the member list
-// moves, every entry of it, either way (``list_only``). Its other files
-// (the locked admin key, change files, snapshots, the shared log, media) are
-// never said to be had, asked for or sent. Two signage machines never
-// connect. A signage machine tells the other end, a computer of its library
-// on any network, its status there (``signage_status``: what it is, has and
-// plays, as ``PeerShared::signage_status`` gives it, sealed with its key and
-// numbered), when the connection is ready and whenever it changes
-// (``share_signage_status``). A computer of the library passes a status on
-// to the others connected to it that hold the library (``pass_on_status``,
-// marked ``relayed``), so a computer anywhere hears a machine any of them
-// reaches. A status is taken only sealed by the key the library's list has
-// for the machine it names, and, from the machine itself, by the key of the
-// other end.
-//
-// Over the machine's own connection, an editor of the library says what it is
-// to be called (``machine_name``), how its updates are set
-// (``update_settings``), and to check for one (``check_updates``); each is
-// taken from an editor alone (``name_set``, ``update_settings_set``,
-// ``update_check_asked``).
-//
-// **Sends.** A computer of a library hands its machine the newest Send the
-// library has for it (``signage/send.hpp``, ``SentSend``): ``signage_send``
-// with the sealed Send, and its edition's index (``offer_send``). The machine
-// takes it only sealed by a member of the library, on its own list, whose
-// role may send, under the machine id the Send names as its sender, and only
-// one for itself (``stands``), or once its list names a sender it did not
-// yet; whichever computer hands it on is
-// trusted with nothing. Whoever holds the machine's peer decides whether it
-// is the newest (``send_offered``) and says what it lacks of its edition
-// (``fetch_edition``); the machine asks for it (``signage_want``): the parts,
-// sent as a snapshot's are (``edition_part``, in ``piece`` frames when
-// large), and the files, as media is, each checked against its digest. A
-// computer serves a Send's parts and the files it has of it only to the
-// machine it is for, and only while it is the one it offers there: asked
-// for another, it says ``signage_gone``; for a file it has not got as the
-// edition names it, ``missing``. None of this is held by a pause: over a
-// connection with a signage machine, what either end pauses is the member
-// list alone.
-//
-// **Pairing.** A connection made to pair a signage machine (``set_pairing``,
-// ``hello`` with ``pair``) shares no library: the machine lets it in only
-// while it pairs (``PeerShared::pairs``), and over it only the ``pair_*``
-// messages go, handed to whoever holds the peer (``pairing_message``,
-// ``send_pairing``; ``link/pairing.hpp``).
+// A connection made because a better way to the computer was found says so in its
+// hello (``replaces``): both ends then keep it and close the one there was, unless a
+// plain one crosses it just then (``Link::keep_one``).
 //
 // A computer that shares its address (``PeerShared::share_address``) asks each
-// connection, per library, to introduce it (``introduce``, with the port it
-// takes connections on: what a router shows of a connection is not that one).
-// The link introduces two members that both asked to each other (``met``: the
-// other's key and the address it is seen at), and a computer told so may reach
-// out there (``Reach``), the key checked as anywhere.
+// connection, per library, to introduce it (``introduce``). The link introduces two
+// members that both asked to each other (``met``), and each may reach out there
+// (``Reach``), the key checked as anywhere.
 //
-// A message about a library the two do not share is let go by: the other
-// end may see the member list differently for a while, and that stops
-// nothing else.
+// **A signage machine** (``sync::Role::Signage``) holds nothing of a library: over a
+// connection where either end is one, only the member list moves (``list_only``). Two
+// signage machines never connect. Besides that list:
+// - the machine tells its status (``signage_status``), sealed with its key, and the
+//   library's computers pass it on to each other (``pass_on_status``). It is taken
+//   only sealed by the key the list has for the machine it names;
+// - an editor of the library, and nobody else, names it (``machine_name``), sets its
+//   updates (``update_settings``) and has it check for one (``check_updates``);
+// - a computer hands it the newest Send there is for it (``signage_send``), and serves
+//   the parts and files of that one alone (``signage_want``; ``signage_gone`` for any
+//   other). The machine takes a Send only sealed by a member that may send
+//   (``stands``): whichever computer hands it on is trusted with nothing. A pause
+//   holds none of this.
 //
-// Whatever the other end sends is checked where it is read: a message that
-// is not one closes the connection there, and only what passed is kept
-// (``Have``), so nothing worked out from it later can throw. Should
-// anything throw all the same, out of work done off this thread, a timer or
-// a call from the link, it closes this connection and no other
-// (``contained``). Member list entries, log entries and admin keys, like
-// every file, are taken only when asked for, and what was refused, said
-// missing or held back is of what was asked for.
+// **Pairing.** A connection made to pair a signage machine (``set_pairing``) shares no
+// library: the machine lets it in only while it pairs (``PeerShared::pairs``), and
+// only the ``pair_*`` messages go over it (``link/pairing.hpp``).
 //
-// Nothing the other end sends makes this computer queue without bound:
-// reading stops while what waits to go out to it is over ``k_most_queued``
-// (``Outbox::has_room``) or a file it sent waits to be checked behind
-// another, as it does while media waits to be written; a ``want`` asks for no
-// more than any computer asks at once, and a file or part come again while one
-// is checked or written is let by.
-// The thread files are checked on is every connection's
-// (``PeerShared::files``), so large files from one hold up reading another
-// for as long as they take: meanwhile a file checked counts as more on its
-// way (``files_coming``), and parts are not taken for quiet.
+// **What the other end sends is not trusted.** It is checked where it is read: a
+// message that is not one closes the connection, and list entries, log entries, admin
+// keys and files are taken only when asked for. Should anything throw all the same, it
+// closes this connection and no other (``contained``). Nothing it sends makes this
+// computer queue without bound: reading stops while more than ``k_most_queued`` waits to
+// go out to it (``Outbox::has_room``), or what it sent waits to be checked or written.
+//
+// Nothing that reads a file through holds up the window: files are checked at the gate
+// on a thread of the link's (``PeerShared::files``), one at a time, each library's in the
+// order they came, and stored on the library's worker. Every connection shares that
+// thread, so a large file from one can hold up reading another: meanwhile a file being
+// checked counts as more on its way (``files_coming``), and parts are not taken for quiet.
 //
 // Seam: Qt Network.
 
