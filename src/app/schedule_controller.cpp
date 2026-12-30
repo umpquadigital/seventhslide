@@ -8,6 +8,7 @@
 #include "show_engine.hpp"
 #include "signage_time.hpp"
 
+#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/db/sync_records.hpp>
 #include <seventhslide/freeform/doc_edit.hpp>
@@ -256,39 +257,37 @@ QString ScheduleController::setEntry(qint64 entry_id,
                                      const QString& starts_at,
                                      const QString& ends_at)
 try {
-    const auto e = find_entry(entry_id);
-    if (!e) {
-        return refusal::entry_gone();
-    }
     const auto stack = stack_id.trimmed().toStdString();
     if (model::find_stack(show_.engine.session().stack_defs(), stack) == nullptr) {
         return refusal::stack_gone();
     }
-    if (const auto why = signage::speed_refusal(e->item_type, speed_ms); !why.empty()) {
-        return QString::fromStdString(why);
-    }
-    const auto starts = starts_at.trimmed().toStdString();
-    const auto ends = ends_at.trimmed().toStdString();
     if (const auto why = timesRefusal(starts_at, ends_at); !why.isEmpty()) {
         return why;
     }
+    const auto starts = starts_at.trimmed().toStdString();
+    const auto ends = ends_at.trimmed().toStdString();
     auto& db = *sources_.library.database();
-    db::SignageRepository repo(db);
-    {
-        db::Transaction tx(db);
-        if (json::str_or(e->data, "stack_id") != stack) {
-            auto data = e->data;
-            data["stack_id"] = stack;
-            repo.replace_entry_data(entry_id, data);
-        }
-        if (e->speed_ms != speed_ms) {
-            repo.set_entry_speed(entry_id, speed_ms);
-        }
-        if (e->starts_at != starts || e->ends_at != ends) {
-            repo.set_entry_times(entry_id, starts, ends);
-        }
-        tx.commit();
+    db::Transaction tx(db);
+    const auto e = find_entry(entry_id);
+    if (!e) {
+        return refusal::entry_gone();
     }
+    if (const auto why = signage::speed_refusal(e->item_type, speed_ms); !why.empty()) {
+        return QString::fromStdString(why);
+    }
+    db::SignageRepository repo(db);
+    if (json::str_or(e->data, "stack_id") != stack) {
+        auto data = e->data;
+        data["stack_id"] = stack;
+        repo.replace_entry_data(entry_id, data);
+    }
+    if (e->speed_ms != speed_ms) {
+        repo.set_entry_speed(entry_id, speed_ms);
+    }
+    if (e->starts_at != starts || e->ends_at != ends) {
+        repo.set_entry_times(entry_id, starts, ends);
+    }
+    tx.commit();
     // Video or sound that now loops, or now plays to its end, plays as it
     // now does in place.
     const bool loops_now = signage::pace_of(e->item_type) == signage::Pace::Media
@@ -363,16 +362,20 @@ std::optional<freeform::Document> ScheduleController::load_freeform_document(std
 
 QString ScheduleController::commit_freeform_document(std::int64_t id, const freeform::Document& doc)
 try {
+    // Its files first, as copying them may take a while.
+    auto owned = doc;
+    sources_.freeform.own_files(owned, freeform_media_owner(id));
+    auto& db = *sources_.library.database();
+    db::Transaction tx(db);
     const auto e = find_entry(id);
     if (!e || e->item_type != model::k_item_type_freeform) {
         return refusal::entry_gone();
     }
-    auto owned = doc;
-    sources_.freeform.own_files(owned, e->uid);
     auto data = signage::content_data(e->data);
     data["name"] = model::freeform_name_or_untitled(owned.name);
     data["document"] = owned.to_json();
-    db::SignageRepository(*sources_.library.database()).replace_entry_data(id, data);
+    db::SignageRepository(db).replace_entry_data(id, data);
+    tx.commit();
     // What plays the entry shows the saved copy in place.
     (void)show_.rundown.reload(id);
     return {};

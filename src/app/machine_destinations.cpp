@@ -111,11 +111,9 @@ bool MachineDestinations::load()
     return true;
 }
 
-void MachineDestinations::save()
+void MachineDestinations::save(db::Transaction& tx)
 {
-    auto& db = *library_.database();
-    db::SignageRepository repo(db);
-    db::Transaction tx(db);
+    db::SignageRepository repo(*library_.database());
     int order = 0;
     for (auto record : registry_.records()) {
         record.erase("output");
@@ -134,6 +132,7 @@ try {
     if (const auto why = machines_.why_not_change(); !why.isEmpty()) {
         return why;
     }
+    db::Transaction tx(*library_.database());
     auto* d = load() ? registry_.find(dest_id) : nullptr;
     if (d == nullptr) {
         return refusal::destination_gone();
@@ -141,7 +140,7 @@ try {
     if (auto why = apply(*d); !why.isEmpty()) {
         return why;
     }
-    save();
+    save(tx);
     return {};
 } catch (const std::exception& ex) {
     return report_entry_error(__func__, ex);
@@ -268,6 +267,7 @@ try {
         return refusal_map(tr("A signage machine shows a program on its screens and DeckLink devices, plays its "
                               "sound on its sound outputs, and sends it as NDI sources and SRT streams."));
     }
+    db::Transaction tx(*library_.database());
     if (output_id != machine_ || !load()) {
         return refusal_map(tr("That machine is gone."));
     }
@@ -300,7 +300,7 @@ try {
     // another's screen or device.
     d.enabled = d.target_key.isEmpty() || !target_taken(d);
     const auto id = d.id;
-    save();
+    save(tx);
     return {{QStringLiteral("id"), id}};
 } catch (const std::exception& ex) {
     return refusal_map(report_entry_error(__func__, ex));

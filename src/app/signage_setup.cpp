@@ -213,14 +213,23 @@ std::optional<QString> SignageSetup::save_mix(const library::LibraryMix& mix)
     std::optional<QString> not_kept;
     try {
         const auto mine = levels_of(mix);
-        const auto now = settings().mix;
-        auto next = now;
-        take_changes(mine.stacks, levels_read_.stacks, next.stacks);
-        take_changes(mine.outputs, levels_read_.outputs, next.outputs);
-        next = levels_of(next);
-        if (next != now) {
+        // The levels to keep over ``now``'s; none when it has them.
+        const auto to_keep = [&](const library::LibraryMix& now) -> std::optional<library::LibraryMix> {
+            auto next = now;
+            take_changes(mine.stacks, levels_read_.stacks, next.stacks);
+            take_changes(mine.outputs, levels_read_.outputs, next.outputs);
+            next = levels_of(next);
+            return next != now ? std::optional(std::move(next)) : std::nullopt;
+        };
+        // Locked only when a level changed, not for Listen alone.
+        if (to_keep(settings().mix)) {
             const auto waits = library_.wait_in_full();
-            db::SignageRepository(database_of(library_)).set_mix(program_id(), next);
+            auto& db = database_of(library_);
+            db::Transaction tx(db);
+            if (const auto next = to_keep(settings().mix)) {
+                db::SignageRepository(db).set_mix(program_id(), *next);
+            }
+            tx.commit();
         }
         levels_read_ = mine;
     } catch (const std::exception& ex) {

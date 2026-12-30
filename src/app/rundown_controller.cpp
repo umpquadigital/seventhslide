@@ -539,6 +539,7 @@ try {
     if (item_id < 0) {
         return refusal::service_item_gone();
     }
+    auto change = rows_->begin_change();
     const auto item = rows_->get(item_id);
     if (!item || item->item_type != model::k_item_type_divider) {
         return refusal::not_a_divider();
@@ -546,7 +547,7 @@ try {
     auto data = json::as_object(item->data);
     data["title"] = divider_label(title);
     model::set_section(data, section_from(section, model::section_of(*item)));
-    rows_->replace_data({{item_id, std::move(data)}});
+    keep_data(change, {{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};
 } catch (const std::exception& ex) {
@@ -648,6 +649,14 @@ QString RundownController::updateSongItem(qint64 item_id,
                                           const QString& verse_order,
                                           const QVariant& theme_map,
                                           const QVariant& play)
+{
+    return update_song_item(item_id, {title, lyrics, verse_order}, theme_map, play);
+}
+
+QString RundownController::update_song_item(std::int64_t item_id,
+                                            const SentWords& sent,
+                                            const QVariant& theme_map,
+                                            const QVariant& play)
 try {
     if (item_id < 0) {
         return refusal::service_item_gone();
@@ -655,12 +664,13 @@ try {
     if (!rows_) {
         return refusal::no_service_open();
     }
+    auto change = rows_->begin_change();
     const auto item = rows_->get(item_id);
     if (!item || item->item_type != model::k_item_type_song) {
         return refusal::not_a_song();
     }
-    model::Song words;
-    if (const auto err = read_song_words(title, lyrics, verse_order, words)) {
+    auto words = item->song();
+    if (const auto err = read_song_words(sent, words)) {
         return *err;
     }
     auto data = json::as_object(item->data);
@@ -678,7 +688,7 @@ try {
         apply_song_play(data, play.toMap());
     }
     // The library's song stays as it is.
-    rows_->replace_data({{item_id, std::move(data)}});
+    keep_data(change, {{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};
 } catch (const std::exception& ex) {
@@ -710,6 +720,7 @@ try {
     if (!rows_) {
         return refusal::no_service_open();
     }
+    auto change = rows_->begin_change();
     const auto item = rows_->get(item_id);
     if (!item) {
         return refusal::service_item_gone();
@@ -727,18 +738,28 @@ try {
     if (auto own = model::set_audio_fades(to_json(QVariant(fades))); !own.empty()) {
         data[std::string(model::k_audio_fades_key)] = std::move(own);
     }
-    rows_->replace_data({{item_id, std::move(data)}});
+    keep_data(change, {{item_id, std::move(data)}});
     (void)reload(item_id);
     return {};
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
 }
 
+void RundownController::keep_data(std::optional<db::Transaction>& change,
+                                  const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows)
+{
+    rows_->replace_data(rows);
+    if (change) {
+        change->commit();
+    }
+}
+
 QString RundownController::persist_item_data(
+    std::optional<db::Transaction>& change,
     std::vector<std::pair<std::int64_t, nlohmann::json>> changed)
 {
     // Throws on a failed write; the entry points calling this report it.
-    rows_->replace_data(changed);
+    keep_data(change, changed);
     for (auto& [id, data] : changed) {
         session_.patch_service_item_data(id, std::move(data));
     }
@@ -756,6 +777,7 @@ try {
         return refusal::items_gone();
     }
     const auto stack = stack_id.trimmed().toStdString();
+    auto change = rows_->begin_change();
     std::vector<std::pair<std::int64_t, nlohmann::json>> changed;
     for (const auto id : *ids) {
         const auto item = rows_->get(id);
@@ -770,7 +792,7 @@ try {
         }
         changed.emplace_back(id, std::move(data));
     }
-    return persist_item_data(std::move(changed));
+    return persist_item_data(change, std::move(changed));
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
 }
@@ -938,6 +960,7 @@ try {
     if (schedule_) {
         return tr("A schedule's entries have no actions.");
     }
+    auto change = rows_->begin_change();
     auto item = rows_->get(item_id);
     if (!item) {
         return refusal::service_item_gone();
@@ -1001,7 +1024,7 @@ try {
         return tr("An item cannot play itself or another item on its stack, or clear that stack.");
     }
     model::set_actions(*item, actions);
-    return persist_item_data({{item_id, std::move(item->data)}});
+    return persist_item_data(change, {{item_id, std::move(item->data)}});
 } catch (const std::exception& ex) {
     return app::report_entry_error(__func__, ex);
 }

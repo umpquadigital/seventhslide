@@ -36,6 +36,7 @@
 namespace seventhslide::app {
 
 class BibleLibraryController;
+struct SentWords;
 
 class LibraryController : public QObject {
     Q_OBJECT
@@ -156,6 +157,8 @@ public:
                                           const QString& lyrics,
                                           const QString& verse_order,
                                           const QVariantMap& meta = {});
+    /// As ``updateSong``, with the words that were sent alone.
+    QString update_song(std::int64_t song_id, const SentWords& words, const QVariantMap& meta);
 
     /// Delete library songs ``song_ids``, all or none. One already gone is
     /// passed over; with none left to delete, that is the answer. Empty

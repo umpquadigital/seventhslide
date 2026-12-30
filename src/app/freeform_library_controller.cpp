@@ -169,15 +169,18 @@ try {
     if (!repo_) {
         return refusal::no_library();
     }
+    // Its files first, as copying them may take a while.
+    auto owned = doc;
+    own_files(owned, freeform_media_owner(id));
+    db::Transaction tx(*library_.database());
     auto item = repo_->get_item(id);
     if (!item) {
         return refusal::freeform_gone();
     }
     item->name = model::freeform_name_or_untitled(doc.name);
-    auto owned = doc;
-    own_files(owned, item->uid);
     item->document = owned.to_json();
     repo_->update_item(*item);
+    tx.commit();
     rebuild_browser();
     // Stacks playing this library item show the saved version in place. The
     // saved item is never sent anywhere it was not already live, and rundown
@@ -365,32 +368,50 @@ try {
     if (!repo_) {
         return refusal::no_library();
     }
-    auto item = repo_->get_item(freeform_id);
-    if (!item) {
-        return refusal::freeform_gone();
-    }
     const auto trimmed = name.trimmed();
     if (trimmed.isEmpty()) {
         return refusal::name_required();
     }
-    if (item->uid == open_item_()) {
-        return tr("That Freeform item is open in the slide editor on the computer. Close it there first.");
-    }
-    if (const auto why = freeform::document_refusal(item->document); !why.empty()) {
-        return tr("Cannot rename \"%1\". %2")
-            .arg(QString::fromStdString(item->name), QString::fromStdString(why));
-    }
     const auto renamed = model::freeform_name_or_untitled(trimmed.toStdString());
     // An item with no document yet takes the row's name.
-    const bool has_document = item->document.is_object() && !item->document.empty();
-    if (item->name == renamed && (!has_document || json::str_or(item->document, "name") == renamed)) {
-        return {};
+    const auto has_document = [](const model::FreeformItem& item) {
+        return item.document.is_object() && !item.document.empty();
+    };
+    // The answer when nothing is to be written: why not, or empty for an
+    // item that has the name.
+    const auto settled = [&](const model::FreeformItem& item) -> std::optional<QString> {
+        if (item.uid == open_item_()) {
+            return tr("That Freeform item is open in the slide editor on the computer. Close it there first.");
+        }
+        if (const auto why = freeform::document_refusal(item.document); !why.empty()) {
+            return tr("Cannot rename \"%1\". %2")
+                .arg(QString::fromStdString(item.name), QString::fromStdString(why));
+        }
+        const bool named = item.name == renamed
+                           && (!has_document(item) || json::str_or(item.document, "name") == renamed);
+        return named ? std::optional(QString()) : std::nullopt;
+    };
+    const auto before = repo_->get_item(freeform_id);
+    if (!before) {
+        return refusal::freeform_gone();
+    }
+    if (const auto answer = settled(*before)) {
+        return *answer;
+    }
+    db::Transaction tx(*library_.database());
+    auto item = repo_->get_item(freeform_id);
+    if (!item) {
+        return refusal::freeform_gone();
+    }
+    if (const auto answer = settled(*item)) {
+        return *answer;
     }
     item->name = renamed;
-    if (has_document) {
+    if (has_document(*item)) {
         item->document["name"] = renamed;
     }
     repo_->update_item(*item);
+    tx.commit();
     rebuild_browser();
     return {};
 } catch (const std::exception& ex) {

@@ -11,6 +11,7 @@
 // nothing. What holds the rows says what the rundown is called and what it
 // sets for every row (``header``).
 
+#include <seventhslide/db/database.hpp>
 #include <seventhslide/model/content.hpp>
 
 #include <nlohmann/json.hpp>
@@ -74,6 +75,9 @@ public:
     [[nodiscard]] virtual bool remove(const std::vector<std::int64_t>& item_ids) = 0;
     /// Put the rows in the order of ``item_ids``, which names each once.
     virtual void reorder(const std::vector<std::int64_t>& item_ids) = 0;
+    /// Begin a change to rows' data, before they are read for it: nothing
+    /// else writes them until it is committed. None where nothing else can.
+    [[nodiscard]] virtual std::optional<db::Transaction> begin_change() = 0;
     /// Keep each row's new data. Throws when it cannot be kept, and then none
     /// is.
     virtual void replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows) = 0;

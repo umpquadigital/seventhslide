@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 
 #include <algorithm>
+#include <string>
 
 namespace seventhslide::app {
 
@@ -66,19 +67,19 @@ nlohmann::json song_theme_map_from_qvariant(const QVariant& v)
     return theme::SongThemeMap::from_json(to_json(v)).to_json();
 }
 
-std::optional<QString> read_song_words(const QString& title,
-                                       const QString& lyrics,
-                                       const QString& verse_order,
-                                       model::Song& out)
+std::optional<QString> read_song_words(const SentWords& sent, model::Song& out)
 {
-    out.title = title.trimmed().toStdString();
+    const auto text = [](const std::optional<QString>& given, const std::string& now) {
+        return given ? *given : QString::fromStdString(now);
+    };
+    out.title = text(sent.title, out.title).trimmed().toStdString();
     // Headers and verses are told apart by "\n" (parse_verses). Another
     // program's text may have a line break of Windows' or an old Mac's.
-    QString words = lyrics;
+    QString words = text(sent.lyrics, out.lyrics);
     words.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
     words.replace(QLatin1Char('\r'), QLatin1Char('\n'));
     out.lyrics = words.toStdString();
-    out.verse_order = verse_order.trimmed().toStdString();
+    out.verse_order = text(sent.verse_order, out.verse_order).trimmed().toStdString();
     if (out.title.empty()) {
         return QCoreApplication::translate("SongEditor", "Type a title.");
     }

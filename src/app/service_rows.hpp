@@ -33,6 +33,7 @@ public:
                                 std::optional<int> at_index) override;
     [[nodiscard]] bool remove(const std::vector<std::int64_t>& item_ids) override;
     void reorder(const std::vector<std::int64_t>& item_ids) override;
+    [[nodiscard]] std::optional<db::Transaction> begin_change() override;
     void replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows) override;
 
 private:

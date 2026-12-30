@@ -157,15 +157,6 @@ void StyleProfileService::capture_active()
 
 bool StyleProfileService::activate(std::int64_t target_id)
 {
-    const auto prof = profiles_.get(target_id);
-    if (!prof) {
-        return false;
-    }
-    // The one in use already is what is live, and its stored data may be behind.
-    const auto current = active_profile_id();
-    if (current && *current == target_id) {
-        return true;
-    }
     // Capture, apply and persist are one switch: a failure half-way must not
     // leave the outgoing profile's overrides on the incoming profile. The
     // database rolls back on its own; the live outputs, changed first, are
@@ -173,6 +164,14 @@ bool StyleProfileService::activate(std::int64_t target_id)
     const auto outputs_before = outputs_;
     try {
         db::Transaction tx(profiles_.database());
+        const auto prof = profiles_.get(target_id);
+        if (!prof) {
+            return false;
+        }
+        // The one in use already is what is live, and its stored data may be behind.
+        if (active_profile_id() == target_id) {
+            return true;
+        }
         capture_active();
         apply_snapshot(prof->data);
         config_.set_setting(k_active_profile_setting, target_id);
@@ -193,45 +192,69 @@ std::int64_t StyleProfileService::create_blank(std::string_view name)
 std::optional<std::int64_t> StyleProfileService::duplicate(std::int64_t source_id,
                                                            std::string_view name)
 {
-    const auto active = active_profile_id();
-    if (active && *active == source_id) {
-        capture_active();
-    }
+    db::Transaction tx(profiles_.database());
     const auto src = profiles_.get(source_id);
     if (!src) {
         return std::nullopt;
     }
-    return profiles_.create(name, src->data);
+    // The one in use may be behind what is live. It is copied from that, and
+    // left as it is itself.
+    const auto id = profiles_.create(name, active_profile_id() == source_id ? snapshot_live() : src->data);
+    tx.commit();
+    return id;
 }
 
 void StyleProfileService::ensure_seeded()
 {
-    const auto profs = profiles_.list_summaries();
-    if (profs.empty()) {
-        config_.set_setting(k_active_profile_setting, profiles_.create("Default", snapshot_live()));
+    auto profs = profiles_.list_summaries();
+    const auto seeded = [&] {
+        const auto active = active_profile_id();
+        return active && listed(profs, *active);
+    };
+    // Looked at first without the lock: a library is seeded once.
+    if (seeded()) {
         return;
     }
-    if (const auto active = active_profile_id(); active && listed(profs, *active)) {
+    Transaction tx(profiles_.database());
+    profs = profiles_.list_summaries();
+    if (seeded()) {
+        return;
+    }
+    if (profs.empty()) {
+        config_.set_setting(k_active_profile_setting, profiles_.create("Default", snapshot_live()));
+        tx.commit();
         return;
     }
     // Repairing a stale id does NOT apply the blob, so the live tables do not
     // mirror the newly chosen profile - capturing here would clobber it.
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
     config_.set_setting(k_active_profile_setting, *profs.front().id);
+    tx.commit();
 }
 
-bool StyleProfileService::remove(std::int64_t id)
+StyleProfileService::Removal StyleProfileService::remove(std::int64_t id)
 {
-    const auto profs = profiles_.list_summaries();
-    const auto other = std::ranges::find_if(profs, [&](const auto& p) { return p.id != id; });
-    if (other == profs.end() || !listed(profs, id)) {
-        return false;
+    // The live outputs are put back as in ``activate``: what follows the
+    // switch may fail too.
+    const auto outputs_before = outputs_;
+    try {
+        db::Transaction tx(profiles_.database());
+        const auto profs = profiles_.list_summaries();
+        const auto other = std::ranges::find_if(profs, [&](const auto& p) { return p.id != id; });
+        if (other == profs.end() || !listed(profs, id)) {
+            return Removal::None;
+        }
+        const bool in_use = active_profile_id() == id;
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
+        if ((in_use && !activate(*other->id)) || !profiles_.remove(id)) {
+            return Removal::None;
+        }
+        tx.commit();
+        return in_use ? Removal::Switched : Removal::Removed;
+    } catch (...) {
+        outputs_ = outputs_before;
+        throw;
     }
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): list_summaries gives every profile its id
-    if (active_profile_id() == id && !activate(*other->id)) {
-        return false;
-    }
-    return profiles_.remove(id);
 }
 
 std::optional<std::int64_t> StyleProfileService::active_profile_id() const

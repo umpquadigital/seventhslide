@@ -15,6 +15,8 @@
 #include <QVariant>
 
 #include <cstddef>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -120,10 +122,14 @@ try {
     if (!repo_) {
         return refusal_map(refusal::no_library());
     }
-    const auto url = model::web_url_from_text(fields.value(QStringLiteral("url")).toString().toStdString());
-    if (!url) {
-        return refusal_map(tr("That is not a web address a page can show."));
+    std::optional<std::string> url;
+    if (page_id < 0 || fields.contains(QStringLiteral("url"))) {
+        url = model::web_url_from_text(fields.value(QStringLiteral("url")).toString().toStdString());
+        if (!url) {
+            return refusal_map(tr("That is not a web address a page can show."));
+        }
     }
+    db::Transaction tx(*library_.database());
     model::WebPage page;
     if (page_id >= 0) {
         const auto stored = repo_->get_item(page_id);
@@ -135,8 +141,10 @@ try {
         const auto given = fields.constFind(QStringLiteral("folderId"));
         page.folder_id = given != fields.cend() ? optional_id(given->toLongLong()) : folder();
     }
-    page.name = fields.value(QStringLiteral("name")).toString().toStdString();
-    page.url = *url;
+    page.name = fields.value(QStringLiteral("name"), QString::fromStdString(page.name)).toString().toStdString();
+    if (url) {
+        page.url = *url;
+    }
     page.width = fields.value(QStringLiteral("width"), page.width).toInt();
     page.height = fields.value(QStringLiteral("height"), page.height).toInt();
     page.zoom = fields.value(QStringLiteral("zoom"), page.zoom).toDouble();
@@ -145,6 +153,7 @@ try {
     } else {
         (void)repo_->create_item(page);
     }
+    tx.commit();
     rebuild_browser();
     return {{QStringLiteral("id"), qml_id(page.id)}};
 } catch (const std::exception& ex) {

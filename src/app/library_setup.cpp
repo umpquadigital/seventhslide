@@ -19,6 +19,23 @@
 
 namespace seventhslide::app {
 
+namespace {
+
+/// Give ``outputs`` what the app relies on: no more than a library has, a
+/// stable unique id on each, and Base themes and category defaults. Whether
+/// anything was missing.
+bool repair(std::vector<model::OutputConfig>& outputs)
+{
+    bool changed = model::trim_outputs(outputs);
+    changed = model::ensure_output_ids(outputs) || changed;
+    for (auto& oc : outputs) {
+        changed = theme::seed_default_themes(oc) || changed;
+    }
+    return changed;
+}
+
+}  // namespace
+
 std::vector<model::OutputConfig> LibrarySetup::load_outputs()
 {
     return load_outputs(false);
@@ -42,16 +59,20 @@ std::vector<model::OutputConfig> LibrarySetup::load_outputs(bool made_now)
         }
         changed = true;
     }
-    // What the app relies on: no more than a library has, a stable unique id
-    // on each, and Base themes and category defaults.
-    changed = model::trim_outputs(outputs) || changed;
-    changed = model::ensure_output_ids(outputs) || changed;
-    for (auto& oc : outputs) {
-        changed = theme::seed_default_themes(oc) || changed;
-    }
+    const bool first = changed;
+    changed = repair(outputs) || changed;
     outputs_unwritten_ = changed && (library_.read_only() || library_.held());
     if (changed && !outputs_unwritten_) {
-        config->save_outputs(outputs);
+        db::Transaction tx(*library_.database());
+        if (!first) {
+            // What a sync wrote since is repaired, not written over.
+            outputs = config->load_outputs();
+            changed = repair(outputs);
+        }
+        if (changed) {
+            config->save_outputs(outputs);
+        }
+        tx.commit();
     }
     return outputs;
 }

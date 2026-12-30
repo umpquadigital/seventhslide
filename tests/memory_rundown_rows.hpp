@@ -82,6 +82,7 @@ public:
         }
         rows_ = std::move(ordered);
     }
+    [[nodiscard]] std::optional<db::Transaction> begin_change() override { return std::nullopt; }
     void replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows) override
     {
         for (const auto& [id, data] : rows) {

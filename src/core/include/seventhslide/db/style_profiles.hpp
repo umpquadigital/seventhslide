@@ -49,8 +49,8 @@ void apply_output_defaults(std::vector<model::OutputConfig>& outputs,
 
 /// Owns switching between named style profiles. Live tables always mirror the
 /// *active* profile, whose stored data may be behind them: it is captured when
-/// the profile is left for another or duplicated, and not when a library
-/// closes, so that a close is no edit for sync to send. Service / item
+/// the profile is left for another, and not when it is duplicated or a library
+/// closes, so that neither is an edit for sync to send. Service / item
 /// snapshot theme_maps are not part of a profile.
 class StyleProfileService {
 public:
@@ -73,9 +73,14 @@ public:
     /// id). It changes no output, and writes none.
     void ensure_seeded();
 
-    /// Delete profile. Refuses last profile. If deleting active, activates another first.
-    /// Returns false if not found or last profile.
-    [[nodiscard]] bool remove(std::int64_t id);
+    enum class Removal {
+        /// Not found, or the last one: it is kept.
+        None,
+        Removed,
+        /// It was in use: another is now.
+        Switched,
+    };
+    [[nodiscard]] Removal remove(std::int64_t id);
 
     [[nodiscard]] std::optional<std::int64_t> active_profile_id() const;
 

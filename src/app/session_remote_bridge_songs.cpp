@@ -21,7 +21,7 @@
 #include <QVariantMap>
 
 #include <cstdint>
-#include <string>
+#include <optional>
 #include <utility>
 
 namespace seventhslide::app {
@@ -67,7 +67,7 @@ nlohmann::json song_fields(QVariantMap fields)
 /// The fields sent in ``args``, by the song editor's names, for a call that
 /// takes them (song_with_qml_fields). One not sent is not in it, and so
 /// stays. The title, words and order are in it too, but the call sets those
-/// from its own arguments; it ignores the ids.
+/// from the words it is given (``sent_words``); it ignores the ids.
 QVariantMap sent_song_fields(const nlohmann::json& args)
 {
     QVariantMap out;
@@ -81,10 +81,13 @@ QVariantMap sent_song_fields(const nlohmann::json& args)
     return out;
 }
 
-/// ``args[key]``, or ``now`` when it is not sent.
-QString sent_or(const nlohmann::json& args, const char* key, const std::string& now)
+/// The words sent in ``args``.
+SentWords sent_words(const nlohmann::json& args)
 {
-    return sent(args, key) ? qs(args, key) : QString::fromStdString(now);
+    const auto text = [&args](const char* key) {
+        return sent(args, key) ? std::optional(qs(args, key)) : std::nullopt;
+    };
+    return {text("title"), text("lyrics"), text("verseOrder")};
 }
 
 } // namespace
@@ -115,16 +118,9 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
         return CommandResult::good(nlohmann::json{
             {"song", ids.uid("songs", made.value(QStringLiteral("songId")).toLongLong())}});
     }
-    case Command::SongUpdate: {
-        const std::int64_t id = id_arg(ids, a, "song", "songs");
-        const auto song = library->song(id);
-        if (!song) {
-            return refused(refusal::song_gone());
-        }
-        return from_error(library->updateSong(
-            id, sent_or(a, "title", song->title), sent_or(a, "lyrics", song->lyrics),
-            sent_or(a, "verseOrder", song->verse_order), sent_song_fields(a)));
-    }
+    case Command::SongUpdate:
+        return from_error(library->update_song(id_arg(ids, a, "song", "songs"), sent_words(a),
+                                               sent_song_fields(a)));
     case Command::SongDelete:
         return from_error(
             library->deleteSongs({QVariant::fromValue<qint64>(id_arg(ids, a, "song", "songs"))}));
@@ -143,15 +139,12 @@ CommandResult SessionRemoteBridge::invoke_song_command(remote::Command command,
         if (item.item_type != model::k_item_type_song) {
             return refused(refusal::not_a_song());
         }
-        const model::Song song = item.song();
         if (command == Command::RundownGetSong) {
-            auto answer = song_fields(song_to_qml(song));
+            auto answer = song_fields(song_to_qml(item.song()));
             answer["item"] = a.at("item");
             return CommandResult::good(std::move(answer));
         }
-        return from_error(rundown->updateSongItem(
-            id, sent_or(a, "title", song.title), sent_or(a, "lyrics", song.lyrics),
-            sent_or(a, "verseOrder", song.verse_order), {}, sent_song_fields(a)));
+        return from_error(rundown->update_song_item(id, sent_words(a), {}, sent_song_fields(a)));
     }
 
     default:

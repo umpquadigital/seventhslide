@@ -100,7 +100,9 @@ try {
     if (!source) {
         return refusal::profile_gone();
     }
-    (void)service->duplicate(id, tr("%1 copy").arg(QString::fromStdString(source->name)).toStdString());
+    if (!service->duplicate(id, tr("%1 copy").arg(QString::fromStdString(source->name)).toStdString())) {
+        return refusal::profile_gone();
+    }
     emit profilesChanged();
     return {};
 } catch (const std::exception& ex) {
@@ -133,18 +135,17 @@ try {
     if (service == nullptr) {
         return refusal::no_library();
     }
-    if (!library_.profile_repository()->get(id)) {
-        return refusal::profile_gone();
-    }
-    const bool was_active = activeProfileId() == id;
-    if (!service->remove(id)) {
-        return tr("The last profile cannot be deleted.");
-    }
-    if (was_active) {
-        // remove() activated a survivor, so live assignments have changed.
-        emit profileSwitched();
-    } else {
+    using Removal = db::StyleProfileService::Removal;
+    switch (service->remove(id)) {
+    case Removal::None:
+        return library_.profile_repository()->get(id) ? tr("The last profile cannot be deleted.")
+                                                      : refusal::profile_gone();
+    case Removal::Removed:
         emit profilesChanged();
+        break;
+    case Removal::Switched:
+        emit profileSwitched();
+        break;
     }
     return {};
 } catch (const std::exception& ex) {

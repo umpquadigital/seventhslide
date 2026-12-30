@@ -22,8 +22,7 @@ using namespace bridge_internal;
 
 namespace {
 
-/// ``page``, as WebLibraryController has one, with what ``args`` has in place
-/// of its own.
+/// What ``args`` has of a page, in ``page``, as WebLibraryController names it.
 void put_sent(QVariantMap& page, const nlohmann::json& args)
 {
     for (const char* key : {"name", "url", "width", "height", "zoom"}) {
@@ -75,7 +74,7 @@ CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command comma
     if (command == Command::WebPageDelete) {
         return from_error(web->deleteItems({static_cast<qint64>(id)}, {}));
     }
-    QVariantMap page = web->page(id);
+    const QVariantMap page = web->page(id);
     if (page.isEmpty()) {
         return not_found(refusal::web_page_gone());
     }
@@ -94,8 +93,9 @@ CommandResult SessionRemoteBridge::invoke_web_page_command(remote::Command comma
     if (qs(a, "url") != url && names_a_file(qs(a, "url"))) {
         return refused(is_a_file);
     }
-    put_sent(page, a);
-    return from_error(web->savePage(id, page).value(QStringLiteral("error")).toString());
+    QVariantMap changed;
+    put_sent(changed, a);
+    return from_error(web->savePage(id, changed).value(QStringLiteral("error")).toString());
 }
 
 } // namespace seventhslide::app
