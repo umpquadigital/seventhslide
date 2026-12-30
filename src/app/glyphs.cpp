@@ -209,7 +209,7 @@ constexpr Glyph k_glyphs[] = {
     {"song", Stroke, "",
      R"svg(<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>)svg"},
     {"stop", Stroke, "",
-     R"svg(<rect x="5.5" y="5.5" width="13" height="13" rx="1.5"/>)svg"},
+     R"svg(<circle cx="12" cy="12" r="9"/><rect x="8" y="8" width="8" height="8" rx="1" fill="{ink}" stroke="none"/>)svg"},
     {"swap", Stroke, "",
      R"svg(<path d="M4 8h16"/><path d="M16 4l4 4-4 4"/><path d="M20 16H4"/><path d="M8 12l-4 4 4 4"/>)svg"},
     {"table", Stroke, "",
