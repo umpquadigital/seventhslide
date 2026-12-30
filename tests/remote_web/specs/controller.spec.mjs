@@ -161,11 +161,10 @@ test('a browser\'s own shortcuts leave the outputs alone', async ({ remote, obse
 
 test('Alt with a letter, Left or Right goes to a verse, and shows it', async ({ remote, observer }) => {
   await remote.playFromLibrary('Songs', 'Holy Holy Holy');
-  // Verse 1, the chorus, verse 1 again.
-  const keys = remote.live.locator('.verse-key:visible');
-  await expect(keys).toHaveText(['Alt+A', 'Alt+C', 'Alt+A']);
+  await expect(remote.currentWords).toHaveText('Holy holy holy');
   const { programLines: { lines } } = await observer.waitFor(
     (s) => s.programLines.lines.length > 0, 'its lines');
+  // Verse 1, the chorus, verse 1 again.
   const [first, chorus, again] = lines.flatMap(({ verse }, line) => (verse ? [line] : []));
   const isOn = (line) => expect(remote.lines.nth(line)).toHaveClass(/\bcurrent\b/);
   const press = (key) => remote.page.keyboard.press(key);

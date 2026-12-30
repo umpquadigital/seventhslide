@@ -16,7 +16,6 @@
 #include <QAccessible>
 #include <QCoreApplication>
 #include <QKeyEvent>
-#include <QKeySequence>
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -1725,13 +1724,6 @@ TEST_CASE("Alt with a letter, Left or Right goes to a section of the side the ke
     CHECK(program->lineCursor() == 9);
     QTest::keyClick(window, Qt::Key_B);
 
-    // Each is shown on the first line of what it goes to, whole.
-    const auto hinted = [&](QQuickItem* well) {
-        const auto key = QKeySequence(QStringLiteral("Alt+S")).toString(QKeySequence::NativeText);
-        return visible_text_under(well, key) != nullptr;
-    };
-    CHECK(hinted(program_well(window)));
-
     // In a field, and under a dialog, they are not the show's.
     auto* search = item(window, "librarySearch");
     click(window, centre_of(search));
@@ -1751,11 +1743,8 @@ TEST_CASE("Alt with a letter, Left or Right goes to a section of the side the ke
     CHECK(alt(Qt::Key_C) == 2);
     CHECK(preview->lineCursor() == 0);
     auto* preview_well = item(window, "previewWell");
-    CHECK_FALSE(hinted(preview_well));
     click(window, point_in(need(preview_well->findChild<QQuickItem*>(QStringLiteral("wellFace"))),
                            QPointF(3, 3)));
     CHECK(alt(Qt::Key_S) == 2);
     CHECK(preview->lineCursor() == 4);
-    CHECK(hinted(preview_well));
-    CHECK_FALSE(hinted(program_well(window)));
 }

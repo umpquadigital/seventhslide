@@ -42,9 +42,6 @@ public:
         /// another entry of the verse order than the line above. The list's
         /// first line is one; an image folder's pictures are none.
         SectionStartRole,
-        /// On a section's first line, its code (``build::SectionStart``); empty
-        /// on every other line.
-        SectionRole,
     };
 
     LineMapModel(session::Session& session, session::StackSide side);
@@ -65,8 +62,6 @@ private:
     /// for layout (the label already shows it).
     [[nodiscard]] model::RichLine line_spans(std::size_t row) const;
     [[nodiscard]] bool line_is_visible(int line) const;
-    /// The section starting on row ``row``, or null.
-    [[nodiscard]] const build::SectionStart* section_from(int row) const;
     [[nodiscard]] int next_change_line() const;
 
     session::Session& session_;

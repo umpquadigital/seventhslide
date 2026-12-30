@@ -127,8 +127,6 @@ TEST_CASE("LineMapModel: a section starts at each verse-order entry's first line
     const auto* map = facade.library_show().program()->lines();
     CHECK(role_values<std::vector<bool>>(*map, LineMapModel::SectionStartRole)
           == std::vector<bool>{true, false, true, false, true, false, true, false});
-    CHECK(role_values(*map, LineMapModel::SectionRole)
-          == QStringList{"v1", "", "c1", "", "c1", "", "v2", ""});
 }
 
 TEST_CASE("LineMapModel: a line split into parts stays in its section", "[app][line_map]")
