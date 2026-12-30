@@ -169,7 +169,7 @@ bool take_shipped_bibles_into(const std::filesystem::path& database,
         // It waits for another writer in short steps, so it sees the take
         // closed (begin_write); and it checkpoints after its own commits,
         // outside the take's lock, rather than in them.
-        db.exec("PRAGMA busy_timeout = " + std::to_string(k_busy_step_ms));
+        db.set_busy_timeout(k_busy_step_ms);
         db.exec("PRAGMA wal_autocheckpoint = 0");
         db::BibleRepository repo(db);
         const auto keep_going = [&take] { return !take.closed(); };
@@ -224,7 +224,7 @@ std::optional<std::int64_t> import_bible_into(const std::filesystem::path& datab
     const auto done = qScopeGuard([&take] { take.let_go(); });
     try {
         auto db = db::Database::open_file(database);
-        db.exec("PRAGMA busy_timeout = " + std::to_string(k_busy_step_ms));
+        db.set_busy_timeout(k_busy_step_ms);
         db.exec("PRAGMA wal_autocheckpoint = 0");
         db::BibleRepository repo(db);
         auto tx = begin_write(db, take);
