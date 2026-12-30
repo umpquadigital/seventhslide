@@ -6,60 +6,41 @@
 //
 //   - where it was heard on the church network (``Discovery``): of two that
 //     hear each other, the one with the lower key's fingerprint connects,
-//     and the other only if that has not happened after a while (it may not
-//     know the newer one yet);
-//   - at the addresses typed for it here (``set_typed_addresses``), when its
-//     own are out of date or not enough: kept in the same file, by key, for
-//     every library it is in, and never on a list. The key is checked there as
-//     anywhere;
-//   - where this computer last reached it (kept in a file, so a laptop
-//     reaches the church PC again after a restart);
+//     and the other only if that has not happened after a while;
+//   - at the addresses typed for it here (``set_typed_addresses``), kept on this
+//     computer alone, by key;
+//   - where this computer last reached it, kept over a restart;
 //   - where a member connected to both said it is (``introduced``): only on
 //     the internet, a few at a time, given up after a while, and never put on a
 //     list;
-//   - at the addresses it gave on the member list (a computer that says
-//     where it takes connections);
+//   - at the addresses it gave on the member list.
+//
+// The key is checked at each, so an address another computer claims gets it nothing.
 //
 // Connected some other way, a computer heard on the church network is reached
-// there too, and that connection replaces the other (``Link::connect_instead``):
-// two computers side by side do not talk through their router, nor through a VPN
-// with addresses that look local. Connected at any address it is heard at (a
-// computer on the network twice) it is left be, and the connection that replaced
-// another is the last: this moves once. At startup, addresses not on a local
-// network wait a moment for the network to be heard, and one being tried gives way
-// the moment it is.
+// there too, and that connection replaces the other (``Link::connect_instead``),
+// once: two computers side by side do not talk through their router or a VPN. At
+// startup, addresses not on a local network wait a moment for the network to be
+// heard.
 //
-// A library this computer is joining has no list here yet: until it comes,
-// the computers its invite names (the members that take connections, the
-// computer that made it) are reached instead, at every address the invite
-// gives, each offered the library with the invite. Once it has come, those on it
-// that hold the library are, until one of them has said that it has what this
-// computer joined by: a connection may end between the two, and to them it is a
-// stranger until then. It goes on until the invite runs out, and is read from
-// this computer's own join entry, so a restart goes on where it left off.
+// A library this computer is joining has no list here yet: the computers its invite
+// names are reached instead, each offered the library with the invite. Once the list
+// has come, those on it that hold the library are, each until it has said that it has
+// what this computer joined by: to it this one is a stranger until then. It goes on over
+// a restart; once the invite has run out, only with one that says it lacks that.
 //
-// A computer invited may be one nobody can reach yet from where it is: an
-// always-on one on a cloud machine, whose editor is at home, can dial no one.
-// So any member may be told where the computer an invite waiting on the list
-// is for can be found (``set_invite_addresses``), and reaches out there, one
-// address at a time, until it has come, or the invite has been used, withdrawn
-// or has run out. No key is expected, as that computer's is not known: it gets
-// in only by proving it holds the invite, and anything else there gets nothing.
-// A computer of the library answering there is not the one invited, and the
-// wait goes on: a server being replaced may still be up at the address its
-// successor will have.
+// A computer invited may be one that can dial no one, as a server on a cloud machine
+// whose editor is at home. So any member may be told where it can be found
+// (``set_invite_addresses``), and reaches out there until it has come, or the invite
+// has been used, withdrawn or has run out. No key is expected, as that computer's is not
+// known: it gets in only by proving it holds the invite. A computer of the library
+// answering there is not the one invited, and the wait goes on.
 //
-// An attempt not through in 15 seconds is given up. A connection that
-// fails is not tried at that address again at once:
-// 5 seconds, then twice as long each time, up to 10 minutes; one that
-// closes is tried again soon. Members are connected to by the key the list
-// gives them, so an address another computer claims gets it nothing.
-//
-// A name is looked up here, and each address it has is tried as one of its own,
-// in the order given: Qt would wait 30 seconds on each that does not answer, so an
-// IPv6 one a firewall drops would keep a name's IPv4 one from ever being tried. A
-// name is looked up again after a minute, as a home's addresses change. It is the
-// name that is kept where the computer was reached.
+// An attempt not through in 15 seconds is given up, and one that failed is made again
+// after 5 seconds, then twice as long each time, up to 10 minutes; a connection that
+// closes is tried again soon. A name is looked up here, again after a minute, and each
+// address it has is tried as one of its own: Qt would wait 30 seconds on each that does
+// not answer.
 //
 // Seam: Qt Core (timers), the link, the member list.
 
