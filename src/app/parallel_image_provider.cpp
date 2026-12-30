@@ -63,7 +63,7 @@ void finish(Shared& shared, QImage image)
 
 }  // namespace
 
-/// What draws, until it is stopped.
+/// What draws and tells, until it is stopped.
 class ParallelImageProvider::Drawer {
 public:
     Drawer(FunctionImageProvider::Draw draw, FunctionImageProvider::Placeholder placeholder)
@@ -71,28 +71,31 @@ public:
     {
     }
 
-    /// The picture ``id`` names; null once stopped. Any thread, several at once.
-    [[nodiscard]] QImage draw(const QString& id, const QSize& requested)
+    /// Draw the picture ``id`` names, unless it is canceled, and tell its
+    /// response; neither once stopped. Any thread, several at once.
+    void draw(Shared& shared, const QString& id, const QSize& requested)
     {
         {
             const std::lock_guard lock(mutex_);
             if (stopped_) {
-                return {};
+                return;
             }
             ++drawing_;
         }
         // It keeps an exception to itself, so what follows always runs.
         QSize size;
-        QImage image = provider_.requestImage(id, &size, requested);
+        QImage image = shared.canceled ? QImage() : provider_.requestImage(id, &size, requested);
+        // Queued, never emitted here: that could delete the provider on this
+        // thread, whose ``stop`` would wait for itself.
+        finish(shared, std::move(image));
         {
             const std::lock_guard lock(mutex_);
             --drawing_;
         }
         idle_.notify_all();
-        return image;
     }
 
-    /// Draw no more, once what is being drawn is.
+    /// Draw and tell no more, once what is being drawn is told.
     void stop()
     {
         std::unique_lock lock(mutex_);
@@ -133,7 +136,7 @@ QQuickImageResponse* ParallelImageProvider::requestImageResponse(const QString& 
     constexpr int ahead = 1;
     pool_.start(
         [drawer = drawer_, shared, id, requested] {
-            finish(*shared, shared->canceled ? QImage() : drawer->draw(id, requested));
+            drawer->draw(*shared, id, requested);
         },
         ahead);
     return response;

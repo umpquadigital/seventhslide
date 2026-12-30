@@ -10,7 +10,9 @@
 // The function runs on several threads at once, and what it reads must not go
 // while it does. Qt deletes a provider only after its last response, which on
 // an engine's way out may be never, so ``stop_with`` the engine: nothing is
-// drawn once that is gone.
+// drawn, and no response told, once that is gone. The engine ends the thread
+// its responses are on, and a post to a thread as it ends may wake a dispatcher
+// already deleted.
 
 #include "function_image_provider.hpp"
 
@@ -30,9 +32,9 @@ public:
     /// Stops, as ``stop_with`` does.
     ~ParallelImageProvider() override;
 
-    /// As ``engine`` is destroyed, wait for the pictures being drawn, and draw
-    /// no more. One that waits on the GUI thread has to have been let go by
-    /// then (``g_gui_calls_closed``).
+    /// As ``engine`` is destroyed, wait for the pictures being drawn to be told
+    /// of, and draw and tell no more. One that waits on the GUI thread has to
+    /// have been let go by then (``g_gui_calls_closed``).
     void stop_with(const QObject& engine);
 
     /// A request canceled before its turn (its card is gone) draws nothing.
