@@ -25,6 +25,7 @@
 #include <seventhslide/fonts/font_registry.hpp>
 #include <seventhslide/freeform/own_media.hpp>
 
+#include <QAbstractEventDispatcher>
 #include <QColor>
 #include <QImage>
 #include <QObject>
@@ -34,6 +35,7 @@
 #include <QSemaphore>
 #include <QString>
 #include <QTest>
+#include <QThread>
 #include <QThreadPool>
 #include <QUrl>
 
@@ -1034,6 +1036,73 @@ TEST_CASE("Nothing is drawn by a parallel image provider once its engine is gone
     }
     pool.waitForDone();
     CHECK(late == 0);
+}
+
+namespace {
+
+/// The event dispatcher of a thread that is never started. It counts what is
+/// posted there, each slowly, so a post no one waits for is counted late.
+class SlowWake final : public QAbstractEventDispatcher {
+public:
+    std::atomic<int> told{0};
+
+    void wakeUp() override
+    {
+        QThread::msleep(100);
+        ++told;
+    }
+    void interrupt() override {}
+    bool processEvents(QEventLoop::ProcessEventsFlags) override { return false; }
+    void registerSocketNotifier(QSocketNotifier*) override {}
+    void unregisterSocketNotifier(QSocketNotifier*) override {}
+    void registerTimer(int, qint64, Qt::TimerType, QObject*) override {}
+    bool unregisterTimer(int) override { return false; }
+    bool unregisterTimers(QObject*) override { return false; }
+    QList<TimerInfo> registeredTimers(QObject*) const override { return {}; }
+    int remainingTime(int) override { return -1; }
+};
+
+}  // namespace
+
+TEST_CASE("No response is told by a parallel image provider once its engine is gone",
+          "[app][thumbs]")
+{
+    QThread reader;
+    SlowWake wake;
+    reader.setEventDispatcher(&wake);
+    QSemaphore started;
+    QSemaphore go;
+    QSemaphore gone;
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    ParallelImageProvider provider(
+        pool,
+        [&](const ImageRequest&) {
+            started.release();
+            go.acquire();
+            return solid_image({8, 4}, Qt::red, QImage::Format_RGB32);
+        },
+        FunctionImageProvider::Placeholder{
+            .size = [](const QSize& requested) { return requested; }, .colour = k_thumb_well});
+    auto engine = std::make_unique<QObject>();
+    provider.stop_with(*engine);
+    const auto ask = [&] {
+        std::unique_ptr<QQuickImageResponse> response(
+            provider.requestImageResponse(QStringLiteral("a"), QSize(8, 4)));
+        response->moveToThread(&reader);
+        return response;
+    };
+    // One being drawn as the engine goes, and one whose turn comes after.
+    const auto drawn = ask();
+    started.acquire();
+    pool.start([&] { gone.acquire(); }, 1);
+    const auto waiting = ask();
+    go.release(2);
+    engine.reset();
+    CHECK(wake.told == 1);
+    gone.release();
+    pool.waitForDone();
+    CHECK(wake.told == 1);
 }
 
 TEST_CASE("A picture cached at many sizes is keyed by its size", "[app][thumbs]")

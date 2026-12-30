@@ -74,6 +74,7 @@ ALLOWED = {
     "tests/test_theme_assets.cpp": (1, "a fourth finish that must not come"),
     "tests/test_theme_gallery_view.cpp": (12, UI_SETTLES),
     "tests/test_throttle.cpp": (3, "a call that must not come, and a rate over a second"),
+    "tests/test_thumb_caches.cpp": (1, "a slow wake, which a provider that stops must wait out"),
     "tests/test_tool_jobs.cpp": (1, "a report that must not be delivered"),
     "tests/test_two_shows.cpp": (1, "a closed show's mixer, which nothing must read"),
     "tests/test_ui_design_imports.cpp": (10, UI_SETTLES),
