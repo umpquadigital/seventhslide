@@ -29,6 +29,8 @@
 
 namespace seventhslide::app {
 
+struct SentWords;
+
 class RundownController : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
@@ -141,6 +143,11 @@ public:
                                        const QString& verse_order,
                                        const QVariant& theme_map = QVariant(),
                                        const QVariant& play = QVariant());
+    /// As ``updateSongItem``, with the words that were sent alone.
+    QString update_song_item(std::int64_t item_id,
+                             const SentWords& sent,
+                             const QVariant& theme_map,
+                             const QVariant& play);
     /// Audio row ``item_id``'s copy for the audio file dialog: the
     /// ``filename`` it plays, its title's ``stem`` and ``extension``, the
     /// ``fades`` it sets (``{key: ms}``) and the row's ``uid``. Empty when
@@ -206,8 +213,12 @@ private:
     /// that is refused, each add is kept by itself and its refusal said.
     [[nodiscard]] bool keep_together(const std::vector<std::vector<RundownRow>>& adds,
                                      int at_index);
-    /// Keep each row's new data and patch it in the session.
-    QString persist_item_data(std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
+    /// Keep each row's new data, the end of ``change``, in which it was read.
+    void keep_data(std::optional<db::Transaction>& change,
+                   const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows);
+    /// ``keep_data``, and patch it in the session.
+    QString persist_item_data(std::optional<db::Transaction>& change,
+                              std::vector<std::pair<std::int64_t, nlohmann::json>> changed);
     void set_name(QString name);
 
     session::Session& session_;

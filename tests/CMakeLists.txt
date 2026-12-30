@@ -343,6 +343,7 @@ seventhslide_add_tests(app APP
         test_qt_listener.cpp
         test_qvariant_json.cpp
         test_rundown_edits.cpp
+        test_saves_during_sync.cpp
         test_search_text.cpp
         test_service_browser.cpp
         test_service_order.cpp

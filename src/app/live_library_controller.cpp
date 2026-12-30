@@ -8,6 +8,7 @@
 #include "open_library.hpp"
 
 #include <seventhslide/db/config_repository.hpp>
+#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/search_text.hpp>
 #include <seventhslide/render/bmd_input.hpp>
 #include <seventhslide/render/media_painter.hpp>
@@ -650,6 +651,7 @@ try {
     if (!address) {
         return {{QStringLiteral("error"), tr("That is not a stream address")}};
     }
+    db::Transaction tx(*library_.database());
     auto streams = saved(model::k_live_kind_stream);
     const auto old = model::stream_url_from_text(old_url.toStdString());
     std::erase_if(streams, [&](const auto& s) { return old && s.url == *old; });
@@ -669,6 +671,7 @@ try {
     }
     streams.push_back(stream);
     save(model::k_live_kind_stream, streams);
+    tx.commit();
     refresh();
     return {{QStringLiteral("key"), QString::fromStdString(model::live_source_key(stream))}};
 } catch (const std::exception& ex) {
@@ -694,6 +697,7 @@ try {
     if (named.empty()) {
         return {{QStringLiteral("error"), tr("Give it a name")}};
     }
+    db::Transaction tx(*library_.database());
     auto sources = saved(model::k_live_kind_device_specific);
     if (std::ranges::any_of(sources, [&](const auto& s) { return s.name == named; })) {
         return {{QStringLiteral("error"), tr("One by that name is saved already")}};
@@ -701,6 +705,7 @@ try {
     const model::LiveSource source{std::string(model::k_live_kind_device_specific), named};
     sources.push_back(source);
     save(model::k_live_kind_device_specific, sources);
+    tx.commit();
     take_found();
     return {{QStringLiteral("key"), QString::fromStdString(model::live_source_key(source))}};
 } catch (const std::exception& ex) {
@@ -709,13 +714,18 @@ try {
 
 QString LiveLibraryController::deleteSaved(const QString& kind, const QString& name)
 try {
+    if (library_.config() == nullptr) {
+        return refusal::no_library();
+    }
     const auto of = kind.toStdString();
+    db::Transaction tx(*library_.database());
     auto sources = saved(of);
     if (std::erase(sources, source_from(kind, name)) == 0) {
         return of == model::k_live_kind_stream ? tr("That stream is no longer saved.")
                                                : tr("That source is no longer saved.");
     }
     save(of, sources);
+    tx.commit();
     take_found();
     return {};
 } catch (const std::exception& ex) {

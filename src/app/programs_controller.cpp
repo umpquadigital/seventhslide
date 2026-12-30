@@ -3,6 +3,7 @@
 #include "entry_error.hpp"
 #include "refusals.hpp"
 
+#include <seventhslide/db/database.hpp>
 #include <seventhslide/db/signage_repository.hpp>
 #include <seventhslide/model/output_config.hpp>
 #include <seventhslide/theme/theme_kind.hpp>
@@ -251,6 +252,7 @@ void ProgramsController::own_background(std::int64_t program_id,
         return;
     }
     db::SignageRepository repo(*library_.database());
+    db::Transaction tx(*library_.database());
     auto outputs = repo.load_outputs(program_id);
     auto output = std::ranges::find(outputs, copy.output_id, &model::OutputConfig::id);
     auto* theme = output != outputs.end() ? theme::find_theme(*output, theme::ThemeKind::Bg, copy.theme_id)
@@ -272,6 +274,7 @@ void ProgramsController::own_background(std::int64_t program_id,
         return;
     }
     repo.save_outputs(program_id, outputs);
+    tx.commit();
     discard.dismiss();
     emit programEdited(program_id);
 }

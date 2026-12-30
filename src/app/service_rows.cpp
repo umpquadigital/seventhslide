@@ -2,6 +2,8 @@
 
 #include <seventhslide/db/record_uids.hpp>
 
+#include <utility>
+
 namespace seventhslide::app {
 
 std::optional<RundownHeader> ServiceRows::header()
@@ -56,6 +58,11 @@ bool ServiceRows::remove(const std::vector<std::int64_t>& item_ids)
 void ServiceRows::reorder(const std::vector<std::int64_t>& item_ids)
 {
     repo_.reorder_items(service_id_, item_ids);
+}
+
+std::optional<db::Transaction> ServiceRows::begin_change()
+{
+    return std::optional<db::Transaction>(std::in_place, db_);
 }
 
 void ServiceRows::replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows)

@@ -23,6 +23,7 @@
 
 namespace seventhslide::db {
 class Database;
+class Transaction;
 }
 
 namespace seventhslide::app {
@@ -128,8 +129,9 @@ private:
     /// The machine's destinations as kept, into ``registry_``; false with
     /// no library open or no machine.
     bool load();
-    /// ``registry_`` kept, in its order.
-    void save();
+    /// ``registry_`` kept, in its order: the end of ``tx``, in which it was
+    /// loaded. Commits ``tx``, then emits ``changed``.
+    void save(db::Transaction& tx);
     /// What the table shows of the machine: its destinations as kept, and
     /// what it has.
     [[nodiscard]] nlohmann::json as_is() const;

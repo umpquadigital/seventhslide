@@ -120,6 +120,11 @@ void SignageEntryRows::reorder(const std::vector<std::int64_t>& item_ids)
     repo_.reorder_entries(program_id(), item_ids);
 }
 
+std::optional<db::Transaction> SignageEntryRows::begin_change()
+{
+    return std::optional<db::Transaction>(std::in_place, db_);
+}
+
 void SignageEntryRows::replace_data(const std::vector<std::pair<std::int64_t, nlohmann::json>>& rows)
 {
     db::Transaction tx(db_);

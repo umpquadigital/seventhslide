@@ -132,7 +132,7 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     REQUIRE(clean->data["outputs"]["out-main"]["song"]["theme"] == "t_clean_edit");
     REQUIRE(clean->data["songs"][std::to_string(sid)]["out-main"]["song"]["theme"] == "during_clean");
 
-    // Duplicate captures active first.
+    // A copy of the one in use is made from what is live.
     outputs[0].category_defaults = {{"song", {{"theme", "t_dup_src"}}}};
     const auto dup_id = svc.duplicate(*default_id, "Copy");
     REQUIRE(dup_id);
@@ -141,9 +141,10 @@ TEST_CASE("StyleProfileService seed activate switch capture", "[theme][db]")
     REQUIRE(dup->data["outputs"]["out-main"]["song"]["theme"] == "t_dup_src");
 
     // Cannot delete last remaining after removing others carefully.
-    REQUIRE(svc.remove(blank_id));
-    REQUIRE(svc.remove(*dup_id));
-    REQUIRE_FALSE(svc.remove(*default_id));  // last profile
+    using Removal = StyleProfileService::Removal;
+    REQUIRE(svc.remove(blank_id) == Removal::Removed);
+    REQUIRE(svc.remove(*dup_id) == Removal::Removed);
+    REQUIRE(svc.remove(*default_id) == Removal::None);  // last profile
     REQUIRE(profiles.list_summaries().size() == 1);
     // The list names the profiles; what each holds is read by itself.
     CHECK(profiles.list_summaries().front().data == nlohmann::json::object());

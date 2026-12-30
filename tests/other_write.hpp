@@ -9,6 +9,7 @@
 #include <exception>
 #include <filesystem>
 #include <future>
+#include <string>
 #include <thread>
 
 namespace seventhslide::test {
@@ -16,14 +17,19 @@ namespace seventhslide::test {
 /// Under way once made, on a thread of its own.
 class OtherWrite {
 public:
-    explicit OtherWrite(const std::filesystem::path& file)
-        : thread_([this, file] {
+    /// A write that does ``sql``, there for others once it is ended; with
+    /// none it changes nothing.
+    explicit OtherWrite(const std::filesystem::path& file, const std::string& sql = {})
+        : thread_([this, file, sql] {
               try {
                   auto db = db::Database::open_file(file);
                   db.exec("BEGIN IMMEDIATE");
+                  if (!sql.empty()) {
+                      db.exec(sql);
+                  }
                   begun_.set_value();
                   std::this_thread::sleep_for(ends_.get_future().get());
-                  db.exec("ROLLBACK");
+                  db.exec(sql.empty() ? "ROLLBACK" : "COMMIT");
               } catch (...) {
                   begun_.set_exception(std::current_exception());
               }

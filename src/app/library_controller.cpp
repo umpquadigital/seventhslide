@@ -185,7 +185,7 @@ try {
     }
 
     auto song = song_with_qml_fields({}, meta);
-    if (const auto err = read_song_words(title, lyrics, verse_order, song)) {
+    if (const auto err = read_song_words({title, lyrics, verse_order}, song)) {
         return {{QStringLiteral("error"), *err}};
     }
     const auto id = song_repo_->insert(song);
@@ -200,23 +200,38 @@ QString LibraryController::updateSong(qint64 song_id,
                                          const QString& lyrics,
                                          const QString& verse_order,
                                          const QVariantMap& meta)
+{
+    return update_song(song_id, {title, lyrics, verse_order}, meta);
+}
+
+QString LibraryController::update_song(std::int64_t song_id, const SentWords& words, const QVariantMap& meta)
 try {
     if (!song_repo_) {
         return refusal::no_library();
     }
-    auto song = song_repo_->get(song_id);
+    // Words that cannot be saved are refused without the lock.
+    if (auto checked = song_repo_->get(song_id)) {
+        if (const auto err = read_song_words(words, *checked)) {
+            return *err;
+        }
+    }
+    // Begun before the read: what a sync writes meanwhile is read here, and
+    // so not written over.
+    db::Transaction tx(*db_);
+    const auto song = song_repo_->get(song_id);
     if (!song) {
         return refusal::song_gone();
     }
 
     auto edited = song_with_qml_fields(*song, meta);
-    if (const auto err = read_song_words(title, lyrics, verse_order, edited)) {
+    if (const auto err = read_song_words(words, edited)) {
         return *err;
     }
     if (!meta.contains(QStringLiteral("themeMap")) && edited.verse_order != song->verse_order) {
         edited.theme_map = theme::song_theme_map_with_order(edited.theme_map, edited.verse_order);
     }
     song_repo_->update(edited);
+    tx.commit();
     songs_changed({song_id});
     return {};
 } catch (const std::exception& ex) {
