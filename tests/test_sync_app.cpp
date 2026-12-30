@@ -673,7 +673,8 @@ TEST_CASE("A join goes on though it was cut off before any computer had its join
         laptop.start();
     }
     REQUIRE(wait_until([&] { return !arriving(laptop, id); }, long_wait()));
-    CHECK(on_list());
+    // The library may be here before the church has kept the entry.
+    CHECK(wait_until(on_list, long_wait()));
 }
 
 TEST_CASE("How far a join has come is the bytes here of the size said, less the files no computer has",
