@@ -167,7 +167,7 @@ private:
 /// waits at most ``ms`` for it, then fails; after it, as long as before.
 class BusyWait {
 public:
-    BusyWait(Database& db, int ms) : db_(db), before_(db.query_int("PRAGMA busy_timeout")) { set(ms); }
+    BusyWait(Database& db, int ms) : db_(db), before_(db.query_int("PRAGMA busy_timeout")) { db_.set_busy_timeout(ms); }
 
     BusyWait(const BusyWait&) = delete;
     BusyWait& operator=(const BusyWait&) = delete;
@@ -175,14 +175,12 @@ public:
     ~BusyWait()
     {
         try {
-            set(before_);
+            db_.set_busy_timeout(before_);
         } catch (...) {  // NOLINT(bugprone-empty-catch): it is a shorter wait, no more
         }
     }
 
 private:
-    void set(int ms) { db_.exec("PRAGMA busy_timeout = " + std::to_string(ms)); }
-
     Database& db_;
     int before_;
 };
