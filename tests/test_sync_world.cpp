@@ -551,7 +551,9 @@ TEST_CASE("The judge finds each cause", "[world]")
         CHECK(touched(StoreRole::Library, Fault::Damaged, 50).empty());
         // Only before the refusal, on the same connection.
         CHECK(finds(touched(StoreRole::Link, Fault::MisRead, 150), Cause::RefusedHonest, "node1"));
-        s.lives[1].closed_at.push_back(at(75));
+        s.lives[1].closed_at.emplace_back("hello-another", at(75));
+        CHECK(touched(StoreRole::Link, Fault::MisRead, 50).empty());
+        s.lives[1].closed_at.emplace_back("hello-founder", at(75));
         CHECK(finds(touched(StoreRole::Link, Fault::MisRead, 50), Cause::RefusedHonest, "node1"));
         CHECK(touched(StoreRole::Link, Fault::Damaged, 50).empty());
         s.lives[1].closed_at.clear();
