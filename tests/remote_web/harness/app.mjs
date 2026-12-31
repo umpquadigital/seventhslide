@@ -64,6 +64,17 @@ function isolatedEnv(dir) {
   };
 }
 
+/** glibc's own checks of a block as it is freed or grown, in Qt and every other
+ *  library too: memory written where it should not be stops the app near where
+ *  that was done. In CI on Linux, whose job then prints the stacks. That build
+ *  has no Qt WebEngine: a process Chromium forks can wait for good on a lock
+ *  of these checks. */
+const heapChecks = process.env.CI && process.platform === 'linux' ? {
+  LD_PRELOAD: 'libc_malloc_debug.so.0',
+  GLIBC_TUNABLES: 'glibc.malloc.check=3',
+  MALLOC_PERTURB_: '165',
+} : {};
+
 /** Build the test's library in ``dir`` for ``port``; answers what it holds.
  *  ``options`` go to the fixture (tests/remote_web_fixture.cpp): ``songs``
  *  adds that many. */
@@ -101,7 +112,7 @@ export class App {
   async start() {
     const log = fs.openSync(this.logPath, 'a');
     const child = spawn(appBinary, [], {
-      env: isolatedEnv(this.dir),
+      env: { ...isolatedEnv(this.dir), ...heapChecks },
       stdio: ['ignore', log, log],
     });
     fs.closeSync(log);
@@ -119,10 +130,15 @@ export class App {
       if (this.unexpectedExit) {
         throw new Error(`The app exited while starting (${this.unexpectedExit}):\n${this.logTail()}`);
       }
-      try {
-        const res = await fetch(`${this.url}/api/v1/hello`);
-        if (res.ok) return;
-      } catch { /* not listening yet */ }
+      const up = await fetch(`${this.url}/api/v1/hello`).then((res) => res.ok, () => false);
+      if (up) {
+        if (heapChecks.LD_PRELOAD
+            && !fs.readFileSync(`/proc/${child.pid}/maps`, 'utf8').includes('libc_malloc_debug')) {
+          await this.stop();
+          throw new Error(`The app runs without glibc's heap checks:\n${this.logTail()}`);
+        }
+        return;
+      }
       // eslint-disable-next-line no-restricted-syntax -- a poll, between two asks of /api/v1/hello
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -130,17 +146,21 @@ export class App {
     throw new Error(`The remote did not answer within ${START_TIMEOUT_MS} ms:\n${this.logTail()}`);
   }
 
-  /** Stop the app (SIGTERM, then SIGKILL if it hangs). On Windows both end
-   *  it at once, with nothing saved at quitting: no test here needs that. */
+  /** Stop the app (SIGTERM, then SIGKILL if it hangs); throws if it crashes
+   *  as it quits. On Windows both end it at once, with nothing saved at
+   *  quitting: no test here needs that. */
   async stop() {
     const child = this.process;
     if (!child) return;
     this.process = null;
-    const exited = new Promise((resolve) => child.once('exit', resolve));
+    const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve(signal)));
     child.kill('SIGTERM');
     const timer = setTimeout(() => child.kill('SIGKILL'), STOP_TIMEOUT_MS);
-    await exited;
+    const signal = await exited;
     clearTimeout(timer);
+    if (signal && signal !== 'SIGTERM' && signal !== 'SIGKILL') {
+      throw new Error(`The app crashed as it quit (${signal}):\n${this.logTail()}`);
+    }
   }
 
   async restart() {
