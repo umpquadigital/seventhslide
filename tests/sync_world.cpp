@@ -1073,9 +1073,11 @@ std::vector<Finding> judge(const WorldState& state)
             }
             const auto sender = std::ranges::find_if(state.lives, [&](const Life& l) { return l.hello == r.sender; });
             // A short read the sender's link sent excuses a refusal on the same
-            // connection: none of the refuser's connections closed between.
+            // connection: none of the refuser's to the sender closed between.
             const auto closed_between = [&](Time from) {
-                return std::ranges::any_of(life.closed_at, [&](Time c) { return c >= from && c <= r.at; });
+                return std::ranges::any_of(life.closed_at, [&](const auto& c) {
+                    return c.first == r.sender && c.second >= from && c.second <= r.at;
+                });
             };
             const bool excused = sender != state.lives.end()
                                  && std::ranges::any_of(sender->touched, [&](const Touched& t) {
@@ -1320,7 +1322,7 @@ struct World::Impl {
         std::vector<std::string> leaves;
         std::vector<std::string> machines;
         std::vector<std::string> closes;
-        std::vector<Time> closed_at;
+        std::vector<std::pair<std::string, Time>> closed_at;
         /// The rule of a fault that stops it (``stops_it``), armed; -1 for none. Once it fires, the
         /// computer is started again (``tick``).
         int landed_rule = -1;
@@ -1454,9 +1456,9 @@ struct World::Impl {
         auto& node = nodes[i].host->node();
         QObject::connect(&node.link(), &seventhslide::link::Link::refused, &node, [this, i] { ++nodes[i].refused; });
         QObject::connect(&node.link(), &seventhslide::link::Link::peer_closed, &node,
-                         [this, i](seventhslide::link::Peer*, const QString& why) {
+                         [this, i](seventhslide::link::Peer* peer, const QString& why) {
                              nodes[i].closes.push_back(why.toStdString());
-                             nodes[i].closed_at.push_back(std::chrono::steady_clock::now());
+                             nodes[i].closed_at.emplace_back(peer->machine(), std::chrono::steady_clock::now());
                          });
         QObject::connect(
             &node.link(), &seventhslide::link::Link::peer_ready, &node, [this, i] { keep_apart(i); },

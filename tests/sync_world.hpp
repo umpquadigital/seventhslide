@@ -295,9 +295,10 @@ struct Life {
     std::vector<Refusal> refusals;
     /// Every ``refused`` the link emitted, Bad or not.
     int refused = 0;
-    /// Why each of its connections closed, and when.
+    /// Why each of its connections closed; to which computer (its hello's id,
+    /// empty before one), and when.
     std::vector<std::string> closes;
-    std::vector<Time> closed_at;
+    std::vector<std::pair<std::string, Time>> closed_at;
     /// Each library folder let go of for good, and when.
     std::vector<std::pair<std::filesystem::path, Time>> let_go;
 };
