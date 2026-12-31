@@ -87,6 +87,7 @@ jobs:
       # last core of each program is kept, named for its path with ! for /.
       - name: Test
         run: |
+          lscpu | grep -E 'Model name|Flags'
           mkdir "$RUNNER_TEMP/cores"
           sudo sysctl kernel.core_uses_pid=0 "kernel.core_pattern=$RUNNER_TEMP/cores/%E"
           ulimit -c unlimited
