@@ -1,5 +1,7 @@
 #include "video_frame.hpp"
 
+#include "ffmpeg_picture.hpp"
+
 #include <seventhslide/audio/ffmpeg.hpp>
 
 extern "C" {
@@ -72,7 +74,7 @@ QImage to_image(const AVFrame& frame, AVRational sample_aspect, int max_edge)
     if (!sws) {
         return {};
     }
-    QImage image(out_w, out_h, QImage::Format_RGB888);
+    QImage image = picture_for_ffmpeg(out_w, out_h, QImage::Format_RGB888);
     if (image.isNull()) {
         return {};
     }

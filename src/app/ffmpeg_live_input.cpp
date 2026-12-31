@@ -1,5 +1,6 @@
 #include "ffmpeg_live_input.hpp"
 
+#include "ffmpeg_picture.hpp"
 #include "off_gui.hpp"
 
 #include <seventhslide/audio/audio_format.hpp>
@@ -178,7 +179,7 @@ private:
             return picture;
         }
     }
-    return QImage(w, h, QImage::Format_RGB32);
+    return picture_for_ffmpeg(w, h, QImage::Format_RGB32);
 }
 
 /// How many pictures a reader keeps to draw into again.
@@ -745,6 +746,9 @@ void FfmpegLiveInput::State::read_from(const std::string& url,
                     // sws_scale writes every pixel, so a spare needs no
                     // clearing.
                     QImage picture = picture_for(spares, w, h);
+                    if (picture.isNull()) {
+                        continue;
+                    }
                     uint8_t* planes[4] = {picture.bits(), nullptr, nullptr, nullptr};
                     const int strides[4] = {static_cast<int>(picture.bytesPerLine()), 0, 0, 0};
                     sws_scale(scaler.get(), decoded->data, decoded->linesize, 0, h, planes, strides);

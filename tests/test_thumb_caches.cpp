@@ -1,10 +1,12 @@
 #include "file_test_helpers.hpp"
+#include "ffmpeg_picture.hpp"
 #include "file_time_string.hpp"
 #include "fixture_files.hpp"
 #include "pixel_compare.hpp"
 #include "test_wait.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "test_temp_dir.hpp"
 
@@ -335,6 +337,21 @@ TEST_CASE("grab_video_frame decodes a frame at its display size", "[app][thumbs]
     const QImage small = grab_video_frame(fixtures_dir("video") / "solid_3366cc_64x36.mp4", 32);
     REQUIRE(small.size() == QSize(32, 18));
     REQUIRE(nearly_rgb(small.pixel(16, 9), 0x33, 0x66, 0xcc));
+}
+
+TEST_CASE("A picture for FFmpeg to write has room past its end", "[app][thumbs]")
+{
+    const int width = GENERATE(1, 36, 64, 270, 1080);
+    const auto format = GENERATE(QImage::Format_RGB888, QImage::Format_RGB32);
+    QImage picture = seventhslide::app::picture_for_ffmpeg(width, 3, format);
+    REQUIRE(picture.size() == QSize(width, 3));
+    CHECK(picture.format() == format);
+    CHECK(picture.bytesPerLine() == QImage(width, 3, format).bytesPerLine());
+    // Written where it is, not in a copy, and a little past its end.
+    const auto* made = picture.constBits();
+    REQUIRE(picture.bits() == made);
+    std::fill_n(picture.bits(), picture.sizeInBytes() + 64, uchar{0x7f});
+    CHECK(seventhslide::app::picture_for_ffmpeg(0, 3, format).isNull());
 }
 
 TEST_CASE("grab_video_frame is null for a file with no picture", "[app][thumbs]")
