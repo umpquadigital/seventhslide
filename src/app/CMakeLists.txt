@@ -126,6 +126,7 @@ set(SEVENTHSLIDE_APP_SOURCES
     live_receiver.hpp
     live_receivers.cpp
     ffmpeg_live_input.cpp
+    ffmpeg_picture.cpp
     live_sources.cpp
     live_library_controller.cpp
     live_source_list_model.cpp
