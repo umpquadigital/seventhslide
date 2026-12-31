@@ -188,7 +188,7 @@ std::error_code put_sync_aside(const fs::path& root)
 {
     std::error_code ec;
     fs::rename(library::sync_root(root),
-               root / ("sync-left-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString()),
+               root / ("sync-left-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")).toStdString()),
                ec);
     return ec;
 }

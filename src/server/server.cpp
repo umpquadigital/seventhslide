@@ -412,7 +412,7 @@ json Server::leave(const std::string& uid)
     save_registry();
 
     const auto left = options_.data / "left";
-    auto kept = left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString());
+    auto kept = left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")).toStdString());
     std::error_code ec;
     fs::create_directories(left, ec);
     fs::rename(root, kept, ec);

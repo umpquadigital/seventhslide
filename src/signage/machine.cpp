@@ -619,7 +619,7 @@ fs::path Machine::put_aside(const std::string& uid)
     const auto root = options_.data / library::k_libraries_dirname / uid;
     const auto left = options_.data / "left";
     const auto kept =
-        left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")).toStdString());
+        left / (uid + "-" + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")).toStdString());
     std::error_code ec;
     fs::create_directories(left, ec);
     fs::rename(root, kept, ec);
