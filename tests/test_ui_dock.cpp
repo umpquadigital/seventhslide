@@ -22,22 +22,8 @@
 
 using seventhslide::app::DockLayout;
 using seventhslide::app::DockState;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::LibrariesFacade;
+using namespace seventhslide::test;
 using seventhslide::test::ui::BuiltFacade;
-using seventhslide::test::browser_of;
-using seventhslide::test::list_view_of;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::dock_panel;
-using seventhslide::test::drag;
-using seventhslide::test::row_of;
-using seventhslide::test::visible_items_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::wheel;
 
 namespace {
 

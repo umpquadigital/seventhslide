@@ -21,12 +21,7 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::model::ContentKind;
-using seventhslide::model::OutputConfig;
-using seventhslide::model::ServiceItem;
-using seventhslide::model::Song;
-using seventhslide::model::Transition;
-using seventhslide::model::TransitionType;
+using namespace seventhslide::model;
 using seventhslide::session::Land;
 using seventhslide::session::Session;
 using seventhslide::session::StackRuntime;

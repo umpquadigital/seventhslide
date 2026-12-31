@@ -36,14 +36,8 @@ using namespace seventhslide::test::rundown_adds;
 
 namespace {
 
-using seventhslide::app::BibleLibraryController;
-using seventhslide::app::LibraryController;
-using seventhslide::app::SongListModel;
-using seventhslide::test::cell;
-using seventhslide::test::role_values;
-using seventhslide::test::RowSignals;
-using seventhslide::test::values_of;
-using seventhslide::test::wait_for_reply;
+using namespace seventhslide::app;
+using namespace seventhslide::test;
 
 QVariantMap import_songs(LibraryController& library, const QStringList& paths)
 {
@@ -134,7 +128,6 @@ QString song_pick(const QVariantMap& theme_map, const char* output, const char* 
 }  // namespace
 
 using seventhslide::db::MediaKind;
-using seventhslide::app::refusal;
 
 TEST_CASE("SessionFacade service dividers add / rename", "[app][divider]")
 {

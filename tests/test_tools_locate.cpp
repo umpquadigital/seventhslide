@@ -18,18 +18,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-using seventhslide::platform::default_extra_dirs;
-using seventhslide::platform::find_tool;
-using seventhslide::platform::is_executable_file;
-using seventhslide::platform::k_tool_ffmpeg;
-using seventhslide::platform::k_tool_ytdlp;
-using seventhslide::platform::k_tools_dirname;
-using seventhslide::platform::parse_tool_version;
-using seventhslide::platform::PathEnvironment;
-using seventhslide::platform::Paths;
-using seventhslide::platform::split_path_env;
-using seventhslide::platform::tool_file_name;
-using seventhslide::platform::ToolSearch;
+using namespace seventhslide::platform;
 
 namespace {
 

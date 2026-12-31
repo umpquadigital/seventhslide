@@ -98,17 +98,7 @@ using seventhslide::model::Song;
 using seventhslide::model::TransitionType;
 using seventhslide::render::ScenePresentation;
 using seventhslide::session::Session;
-using seventhslide::test::add_text;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::cell;
-using seventhslide::test::first_output_id;
-using seventhslide::test::insert_song;
-using seventhslide::test::keep_outputs;
-using seventhslide::test::ms_since;
-using seventhslide::test::placed;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
-using seventhslide::test::test_pattern;
+using namespace seventhslide::test;
 namespace ff = seventhslide::freeform;
 namespace sc = seventhslide::scene;
 
@@ -964,7 +954,6 @@ TEST_CASE("bench: window thread load", "[.bench]")
     // Sync: a file of 1,000 deletes arriving where 5,000 records are changed
     // and not sent yet.
     {
-        using seventhslide::test::MemberLibrary;
         const std::string library(32, 'e');
         MemberLibrary church("church", library);
         church.db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) "

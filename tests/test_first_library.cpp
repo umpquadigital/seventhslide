@@ -20,10 +20,7 @@
 #include <vector>
 
 using seventhslide::app::SessionFacade;
-using seventhslide::test::files_in;
-using seventhslide::test::TempDir;
-using seventhslide::test::output_id;
-using seventhslide::test::output_names;
+using namespace seventhslide::test;
 
 namespace fs = std::filesystem;
 namespace model = seventhslide::model;

@@ -32,30 +32,7 @@
 
 namespace {
 
-using seventhslide::test::activate;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::in_view;
-using seventhslide::test::is_qml_type;
-using seventhslide::test::item;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::need;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::point_in;
-using seventhslide::test::program_well;
-using seventhslide::test::QmlScene;
-using seventhslide::test::row_of;
-using seventhslide::test::text_input_in;
-using seventhslide::test::type_text;
-using seventhslide::test::visible_items_of;
-using seventhslide::test::visible_named;
-using seventhslide::test::visible_qml_items_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::works_its_menu;
+using namespace seventhslide::test;
 
 /// The window ``qml`` makes, shown and active. QtQuick and the app's own types
 /// (as Ui) are imported for it.

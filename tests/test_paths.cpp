@@ -16,10 +16,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-using seventhslide::platform::PathEnvironment;
-using seventhslide::platform::Paths;
-using seventhslide::platform::k_app_name;
-using seventhslide::platform::k_data_dir_env;
+using namespace seventhslide::platform;
 
 namespace {
 

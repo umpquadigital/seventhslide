@@ -19,20 +19,7 @@
 #include <vector>
 
 using seventhslide::freeform::ObjectType;
-using seventhslide::theme::Element;
-using seventhslide::theme::ElementBinding;
-using seventhslide::theme::ElementContext;
-using seventhslide::theme::ElementSet;
-using seventhslide::theme::ElementVisibility;
-using seventhslide::theme::read_theme_behavior;
-using seventhslide::theme::SlideRule;
-using seventhslide::theme::resolve_styles;
-using seventhslide::theme::default_elements;
-using seventhslide::theme::make_element;
-using seventhslide::theme::rule_covers_slide;
-using seventhslide::theme::value_pool;
-using seventhslide::theme::visible_elements;
-using seventhslide::theme::when_song_shows_copyright;
+using namespace seventhslide::theme;
 using seventhslide::layout::song_template_vars;
 
 namespace {
@@ -332,7 +319,6 @@ TEST_CASE("each content type has its own transition", "[theme][transitions][cont
 
 TEST_CASE("A theme holds what a live source shows once its signal is lost", "[theme][json]")
 {
-    using seventhslide::theme::LiveSignalLoss;
     // Held unless the theme says otherwise.
     CHECK(read_theme_behavior(nlohmann::json::object()).live_signal_loss == LiveSignalLoss::Hold);
     CHECK(read_theme_behavior({{"live_signal_loss", "clear"}}).live_signal_loss
@@ -345,8 +331,6 @@ TEST_CASE("A theme holds what a live source shows once its signal is lost", "[th
 
 TEST_CASE("A theme's slides break to fit, by count or as another output's", "[theme][json][slide_breaks]")
 {
-    using seventhslide::theme::set_slide_breaks;
-    using seventhslide::theme::SlideBreaks;
     nlohmann::json style = nlohmann::json::object();
     CHECK(read_theme_behavior(style).slide_breaks() == SlideBreaks::Fit);
     set_slide_breaks(style, SlideBreaks::Fixed);
@@ -371,7 +355,6 @@ TEST_CASE("A theme's slides break to fit, by count or as another output's", "[th
 
 TEST_CASE("A Lyrics box shows the chords played, unless set to capo shapes", "[theme][elements][json]")
 {
-    using seventhslide::theme::ChordShapes;
     auto body = make_element(ObjectType::Text, ElementBinding::Lyrics, "te1", {1920, 1080});
     REQUIRE(body.body.chord_shapes == ChordShapes::Sounding);
     // Written only when it is not the default, so older themes read the same.
@@ -438,10 +421,6 @@ TEST_CASE("Every theme enumerator reads back from its name", "[theme][elements]"
 }
 
 namespace {
-
-using seventhslide::theme::BodyField;
-using seventhslide::theme::BodyFieldKind;
-using seventhslide::theme::BodyOptions;
 
 /// A value other than its default for each designer property of ``row``.
 [[nodiscard]] nlohmann::json body_sample(const BodyField& row)
@@ -519,12 +498,6 @@ TEST_CASE("Each theme body option is one row with its own name", "[theme][elemen
 
 TEST_CASE("Every theme body option keeps its value through every path", "[theme][elements][body]")
 {
-    using seventhslide::theme::element_property_ranges;
-    using seventhslide::theme::element_property_values;
-    using seventhslide::theme::k_elements_key;
-    using seventhslide::theme::resize_element;
-    using seventhslide::theme::resize_elements;
-    using seventhslide::theme::set_element_property;
     constexpr seventhslide::geom::CanvasSize small{1920, 1080};
     constexpr seventhslide::geom::CanvasSize big{3840, 2160};
 

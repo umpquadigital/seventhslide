@@ -8,19 +8,7 @@
 
 #include <chrono>
 
-using seventhslide::render::BmdDisplayModeInfo;
-using seventhslide::render::BmdDriverState;
-using seventhslide::render::bmd_api_version_text;
-using seventhslide::render::bmd_driver_state;
-using seventhslide::render::bmd_driver_supported;
-using seventhslide::render::bmd_list_devices;
-using seventhslide::render::bmd_missing_message;
-using seventhslide::render::bmd_no_device_message;
-using seventhslide::render::bmd_runtime_available;
-using seventhslide::render::bmd_runtime_refresh;
-using seventhslide::render::bmd_runtime_state;
-using seventhslide::render::bmd_unavailable_message;
-using seventhslide::render::bmd_runtime_version;
+using namespace seventhslide::render;
 using namespace std::chrono_literals;
 
 // These pass with no driver, with a driver but no card, and with a card.

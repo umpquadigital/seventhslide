@@ -4,10 +4,7 @@
 
 #include <vector>
 
-using seventhslide::model::songbook_label;
-using seventhslide::model::SongbookEntry;
-using seventhslide::model::songbooks_from_json;
-using seventhslide::model::songbooks_to_json;
+using namespace seventhslide::model;
 
 TEST_CASE("Songbooks round-trip through their one stored shape", "[model][songbook]")
 {

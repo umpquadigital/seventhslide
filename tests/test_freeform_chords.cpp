@@ -29,12 +29,7 @@ using seventhslide::freeform::CueFlow;
 using seventhslide::freeform::Document;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::layout::ChordMark;
-using seventhslide::test::compiled_box;
-using seventhslide::test::editor_of;
-using seventhslide::test::linked_box;
-using seventhslide::test::linked_doc;
-using seventhslide::test::painted_lines;
-using seventhslide::test::plain_lines;
+using namespace seventhslide::test;
 
 namespace {
 

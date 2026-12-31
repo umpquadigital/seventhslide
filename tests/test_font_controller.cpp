@@ -38,11 +38,7 @@ using seventhslide::app::FontStore;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::FontRepository;
 using seventhslide::layout::FontStyle;
-using seventhslide::test::files_in;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::map_with;
-using seventhslide::test::values_of;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

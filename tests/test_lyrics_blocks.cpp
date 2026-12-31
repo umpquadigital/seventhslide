@@ -7,19 +7,7 @@
 #include <vector>
 
 using seventhslide::model::k_forced_split;
-using seventhslide::parse::base_verse_code;
-using seventhslide::parse::has_verse_order;
-using seventhslide::parse::is_verse_header;
-using seventhslide::parse::is_theme_code;
-using seventhslide::parse::is_title_code;
-using seventhslide::parse::join_labelled_verses;
-using seventhslide::parse::label_to_code;
-using seventhslide::parse::labelled_verses;
-using seventhslide::parse::LabelledVerse;
-using seventhslide::parse::parse_verses;
-using seventhslide::parse::same_verse_sections;
-using seventhslide::parse::validate_no_blank_lines_in_verse;
-using seventhslide::parse::validate_verse_order;
+using namespace seventhslide::parse;
 namespace parse = seventhslide::parse;
 
 TEST_CASE("label_to_code maps OpenLyrics labels", "[parse][lyrics]")
@@ -36,10 +24,6 @@ TEST_CASE("label_to_code maps OpenLyrics labels", "[parse][lyrics]")
 
 TEST_CASE("verse label/code round-trip for editor types", "[parse][lyrics]")
 {
-    using seventhslide::parse::canonicalize_verse_type;
-    using seventhslide::parse::verse_code_from_label;
-    using seventhslide::parse::verse_label_from_code;
-
     REQUIRE(canonicalize_verse_type("verse") == "Verse");
     REQUIRE(canonicalize_verse_type("Pre-Chorus") == "Pre-Chorus");
     REQUIRE(canonicalize_verse_type("None").empty());
@@ -361,7 +345,6 @@ TEST_CASE("A typed verse order splits into upper-cased codes", "[parse][lyrics][
 
 TEST_CASE("number_titles numbers titles by their place", "[parse][lyrics][title]")
 {
-    using seventhslide::parse::number_titles;
     CHECK(number_titles("t1 v1 t1 c1 t1") == "t1 v1 t2 c1 t3");
     // Whatever their numbers were, in the case they were typed in.
     CHECK(number_titles(" T7  V1\tT2 ") == "T1 V1 T2");

@@ -20,15 +20,8 @@ using namespace seventhslide::test::rundown_adds;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 
-using seventhslide::db::FreeformRepository;
-using seventhslide::db::Database;
-using seventhslide::db::MediaKind;
-using seventhslide::db::MediaRepository;
-using seventhslide::db::ServiceRepository;
-using seventhslide::test::memory_library;
-using seventhslide::test::MediaFacade;
-using seventhslide::test::rundown_row;
-using seventhslide::test::write_file;
+using namespace seventhslide::db;
+using namespace seventhslide::test;
 
 namespace {
 

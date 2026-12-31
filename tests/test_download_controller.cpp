@@ -34,10 +34,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 namespace fs = std::filesystem;
 using seventhslide::app::DownloadController;
 using seventhslide::db::MediaKind;
-using seventhslide::test::any_staging;
-using seventhslide::test::k_tool_wait_ms;
-using seventhslide::test::values_of;
-using seventhslide::test::wait_for_reply;
+using namespace seventhslide::test;
 
 namespace {
 

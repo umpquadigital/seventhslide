@@ -13,10 +13,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::fonts::FontIndex;
-using seventhslide::fonts::FontRegistry;
-using seventhslide::fonts::FontSource;
-using seventhslide::fonts::index_match;
+using namespace seventhslide::fonts;
 
 namespace {
 

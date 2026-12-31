@@ -28,10 +28,7 @@
 using seventhslide::app::SessionFacade;
 using seventhslide::app::SyncController;
 using seventhslide::machine::Machine;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::call;
-using seventhslide::test::need;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 using namespace seventhslide::test::signage_machine;
 
 namespace {

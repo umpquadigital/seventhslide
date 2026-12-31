@@ -13,17 +13,7 @@
 #include <string>
 #include <string_view>
 
-using seventhslide::test::activate;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::item;
-using seventhslide::test::need;
-using seventhslide::test::text_input_in;
-using seventhslide::test::type_over;
-using seventhslide::test::type_text;
-using seventhslide::test::visible_qml_items_of;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

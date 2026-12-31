@@ -18,17 +18,7 @@
 
 namespace {
 
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::item;
-using seventhslide::test::need;
-using seventhslide::test::point_in;
-using seventhslide::test::QmlScene;
-using seventhslide::test::row_of;
-using seventhslide::test::type_text;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::visible_items_of;
+using namespace seventhslide::test;
 
 /// The window ``qml`` makes, on screen. QtQuick and the app's own types (as Ui)
 /// are imported for it.

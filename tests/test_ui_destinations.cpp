@@ -36,28 +36,7 @@
 #include <source_location>
 #include <string>
 
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::activate;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::control_on_row;
-using seventhslide::test::is_qml_type;
-using seventhslide::test::laid_out;
-using seventhslide::test::need;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::open_on_first_display;
-using seventhslide::test::output_id;
-using seventhslide::test::qml_object;
-using seventhslide::test::scrolled_to;
-using seventhslide::test::type_text;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_button_under;
-using seventhslide::test::visible_qml_items_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::works_its_menu;
+using namespace seventhslide::test;
 
 namespace {
 

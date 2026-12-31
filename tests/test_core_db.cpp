@@ -26,11 +26,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::db::ConfigRepository;
-using seventhslide::db::Database;
-using seventhslide::db::ServiceRepository;
-using seventhslide::db::SongRepository;
-using seventhslide::db::service_at_from_text;
+using namespace seventhslide::db;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::PlayAction;
 using seventhslide::model::TimerAction;
@@ -359,8 +355,6 @@ TEST_CASE("A service's first items are the first in its order of the kinds asked
 
 TEST_CASE("Rows removed together leave what removing one after another does", "[db][core][services]")
 {
-    using seventhslide::db::marked_records;
-    using seventhslide::db::Transaction;
     Database db = memory_library();
     ServiceRepository services(db);
     const auto sid = services.create_service("Sunday");
@@ -486,8 +480,6 @@ TEST_CASE("A service's copy has all it holds, its actions playing its own rows",
 TEST_CASE("query helpers bind in order and name the statement that failed", "[db]")
 {
     using Catch::Matchers::StartsWith;
-    using seventhslide::db::exec;
-    using seventhslide::db::prepare;
     Database db = memory_library();
 
     exec(db, QStringLiteral("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b INTEGER NOT NULL)"),

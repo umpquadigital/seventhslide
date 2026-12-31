@@ -5,17 +5,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::model::Author;
-using seventhslide::model::AuthorRole;
-using seventhslide::model::author_roles_from_type_string;
-using seventhslide::model::authors_from_json;
-using seventhslide::model::authors_to_json;
-using seventhslide::model::join_author_names;
-using seventhslide::model::k_author_role_arrangement;
-using seventhslide::model::k_author_role_music;
-using seventhslide::model::k_author_role_other;
-using seventhslide::model::k_author_role_translation;
-using seventhslide::model::k_author_role_words;
+using namespace seventhslide::model;
 
 namespace {
 

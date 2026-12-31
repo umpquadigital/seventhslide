@@ -32,15 +32,7 @@
 
 using nlohmann::json;
 using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::model::Action;
-using seventhslide::model::ClearAction;
-using seventhslide::model::MediaAction;
-using seventhslide::model::MediaWork;
-using seventhslide::model::MixerAction;
-using seventhslide::model::OutputConfig;
-using seventhslide::model::PlayAction;
-using seventhslide::model::Section;
-using seventhslide::model::ServiceItem;
+using namespace seventhslide::model;
 using seventhslide::session::AdvanceClock;
 using seventhslide::session::IStepTimer;
 using seventhslide::session::SectionPlay;
@@ -431,8 +423,6 @@ TEST_CASE("A divider's actions run once, as its section begins, before its first
 
 TEST_CASE("A section's freezes hold what showed before its item", "[session][section][actions]")
 {
-    using seventhslide::model::Display;
-    using seventhslide::model::DisplayAction;
     using Of = DisplayAction::Of;
     Show show;
     const DisplayAction all{.what = Display::Freeze};
@@ -464,8 +454,6 @@ TEST_CASE("A section's freezes hold what showed before its item", "[session][sec
 TEST_CASE("The actions that change settings go to the hook in one call, before anything lands",
           "[session][section][actions][preview]")
 {
-    using seventhslide::model::Display;
-    using seventhslide::model::DisplayAction;
     using Of = MixerAction::Of;
     using Work = MixerAction::Work;
     Show show;
@@ -534,8 +522,6 @@ TEST_CASE("A mixer action with no strip to work is passed over", "[session][sect
 
 TEST_CASE("A divider asks for a timer once, and its item each time round", "[session][section][actions][timers]")
 {
-    using seventhslide::model::TimerAction;
-    using seventhslide::model::TimerWork;
     using Asked = std::vector<TimerAction>;
     Show show;
     seventhslide::session::TimerBoard board;
@@ -730,8 +716,6 @@ TEST_CASE("An item cannot work the media on its own stack", "[session][section][
 
 TEST_CASE("An item's output action names an output and a stack there are", "[session][section][actions]")
 {
-    using seventhslide::model::OutputAction;
-    using seventhslide::model::OutputWork;
     Show show;
     const auto output = show.session.outputs().front().id;
     // Its own stack too: another output may show it.
@@ -827,7 +811,6 @@ TEST_CASE("A section stops when its stack's auto-advance is set by anyone else",
 
 TEST_CASE("A divider keeps how its section plays, within its limits", "[model][section]")
 {
-    using seventhslide::model::section_of;
     auto row = divider(1);
     CHECK(section_of(row) == Section{});
     // The defaults are not written.
@@ -969,8 +952,6 @@ TEST_CASE("A section plays live past a stack's Preview", "[session][section][pre
 
 namespace {
 
-using seventhslide::model::MessageAction;
-
 /// Not run by an item.
 Action header_only(Action action)
 {
@@ -993,7 +974,6 @@ std::string says(Show& show, int row)
 
 TEST_CASE("A section's header leaves what is live, and runs its actions", "[session][section][actions]")
 {
-    using seventhslide::model::DisplayAction;
     Show show;
     show.open({song(1, 1),
                with(divider(2), {PlayAction{4}, ClearAction{show.lobby},
@@ -1131,8 +1111,6 @@ TEST_CASE("Actions for the header alone do not run as an item starts the section
 
 TEST_CASE("A section started by an item runs its actions before the item's", "[session][section][actions]")
 {
-    using seventhslide::model::Display;
-    using seventhslide::model::DisplayAction;
     using Of = DisplayAction::Of;
     Show show;
     show.open({picture(1), with(divider(2), {MessageAction{"Section"}, ClearAction{show.main}, PlayAction{5},

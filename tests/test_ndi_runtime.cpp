@@ -10,12 +10,7 @@
 
 #include <filesystem>
 
-using seventhslide::render::ndi_api;
-using seventhslide::render::ndi_missing_message;
-using seventhslide::render::ndi_runtime_available;
-using seventhslide::render::ndi_runtime_candidates;
-using seventhslide::render::ndi_runtime_refresh;
-using seventhslide::render::ndi_runtime_version;
+using namespace seventhslide::render;
 
 // These must all pass on a machine with no NDI runtime installed - that is the
 // normal case for CI and for most build machines.
@@ -85,9 +80,6 @@ TEST_CASE("NDI fourcc packing matches the wire order", "[render][ndi]")
 TEST_CASE("An NDI transport switches every other way of sending off and keeps the operator's settings",
           "[render][ndi]")
 {
-    using seventhslide::render::NdiTransport;
-    using seventhslide::render::ndi_config_sending_over;
-
     const auto parse = [](const QByteArray& json) {
         return QJsonDocument::fromJson(json).object();
     };

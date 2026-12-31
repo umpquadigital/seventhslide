@@ -41,12 +41,7 @@ using seventhslide::app::FileArrival;
 using seventhslide::app::finish_preview;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::model::OutputWork;
-using seventhslide::test::cell;
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::linked_doc;
-using seventhslide::test::load_json;
-using seventhslide::test::role_values;
-using seventhslide::test::row_with;
+using namespace seventhslide::test;
 
 namespace {
 

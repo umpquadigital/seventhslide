@@ -20,18 +20,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::test::after_sync;
-using seventhslide::test::bring_back;
-using seventhslide::test::call;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::insert_song;
-using seventhslide::test::k_returned_by;
-using seventhslide::test::need;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::new_freeform;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::take_records;
+using namespace seventhslide::test;
 
 namespace {
 

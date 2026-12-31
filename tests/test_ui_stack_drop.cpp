@@ -34,22 +34,8 @@
 
 using seventhslide::app::SessionFacade;
 using seventhslide::session::StackSide;
-using seventhslide::test::browser_of;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::drag;
-using seventhslide::test::drag_with;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::list_view_of;
-using seventhslide::test::need;
-using seventhslide::test::new_stack;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::role_values;
-using seventhslide::test::row_of;
-using seventhslide::test::rundown_row;
+using namespace seventhslide::test;
 using seventhslide::test::rundown_adds::payload_of;
-using seventhslide::test::visible_qml_items_of;
-using seventhslide::test::visible_text_under;
 using namespace seventhslide::test::ui;
 
 namespace {

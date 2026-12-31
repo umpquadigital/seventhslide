@@ -31,10 +31,7 @@
 #include <utility>
 
 using seventhslide::render::BackgroundImageCache;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
-using seventhslide::test::wait_until;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 using namespace std::chrono_literals;
 
 namespace {

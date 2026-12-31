@@ -17,13 +17,7 @@
 
 using seventhslide::model::Song;
 using seventhslide::model::BiblePassage;
-using seventhslide::scene::bible_ref_token_values;
-using seventhslide::scene::format_wall_clock_hms;
-using seventhslide::scene::indicator_items;
-using seventhslide::scene::indicator_line;
-using seventhslide::scene::IndicatorItem;
-using seventhslide::scene::SceneExtras;
-using seventhslide::scene::section_at_line;
+using namespace seventhslide::scene;
 using seventhslide::test::song_extras;
 using seventhslide::theme::ElementContext;
 
@@ -218,8 +212,6 @@ TEST_CASE("An indicator shows the sections it is set to", "[scene][indicator]")
 
 TEST_CASE("The next section on a slide shown whole is after all it shows", "[scene][indicator]")
 {
-    using seventhslide::scene::section_on_slide;
-    using seventhslide::scene::SectionCursor;
     const std::vector<std::string> codes{"v1", "v2", "v3"};
     const std::vector<int> sections{0, 1, 2};
     const std::vector<int> map{0, 0, 1};

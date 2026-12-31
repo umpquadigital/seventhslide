@@ -31,10 +31,7 @@
 #include <vector>
 
 using seventhslide::fonts::FontRegistry;
-using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::FontStyle;
-using seventhslide::layout::QtTextMeasurer;
-using seventhslide::layout::css_line_height_px;
+using namespace seventhslide::layout;
 
 TEST_CASE("css_line_height_px is ceil(size * factor)", "[layout][metrics]")
 {
@@ -237,7 +234,6 @@ TEST_CASE("A library's font file larger than any font is not read", "[layout][fo
 TEST_CASE("Fonts load on several threads while another removes some", "[layout][fonts]")
 {
     seventhslide::test::ensure_qt_application();
-    using seventhslide::layout::QtFontFaces;
     const seventhslide::fonts::FontMatch font{
         .path = seventhslide::test::fixture_font("SSFixturePlain-Regular.ttf")};
     std::array<std::vector<int>, 3> kept;

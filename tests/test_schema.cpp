@@ -23,11 +23,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::db::Database;
-using seventhslide::db::ensure_schema;
-using seventhslide::db::is_uid;
-using seventhslide::db::k_schema_version;
-using seventhslide::db::schema_version;
+using namespace seventhslide::db;
 using seventhslide::test::memory_library;
 using seventhslide::test::read_file;
 using seventhslide::test::write_file;

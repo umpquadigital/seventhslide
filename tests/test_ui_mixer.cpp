@@ -21,20 +21,7 @@
 
 using seventhslide::app::AudioMeterItem;
 using seventhslide::app::MixerController;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::dock_panel;
-using seventhslide::test::drag;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::new_stack;
-using seventhslide::test::row_of;
-using seventhslide::test::visible_items_of;
-using seventhslide::test::visible_qml_items_of;
+using namespace seventhslide::test;
 
 namespace {
 

@@ -30,13 +30,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::FontStyle;
-using seventhslide::layout::StyledWords;
-using seventhslide::layout::OverlayBox;
-using seventhslide::layout::OverlayLayout;
-using seventhslide::layout::bind_run_measurer;
-using seventhslide::layout::lay_out_overlay;
+using namespace seventhslide::layout;
 using seventhslide::model::parse_inline_markup;
 using seventhslide::scene::SceneTextBoxStyle;
 using seventhslide::scene::SceneTextLine;
@@ -926,8 +920,6 @@ TEST_CASE("Words that scroll cross their box and come round again", "[layout][ov
 {
     using seventhslide::canvas::ScrollDirection;
     using seventhslide::canvas::ScrollStart;
-    using seventhslide::layout::scroll_offsets;
-    using seventhslide::layout::scroll_over;
     using Offsets = std::vector<double>;
 
     ApproxTextMeasurer measurer;

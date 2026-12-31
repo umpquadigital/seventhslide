@@ -12,13 +12,7 @@
 
 #include <utility>
 
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::item;
-using seventhslide::test::need;
-using seventhslide::test::text_input_in;
-using seventhslide::test::type_text;
-using seventhslide::test::visible_text_under;
+using namespace seventhslide::test;
 
 namespace {
 

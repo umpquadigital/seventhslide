@@ -31,16 +31,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::test::browser_of;
-using seventhslide::test::call;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::point_in;
-using seventhslide::test::row_of;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::made_row;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
+using namespace seventhslide::test;
 using namespace seventhslide::test::ui;
 
 namespace {

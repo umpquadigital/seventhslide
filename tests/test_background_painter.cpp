@@ -20,27 +20,13 @@
 
 #include <filesystem>
 
-using seventhslide::render::BackgroundImageCache;
-using seventhslide::render::PaintContext;
-using seventhslide::render::background_hides_stacks;
-using seventhslide::render::SourceFrames;
+using namespace seventhslide::render;
 using seventhslide::scene::background_video_key;
-using seventhslide::render::fit_canvas;
-using seventhslide::render::object_fit;
-using seventhslide::render::paint_background;
-using seventhslide::render::read_scaled;
-using seventhslide::render::render_scene_frame_image;
-using seventhslide::render::resolve_static_asset;
-using seventhslide::render::safe_static_url;
 using seventhslide::scene::SceneBackground;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 
-using seventhslide::test::nearly_rgb;
-using seventhslide::test::plain_frame;
-using seventhslide::test::save_picture;
-using seventhslide::test::solid_image;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -211,10 +197,6 @@ TEST_CASE("resolve_static_asset finds a picture in the folder and refuses a path
 
 TEST_CASE("transparency checkerboard alternates and composites", "[render]")
 {
-    using seventhslide::render::composite_on_transparency_checkerboard;
-    using seventhslide::render::paint_transparency_checkerboard;
-    using seventhslide::render::transparency_checkerboard_cell_px;
-
     REQUIRE(transparency_checkerboard_cell_px(160, 90) == 8);
     REQUIRE(transparency_checkerboard_cell_px(1920, 1080) == 24);
 

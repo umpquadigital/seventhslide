@@ -23,10 +23,7 @@
 #include <algorithm>
 #include <string>
 
-using seventhslide::app::OpenLibrary;
-using seventhslide::app::OutputSettingsController;
-using seventhslide::app::StackController;
-using seventhslide::app::ThemeController;
+using namespace seventhslide::app;
 using seventhslide::model::StackDef;
 using seventhslide::test::MemoryShowSetup;
 

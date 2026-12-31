@@ -15,12 +15,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::freeform::Document;
-using seventhslide::freeform::Slide;
-using seventhslide::freeform::SlideBackgroundKind;
-using seventhslide::freeform::duplicate_slide;
-using seventhslide::freeform::find_deck;
-using seventhslide::freeform::normalize;
+using namespace seventhslide::freeform;
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
 using seventhslide::test::editor_of;

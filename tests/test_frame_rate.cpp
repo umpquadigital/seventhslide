@@ -29,21 +29,9 @@
 #include <string>
 
 using namespace std::chrono_literals;
-using seventhslide::render::BeatTimer;
-using seventhslide::render::frame_period;
-using seventhslide::render::is_frame_rate;
-using seventhslide::render::k_frame_rates;
-using seventhslide::render::OutputWindowHost;
-using seventhslide::render::PresenterSeat;
-using seventhslide::render::PresenterView;
-using seventhslide::render::ScenePresenter;
-using seventhslide::render::source_period_for;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneMode;
-using seventhslide::test::destination_record;
-using seventhslide::test::RecordingSink;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

@@ -32,11 +32,8 @@ using seventhslide::model::ServiceItem;
 using seventhslide::model::SignageEntry;
 using seventhslide::session::AdvanceClock;
 using seventhslide::session::Session;
-using seventhslide::signage::EntryProblem;
-using seventhslide::signage::EntryTiming;
-using seventhslide::signage::Instant;
+using namespace seventhslide::signage;
 using seventhslide::session::IStepTimer;
-using seventhslide::signage::Runner;
 
 namespace {
 

@@ -20,13 +20,7 @@
 #include <string_view>
 #include <vector>
 
-using seventhslide::layout::ChordItemKind;
-using seventhslide::layout::ChordLine;
-using seventhslide::layout::has_chords;
-using seventhslide::layout::parse_chord_line;
-using seventhslide::layout::lyric_without_chords;
-using seventhslide::layout::strip_chords;
-using seventhslide::layout::transpose_lyrics;
+using namespace seventhslide::layout;
 using seventhslide::music::Spelling;
 using seventhslide::music::Transposition;
 
@@ -99,10 +93,6 @@ TEST_CASE("chord cells take every inline style and show no tags", "[layout][chor
 
 TEST_CASE("chord marks come out of markup and go back in", "[layout][chords]")
 {
-    using seventhslide::layout::ChordMark;
-    using seventhslide::layout::put_chord_marks;
-    using seventhslide::layout::take_chord_marks;
-
     SECTION("plain text")
     {
         const auto taken = take_chord_marks("Hal[C]le[D]lu[G]");
@@ -144,7 +134,6 @@ TEST_CASE("chord marks come out of markup and go back in", "[layout][chords]")
 TEST_CASE("lyric_with_chords trims and collapses like lyric_without_chords",
           "[layout][chords]")
 {
-    using seventhslide::layout::lyric_with_chords;
     for (const char* raw : {"  [G] Amazing   [C]grace  ", "love[E/G#] for [A2] us,",
                             "I can[E]not give an a[Bsus]nswer.[E]", "[G] [D] [Em7]",
                             "<b>Bold</b>  [G]word", "no chords  here "}) {
@@ -159,8 +148,6 @@ TEST_CASE("lyric_with_chords trims and collapses like lyric_without_chords",
 
 TEST_CASE("wrap_chord_items wraps whole words with their chords", "[layout][chords]")
 {
-    using seventhslide::layout::WrapRun;
-    using seventhslide::layout::wrap_chord_items;
     // 40 px lyric characters are 20 px wide, 30 px (75%) chords' 15 px.
     seventhslide::layout::ApproxTextMeasurer measurer;
     seventhslide::layout::FontStyle lyric;
@@ -219,7 +206,6 @@ TEST_CASE("wrap_chord_items wraps whole words with their chords", "[layout][chor
 
 TEST_CASE("chord_items_lyric reads a row's words back", "[layout][chords]")
 {
-    using seventhslide::layout::chord_items_lyric;
     const auto line = parse_chord_line("<b>[G]Amazing [D]grace</b> how [C]swe[G]et");
     const auto lyric = chord_items_lyric(line.items);
     CHECK(seventhslide::model::plain_text(lyric) == "Amazing grace how sweet");
@@ -262,7 +248,6 @@ TEST_CASE("wrap_chord_line cuts a syllable wider than the box", "[layout][chords
 
 TEST_CASE("chord markers are read and moved, and other brackets left alone", "[layout][chords]")
 {
-    using seventhslide::layout::chords_in;
     const auto in_g = seventhslide::music::parse_key("G");
 
     const auto chords = chords_in("---[Verse:1]---\n[G]Amazing [D/F#]grace [break] [N.C.]x [---]\n[Em");
@@ -281,7 +266,6 @@ TEST_CASE("chord markers are read and moved, and other brackets left alone", "[l
 TEST_CASE("A change of key is moved, and the chords after it are moved from it",
           "[layout][chords]")
 {
-    using seventhslide::layout::without_key_changes;
     using seventhslide::music::key_change_named;
     using seventhslide::music::parse_key;
 

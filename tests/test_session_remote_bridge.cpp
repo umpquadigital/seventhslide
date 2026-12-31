@@ -77,17 +77,9 @@
 #include <vector>
 
 using namespace seventhslide::test::rundown_adds;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::MediaFacade;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::cell;
-using seventhslide::test::insert_song;
-using seventhslide::test::new_stack;
+using namespace seventhslide::test;
 
-using seventhslide::app::SessionFacade;
-using seventhslide::app::ShowConsole;
-using seventhslide::app::SessionRemoteBridge;
+using namespace seventhslide::app;
 using seventhslide::canvas::ObjectType;
 using seventhslide::model::OutputConfig;
 using seventhslide::remote::Command;
@@ -95,14 +87,7 @@ using seventhslide::remote::CommandResult;
 using seventhslide::remote::ErrorCode;
 using seventhslide::remote::Section;
 using seventhslide::model::Song;
-using seventhslide::test::demo_song;
-using seventhslide::test::make_output;
-using seventhslide::test::output_id;
-using seventhslide::test::placed;
-using seventhslide::test::record_uid;
-using seventhslide::test::save_page;
 namespace protocol = seventhslide::remote::protocol;
-using seventhslide::app::refusal;
 
 namespace {
 

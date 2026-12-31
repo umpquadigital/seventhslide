@@ -12,11 +12,7 @@
 #include <numbers>
 #include <vector>
 
-using seventhslide::audio::k_block_frames;
-using seventhslide::audio::k_channels;
-using seventhslide::audio::k_sample_rate;
-using seventhslide::audio::StreamMix;
-using seventhslide::audio::StreamSource;
+using namespace seventhslide::audio;
 
 namespace {
 

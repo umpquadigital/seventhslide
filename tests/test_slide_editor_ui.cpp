@@ -56,20 +56,7 @@
 
 using Catch::Matchers::WithinAbs;
 namespace canvas = seventhslide::canvas;
-using seventhslide::test::accessible_name;
-using seventhslide::test::activate;
-using seventhslide::test::call;
-using seventhslide::test::first_output_id;
-using seventhslide::test::insert_song;
-using seventhslide::test::is_qml_type;
-using seventhslide::test::made_row;
-using seventhslide::test::map_with;
-using seventhslide::test::need;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::newest_freeform;
-using seventhslide::test::qml_object;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_qml_items_of;
+using namespace seventhslide::test;
 
 namespace {
 

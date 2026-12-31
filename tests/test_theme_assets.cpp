@@ -21,17 +21,9 @@
 #include <optional>
 #include <string>
 
-using seventhslide::app::OutputSettingsController;
-using seventhslide::app::SessionFacade;
-using seventhslide::app::ThemeController;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::files_in;
-using seventhslide::test::first_output_id;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::url_of;
-using seventhslide::test::write_filler_file;
+using namespace seventhslide::app;
+using namespace seventhslide::test;
 namespace fs = std::filesystem;
-using seventhslide::app::refusal;
 
 namespace {
 
@@ -243,7 +235,6 @@ TEST_CASE_METHOD(ThemeAssets, "A theme waits for a background it would share tha
     const auto aside = dir.path / "aside.png";
     fs::rename(file, aside);
     const auto path = "theme_backgrounds/" + file.filename().string();
-    using seventhslide::app::FileArrival;
     facade.media()->set_arrivals({{path, {FileArrival::State::Downloading, 10, 1024}}});
     const auto count = [&] { return themes.list(output, k_bg).size(); };
     const auto before = count();

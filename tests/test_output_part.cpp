@@ -21,14 +21,7 @@
 
 using seventhslide::app::output_part_from;
 using seventhslide::app::output_part_row;
-using seventhslide::render::CanvasRegion;
-using seventhslide::render::DestinationRegistry;
-using seventhslide::render::EdgeBlend;
-using seventhslide::render::GridPart;
-using seventhslide::render::OutputPart;
-using seventhslide::render::OutputView;
-using seventhslide::render::PartShown;
-using seventhslide::render::region_pixels;
+using namespace seventhslide::render;
 
 namespace {
 

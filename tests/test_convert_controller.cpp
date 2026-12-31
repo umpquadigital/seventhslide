@@ -39,14 +39,7 @@ namespace fs = std::filesystem;
 using seventhslide::app::ConvertController;
 using seventhslide::app::ConvertText;
 using seventhslide::db::MediaKind;
-using seventhslide::test::answer_encoders;
-using seventhslide::test::any_staging;
-using seventhslide::test::encoder_listing;
-using seventhslide::test::need_fake_tool;
-using seventhslide::test::read_file;
-using seventhslide::test::wait_for_import;
-using seventhslide::test::wait_for_reply;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 
 namespace {
 

@@ -9,10 +9,7 @@
 #include <vector>
 
 using nlohmann::json;
-using seventhslide::theme::canonical_theme_chip_id;
-using seventhslide::theme::k_inherit_above;
-using seventhslide::theme::SongThemeMap;
-using seventhslide::theme::theme_runs;
+using namespace seventhslide::theme;
 
 namespace {
 
@@ -158,8 +155,6 @@ TEST_CASE("A song theme map plays as it is stored", "[theme][song_pack]")
 
 TEST_CASE("The song editor's arrangements pack to what a song stores", "[theme][song_theme_pack]")
 {
-    using seventhslide::theme::k_default_arrangement_name;
-    using seventhslide::theme::pack_song_theme_map;
     const nlohmann::json chips = {{"th1", {{"out1", {{"song", {{"theme", " t1 "}}}}}}}, {"V1", {{"x", 1}}}};
     const auto one = [&](std::string name, std::string order) {
         return nlohmann::json::array({{{"id", "a1"}, {"name", name}, {"order", order}, {"chips", chips}}});

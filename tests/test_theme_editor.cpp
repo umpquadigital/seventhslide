@@ -19,11 +19,7 @@ using Catch::Approx;
 using seventhslide::freeform::ObjectType;
 using seventhslide::geom::k_reference_canvas;
 using seventhslide::test::load_design;
-using seventhslide::theme::Editor;
-using seventhslide::theme::ElementBinding;
-using seventhslide::theme::ElementContext;
-using seventhslide::theme::ElementSet;
-using seventhslide::theme::default_elements;
+using namespace seventhslide::theme;
 
 namespace {
 
@@ -345,9 +341,6 @@ TEST_CASE("theme editor: a theme-wide edit inside a gesture joins its undo step"
 
 TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
 {
-    using seventhslide::theme::binding_fits_context;
-    using seventhslide::theme::binding_is_exclusive;
-
     REQUIRE(binding_is_exclusive(ElementBinding::Lyrics));
     REQUIRE(binding_is_exclusive(ElementBinding::VideoArea));
     REQUIRE_FALSE(binding_is_exclusive(ElementBinding::Indicator));
@@ -370,9 +363,6 @@ TEST_CASE("binding helpers match the insert menu", "[theme][elements][binding]")
 // The slide editor offers a control only where it changes what paints.
 TEST_CASE("An object is offered the controls that change how it paints", "[theme][elements][binding]")
 {
-    using seventhslide::theme::object_controls;
-    using seventhslide::theme::ObjectControls;
-
     const auto text = object_controls(ObjectType::Text, ElementBinding::Static);
     CHECK(text == ObjectControls{.runs = true, .weight = true, .font = true, .color = true,
                                  .align = true, .fit_type = true, .effects = true, .fill = true,

@@ -12,16 +12,7 @@
 
 #include <vector>
 
-using seventhslide::render::adopt_identity_keys;
-using seventhslide::render::Destination;
-using seventhslide::render::DestinationKind;
-using seventhslide::render::follow_key_moves;
-using seventhslide::render::identity_key;
-using seventhslide::render::key_bounds;
-using seventhslide::render::key_identity;
-using seventhslide::render::match_screen_index;
-using seventhslide::render::same_monitor;
-using seventhslide::render::ScreenFacts;
+using namespace seventhslide::render;
 
 namespace {
 

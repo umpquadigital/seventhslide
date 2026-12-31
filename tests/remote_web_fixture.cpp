@@ -40,11 +40,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::add_text;
-using seventhslide::test::insert_song;
-using seventhslide::test::new_freeform;
-using seventhslide::test::new_stack;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -142,7 +138,6 @@ nlohmann::json build(const fs::path& data_dir, int port, int extra_songs)
     REQUIRE(observer);
 
     // Records are named by uid on the wire.
-    using seventhslide::test::record_uid;
     return {
         {"pin", k_pin},
         {"observerToken", observer->secret},

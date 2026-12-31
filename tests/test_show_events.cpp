@@ -27,26 +27,14 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::app::OutputKeys;
-using seventhslide::app::SessionRemoteBridge;
-using seventhslide::app::ShowEvent;
-using seventhslide::app::ShowEventFeed;
-using seventhslide::app::ShowKeys;
-using seventhslide::app::SideKeys;
-using seventhslide::app::StackKeys;
-using seventhslide::app::events_between;
+using namespace seventhslide::app;
 using seventhslide::model::Song;
 using seventhslide::remote::Command;
 using seventhslide::remote::Event;
 using seventhslide::remote::Section;
 using seventhslide::session::Land;
 using seventhslide::session::StackSide;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::after_sync;
-using seventhslide::test::demo_song;
-using seventhslide::test::make_output;
-using seventhslide::test::new_stack;
-using seventhslide::test::record_uid;
+using namespace seventhslide::test;
 
 namespace {
 

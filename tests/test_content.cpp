@@ -19,13 +19,7 @@
 #include <variant>
 #include <vector>
 
-using seventhslide::model::BiblePassage;
-using seventhslide::model::PassageVerse;
-using seventhslide::model::ServiceItem;
-using seventhslide::model::Song;
-using seventhslide::model::k_item_type_bible;
-using seventhslide::model::k_item_type_song;
-using seventhslide::model::k_item_type_video;
+using namespace seventhslide::model;
 
 namespace {
 
@@ -157,7 +151,6 @@ TEST_CASE("ServiceItem freeform title strips markup", "[model][content]")
 
 TEST_CASE("JSON that is not an object reads as each type's defaults", "[model][content]")
 {
-    using namespace seventhslide::model;
     const nlohmann::json inputs[] = {nullptr, nlohmann::json::array({1, "a"}), "text"};
     for (const auto& j : inputs) {
         CAPTURE(j.dump());
@@ -201,13 +194,6 @@ TEST_CASE("BiblePassage reads malformed verse rows without throwing", "[model][j
 
 TEST_CASE("A row's actions read back as they were set", "[model][actions]")
 {
-    using seventhslide::model::Action;
-    using seventhslide::model::actions_of;
-    using seventhslide::model::ClearAction;
-    using seventhslide::model::PlayAction;
-    using seventhslide::model::TimerAction;
-    using seventhslide::model::TimerWork;
-
     ServiceItem item{.item_type = "song", .data = {{"title", "Hymn"}}};
     CHECK(actions_of(item).empty());
     const std::vector<Action> actions{PlayAction{12}, ClearAction{"main"}, PlayAction{15},
@@ -252,8 +238,6 @@ TEST_CASE("A row's actions read back as they were set", "[model][actions]")
 
 TEST_CASE("Media actions read back as they were set, a time that cannot be passed over", "[model][actions]")
 {
-    using seventhslide::model::MediaAction;
-    using seventhslide::model::MediaWork;
     constexpr int longest = seventhslide::model::k_longest_seek_s;
     std::vector<seventhslide::model::Action> actions{
         MediaAction{MediaWork::Play, "main"},         MediaAction{MediaWork::Pause, "main"},
@@ -277,7 +261,6 @@ TEST_CASE("Media actions read back as they were set, a time that cannot be passe
 
 TEST_CASE("Mixer actions read back from their text as they were set, silence too", "[model][actions]")
 {
-    using seventhslide::model::MixerAction;
     using Of = MixerAction::Of;
     using Work = MixerAction::Work;
     std::vector<seventhslide::model::Action> actions{
@@ -305,8 +288,6 @@ TEST_CASE("Mixer actions read back from their text as they were set, silence too
 
 TEST_CASE("Output actions read back as they were set, one that names too little passed over", "[model][actions]")
 {
-    using seventhslide::model::OutputAction;
-    using seventhslide::model::OutputWork;
     std::vector<seventhslide::model::Action> actions{
         OutputAction{OutputWork::ShowStack, "main", "out"}, OutputAction{OutputWork::HideStack, "main", "out"},
         OutputAction{OutputWork::ShowContent, "video", "out"}, OutputAction{OutputWork::HideContent, "song", "out"}};
@@ -326,9 +307,6 @@ TEST_CASE("Output actions read back as they were set, one that names too little 
 
 TEST_CASE("Blank, freeze and message actions read back as they were set", "[model][actions]")
 {
-    using seventhslide::model::Display;
-    using seventhslide::model::DisplayAction;
-    using seventhslide::model::MessageAction;
     using Of = DisplayAction::Of;
     // As long as one can be typed, whatever its letters take in bytes.
     std::string longest;
@@ -368,8 +346,6 @@ TEST_CASE("Blank, freeze and message actions read back as they were set", "[mode
 
 TEST_CASE("An unknown kind is none, and a divider paints nothing", "[model][content]")
 {
-    using seventhslide::model::ContentKind;
-    using seventhslide::model::content_kind_from_string;
     using seventhslide::scene::SceneMode;
     using seventhslide::scene::scene_mode_for;
 

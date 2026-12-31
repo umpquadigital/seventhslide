@@ -11,10 +11,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-using seventhslide::app::destination_kind_row;
-using seventhslide::app::destination_type_rows;
-using seventhslide::app::sound_channel_rows;
-using seventhslide::app::stream_encoder_text;
+using namespace seventhslide::app;
 using seventhslide::render::DestinationKind;
 using seventhslide::test::values_of;
 
@@ -88,8 +85,6 @@ TEST_CASE("A sound is put on a pair or one channel of as many as its device has"
 
 TEST_CASE("A sound's layout is changed by its row's names, and brought into range", "[app][destinations]")
 {
-    using seventhslide::app::sound_layout_from;
-    using seventhslide::app::sound_layout_row;
     using seventhslide::audio::SoundLayout;
     const SoundLayout plain;
     CHECK(sound_layout_row(plain)

@@ -13,12 +13,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::build::SheetChordParts;
-using seventhslide::build::SheetOrder;
-using seventhslide::build::sheet_chord_parts;
-using seventhslide::build::song_sheet;
-using seventhslide::build::SongSheet;
-using seventhslide::build::SongSheetOptions;
+using namespace seventhslide::build;
 using seventhslide::model::Song;
 
 namespace {

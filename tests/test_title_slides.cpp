@@ -10,14 +10,8 @@
 
 #include <string>
 
-using seventhslide::build::LayoutResult;
-using seventhslide::build::compute_song_layout;
-using seventhslide::build::should_show_title_upcoming;
-using seventhslide::build::show_upcoming_on_title;
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::LenTextMeasurer;
-using seventhslide::test::load_json;
-using seventhslide::test::require_slide_groups;
+using namespace seventhslide::build;
+using namespace seventhslide::test;
 
 TEST_CASE("title slide policy helpers", "[layout][title]")
 {

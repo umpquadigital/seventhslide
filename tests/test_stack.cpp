@@ -7,22 +7,7 @@
 #include <string_view>
 #include <vector>
 
-using seventhslide::model::StackDef;
-using seventhslide::model::StackTypeDefaults;
-using seventhslide::model::add_stack;
-using seventhslide::model::k_default_stack_id;
-using seventhslide::model::normalize_stacks;
-using seventhslide::model::normalize_type_defaults;
-using seventhslide::model::output_enables;
-using seventhslide::model::remove_stack;
-using seventhslide::model::reorder_stacks;
-using seventhslide::model::resolve_stack_id;
-using seventhslide::model::k_default_stack_icon;
-using seventhslide::model::k_stack_icons;
-using seventhslide::model::rename_stack;
-using seventhslide::model::set_stack_icon;
-using seventhslide::model::fallback_stack_id;
-using seventhslide::model::release_type_default;
+using namespace seventhslide::model;
 
 TEST_CASE("normalize_stacks seeds Main when empty", "[model][stacks]")
 {

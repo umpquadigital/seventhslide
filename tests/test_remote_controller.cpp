@@ -54,10 +54,7 @@
 using seventhslide::app::RemoteController;
 using seventhslide::app::SessionFacade;
 using seventhslide::session::Land;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::demo_song;
-using seventhslide::test::map_with;
-using seventhslide::test::save_picture;
+using namespace seventhslide::test;
 
 namespace {
 

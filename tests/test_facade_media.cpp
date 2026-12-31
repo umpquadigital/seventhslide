@@ -28,12 +28,7 @@ namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using namespace seventhslide::test::facade;
 using seventhslide::app::FileArrival;
 using seventhslide::db::MediaKind;
-using seventhslide::test::cell;
-using seventhslide::test::role_values;
-using seventhslide::test::row_with;
-using seventhslide::test::save_picture;
-using seventhslide::test::values_of;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 using seventhslide::app::refusal;
 
 TEST_CASE("An image folder goes into a service as its images, one by one", "[app]")

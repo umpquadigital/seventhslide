@@ -20,22 +20,12 @@
 #include <vector>
 
 using nlohmann::json;
-using seventhslide::build::LayoutLine;
-using seventhslide::build::LayoutResult;
-using seventhslide::build::even_one_slide;
-using seventhslide::build::min_even_width;
-using seventhslide::build::search_even_target;
-using seventhslide::build::topheavy_even_width;
+using namespace seventhslide::build;
 using seventhslide::layout::wrap_marked_text_to_width;
-using seventhslide::build::apply_even_wrap_if_enabled;
-using seventhslide::build::compute_song_layout;
 
 namespace {
 
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::len_measure;
-using seventhslide::test::load_json;
-using seventhslide::test::run_len;
+using namespace seventhslide::test;
 using seventhslide::util::join;
 
 std::string display_line(const LayoutLine& ln)

@@ -22,10 +22,7 @@ namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 using seventhslide::app::SlideEditSession;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::app::SessionFacade;
-using seventhslide::test::add_text;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::new_freeform;
-using seventhslide::test::RowSignals;
+using namespace seventhslide::test;
 
 namespace {
 

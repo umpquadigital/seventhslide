@@ -32,20 +32,10 @@ namespace fs = std::filesystem;
 
 namespace MediaKindQml = seventhslide::app::MediaKindQml;
 using seventhslide::db::MediaKind;
-using seventhslide::test::add_file;
-using seventhslide::test::export_ok;
+using namespace seventhslide::test;
 using seventhslide::test::facade::build_context;
 using seventhslide::test::facade::main_and_hall;
-using seventhslide::test::files_in;
-using seventhslide::test::read_file;
-using seventhslide::test::url_of;
-using seventhslide::test::wait_for_export;
-using seventhslide::test::wait_until;
-using seventhslide::test::write_file;
-using seventhslide::util::portable_file_name;
-using seventhslide::util::unique_file_name;
-using seventhslide::util::ZipReader;
-using seventhslide::util::ZipWriter;
+using namespace seventhslide::util;
 
 namespace {
 
@@ -139,8 +129,6 @@ TEST_CASE("unique_file_name numbers a name already taken", "[export][file_name]"
 TEST_CASE("A name found taken as a file is put there is numbered, and the file there kept",
           "[export][file_name]")
 {
-    using seventhslide::util::NewFile;
-    using seventhslide::util::place_at_free_name;
     const seventhslide::test::TempDir tmp;
     // Taken since the folder was looked at (or by a name the folder's file
     // system holds as the same): not in what was seen.

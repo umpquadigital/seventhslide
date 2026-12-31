@@ -30,21 +30,7 @@
 #include <string>
 
 using seventhslide::audio::StreamSource;
-using seventhslide::render::BmdDriverState;
-using seventhslide::render::BmdReceiver;
-using seventhslide::render::BmdSink;
-using seventhslide::render::DestinationKind;
-using seventhslide::render::bmd_list_devices;
-using seventhslide::render::bmd_list_display_modes;
-using seventhslide::render::bmd_list_input_devices;
-using seventhslide::render::bmd_missing_message;
-using seventhslide::render::bmd_no_device_message;
-using seventhslide::render::bmd_runtime_available;
-using seventhslide::render::bmd_runtime_refresh;
-using seventhslide::render::bmd_runtime_state;
-using seventhslide::render::bmd_runtime_version;
-using seventhslide::render::bmd_unavailable_message;
-using seventhslide::render::destination_kind_available;
+using namespace seventhslide::render;
 using seventhslide::test::nearly_rgb;
 using seventhslide::test::wait_until;
 

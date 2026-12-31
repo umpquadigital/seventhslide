@@ -29,23 +29,11 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::render::BackgroundImageCache;
-using seventhslide::render::SceneFadeLayers;
-using seventhslide::render::ScenePresentation;
-using seventhslide::render::PaintContext;
-using seventhslide::render::SourceFrames;
-using seventhslide::render::render_scene_frame_image;
-using seventhslide::render::render_scene_presentation_image;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneObject;
-using seventhslide::test::count_pixels;
-using seventhslide::test::count_pixels_in;
-using seventhslide::test::make_line_box;
-using seventhslide::test::nearly_rgb;
-using seventhslide::test::plain_frame;
-using seventhslide::test::save_picture;
-using seventhslide::test::solid_image;
+using namespace seventhslide::test;
 
 namespace {
 

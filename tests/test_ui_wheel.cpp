@@ -20,16 +20,7 @@
 #include <QTest>
 #include <QWheelEvent>
 
-using seventhslide::test::centre_of;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::in_view;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::laid_out;
-using seventhslide::test::need;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::QmlScene;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

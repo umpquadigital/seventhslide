@@ -21,17 +21,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::render::blend_factors;
-using seventhslide::render::BlendFactors;
-using seventhslide::render::CanvasRegion;
-using seventhslide::render::DestinationRegistry;
-using seventhslide::render::EdgeBlend;
-using seventhslide::render::fit_view;
-using seventhslide::render::OutputView;
-using seventhslide::render::PartShown;
-using seventhslide::render::PixelRect;
-using seventhslide::render::region_pixels;
-using seventhslide::render::ViewFit;
+using namespace seventhslide::render;
 
 namespace {
 

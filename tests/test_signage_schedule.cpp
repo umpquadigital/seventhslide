@@ -7,14 +7,7 @@
 #include <seventhslide/signage/schedule.hpp>
 
 using seventhslide::model::SignageEntry;
-using seventhslide::signage::default_speed_ms;
-using seventhslide::signage::holds_forever;
-using seventhslide::signage::is_local_time;
-using seventhslide::signage::Pace;
-using seventhslide::signage::pace_of;
-using seventhslide::signage::play_data;
-using seventhslide::signage::speed_refusal;
-using seventhslide::signage::times_refusal;
+using namespace seventhslide::signage;
 
 TEST_CASE("Each kind of content has its pace and its starting speed", "[signage][schedule]")
 {

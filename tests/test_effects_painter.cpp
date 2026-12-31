@@ -30,16 +30,8 @@
 
 using seventhslide::canvas::Effects;
 using seventhslide::canvas::ObjectType;
-using seventhslide::render::blurred_coverage;
-using seventhslide::render::coverage_of;
-using seventhslide::render::paint_with_effects;
-using seventhslide::render::shrunk_to_show;
-using seventhslide::render::tinted_coverage;
-using seventhslide::test::placed;
-using seventhslide::test::plain_frame;
-using seventhslide::test::save_picture;
-using seventhslide::test::solid_image;
-using seventhslide::test::test_pattern;
+using namespace seventhslide::render;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -286,9 +278,6 @@ TEST_CASE("A picture shrunk for a preview keeps its shape and never grows", "[re
 namespace {
 
 namespace sc = seventhslide::scene;
-using seventhslide::render::EffectsCache;
-using seventhslide::render::EffectsLook;
-using seventhslide::render::ScenePresentation;
 
 /// A shadow, a glow and a soft edge.
 Effects every_effect()

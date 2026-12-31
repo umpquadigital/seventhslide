@@ -19,12 +19,7 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using seventhslide::parse::BibleXmlError;
-using seventhslide::parse::parse_bible_bytes;
-using seventhslide::parse::parse_bible_file;
-using seventhslide::parse::parse_bible_reference;
-using seventhslide::parse::resolve_bible_book;
-using seventhslide::parse::suggest_bible_books;
+using namespace seventhslide::parse;
 
 namespace {
 

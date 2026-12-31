@@ -11,14 +11,7 @@
 #include <cstdint>
 #include <limits>
 
-using seventhslide::render::BmdDisplayModeInfo;
-using seventhslide::render::BmdSink;
-using seventhslide::render::bmd_audio_pack;
-using seventhslide::render::bmd_audio_target_frames;
-using seventhslide::render::bmd_audio_top_up;
-using seventhslide::render::bmd_missing_message;
-using seventhslide::render::bmd_no_device_message;
-using seventhslide::render::bmd_runtime_available;
+using namespace seventhslide::render;
 
 TEST_CASE("a Blackmagic sink with no device fails cleanly", "[render][bmd]")
 {

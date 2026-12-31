@@ -16,14 +16,8 @@
 #include <vector>
 
 using nlohmann::json;
-using seventhslide::build::bible_upcoming_lines;
-using seventhslide::build::BibleChunkPlan;
-using seventhslide::build::BibleOutputSlides;
+using namespace seventhslide::build;
 using seventhslide::layout::FontStyle;
-using seventhslide::build::bible_text_measurer;
-using seventhslide::build::build_bible_slides_for_output;
-using seventhslide::build::find_bible_citation_markers;
-using seventhslide::build::plan_bible_chunks;
 using seventhslide::model::PassageVerse;
 using seventhslide::theme::ResolvedTheme;
 using seventhslide::theme::UpcomingShows;

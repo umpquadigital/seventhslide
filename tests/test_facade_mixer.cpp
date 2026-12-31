@@ -30,14 +30,8 @@ using seventhslide::app::MixerChannelModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::library::AudioMixStore;
 using seventhslide::library::ChannelMix;
-using seventhslide::test::insert_song;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::new_stack;
-using seventhslide::test::output_id;
-using seventhslide::test::row_with;
+using namespace seventhslide::test;
 using seventhslide::test::rundown_adds::add_song;
-using seventhslide::test::values_of;
 namespace audio = seventhslide::audio;
 
 namespace {

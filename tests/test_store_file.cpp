@@ -15,10 +15,7 @@ namespace fs = std::filesystem;
 using seventhslide::library::JsonStoreFile;
 using seventhslide::library::StoreFile;
 using State = seventhslide::library::StoreFileRead::State;
-using seventhslide::test::file_bytes;
-using seventhslide::test::TempDir;
-using seventhslide::test::UnreadableFile;
-using seventhslide::test::write_file_bytes;
+using namespace seventhslide::test;
 
 TEST_CASE("A store file not there reads as nothing kept, and its first write makes it",
           "[library][store_file]")

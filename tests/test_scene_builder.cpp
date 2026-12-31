@@ -31,25 +31,14 @@ using seventhslide::freeform::ObjectType;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
-using seventhslide::scene::indicator_line;
-using seventhslide::scene::SceneExtras;
-using seventhslide::scene::SceneFrame;
-using seventhslide::scene::SceneLineRole;
-using seventhslide::scene::SceneMode;
-using seventhslide::scene::build_scene_frame;
+using namespace seventhslide::scene;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
 namespace th = seventhslide::test;
-using seventhslide::test::bible_input;
-using seventhslide::test::element_text;
-using seventhslide::test::first_line_on;
-using seventhslide::test::input_for;
-using seventhslide::test::object;
-using seventhslide::test::song_extras;
-using seventhslide::test::song_input;
+using namespace seventhslide::test;
 using seventhslide::theme::ElementBinding;
 using seventhslide::theme::make_element;
 
@@ -231,7 +220,6 @@ TEST_CASE("a title slide's copyright notice follows the song's toggle", "[scene]
 
 TEST_CASE("A blank leaves up the theme elements that ignore it", "[scene][elements][blank]")
 {
-    using seventhslide::scene::apply_scene_blank;
     const auto element = [](ObjectType type, const char* id, bool ignores) {
         auto el = seventhslide::theme::make_element(type, ElementBinding::Static, id, {1920, 1080});
         el.object.text = "Words";

@@ -26,12 +26,7 @@ namespace media = seventhslide::media;
 using audio::k_block_frames;
 using audio::k_channels;
 using Catch::Approx;
-using seventhslide::test::all_are;
-using seventhslide::test::k_block_samples;
-using seventhslide::test::mix_block;
-using seventhslide::test::TestSink;
-using seventhslide::test::TestSource;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

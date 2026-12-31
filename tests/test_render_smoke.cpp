@@ -22,14 +22,9 @@
 #include <string>
 #include <utility>
 
-using seventhslide::test::count_ink_in;
-using seventhslide::test::ink_box;
-using seventhslide::test::load_json;
+using namespace seventhslide::test;
 
 namespace {
-
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::oracle_dir;
 
 struct RenderedSong {
     seventhslide::scene::SceneFrame frame;

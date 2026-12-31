@@ -18,15 +18,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::freeform::Document;
-using seventhslide::freeform::Editor;
-using seventhslide::freeform::Object;
-using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::effective_cue_markup;
-using seventhslide::freeform::make_document;
-using seventhslide::freeform::normalize;
-using seventhslide::freeform::SlideBackgroundKind;
-using seventhslide::freeform::ZOrderOp;
+using namespace seventhslide::freeform;
 using seventhslide::geom::ShapeKind;
 using seventhslide::model::Transition;
 using seventhslide::model::TransitionType;
@@ -720,7 +712,6 @@ TEST_CASE("normalize repairs duplicate object z", "[freeform][edit][zorder]")
 
 TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform][editor][bg]")
 {
-    using seventhslide::freeform::SlideBackground;
     auto doc = make_document("Deck", {"out-main"});
     REQUIRE(seventhslide::freeform::insert_slide(doc, 1));
     auto ed = editor_of(doc);
@@ -756,8 +747,6 @@ TEST_CASE("Editor copies a background in and sets slide transitions", "[freeform
 
 TEST_CASE("A background theme gives a slide its colour, file and fade", "[freeform][bg]")
 {
-    using seventhslide::freeform::background_copy_of;
-
     const auto colour = background_copy_of(
         {{"background_type", "color"}, {"background_color", "#112233"},
          {"bg_enable_fade", true}, {"bg_fade_duration", 800}});

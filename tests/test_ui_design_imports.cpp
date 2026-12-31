@@ -36,34 +36,7 @@
 namespace CanvasFlipQml = seventhslide::app::CanvasFlipQml;
 
 using seventhslide::app::SessionFacade;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::drag;
-using seventhslide::test::files_in;
-using seventhslide::test::first_output_id;
-using seventhslide::test::is_qml_type;
-using seventhslide::test::make_theme;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::new_freeform;
-using seventhslide::test::newest_freeform;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::map_with;
-using seventhslide::test::output_id;
-using seventhslide::test::point_in;
-using seventhslide::test::row_of;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_items_of;
-using seventhslide::test::visible_qml_items_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::wait_until;
-using seventhslide::test::wheel;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 
 namespace {
 

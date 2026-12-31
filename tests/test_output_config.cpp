@@ -6,10 +6,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::model::AudioFades;
-using seventhslide::model::OutputConfig;
-using seventhslide::model::resolve_audio_fades;
-using seventhslide::model::ThemeEntry;
+using namespace seventhslide::model;
 
 
 TEST_CASE("an ill-typed value costs that value, not the whole output", "[model][output_config]")
@@ -114,7 +111,6 @@ TEST_CASE("audio fades are read each in range", "[model][output][audio]")
 TEST_CASE("an audio file's fades hold over a service's, and both over an output's",
           "[model][audio]")
 {
-    using seventhslide::model::set_audio_fades;
     const AudioFades output{300, 900, 400};
     const auto none = nlohmann::json::object();
     // Neither sets any: the output's.
@@ -141,9 +137,6 @@ TEST_CASE("an audio file's fades hold over a service's, and both over an output'
 
 TEST_CASE("a service's audio fades are each output's", "[model][audio]")
 {
-    using seventhslide::model::rekey_service_audio_fades;
-    using seventhslide::model::service_audio_fades_on;
-    using seventhslide::model::set_service_audio_fades;
     using nlohmann::json;
 
     // Kept by output: only the fields each sets, an output setting none left

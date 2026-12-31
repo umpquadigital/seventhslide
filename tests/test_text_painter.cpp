@@ -41,18 +41,8 @@ using seventhslide::model::TextSpan;
 using seventhslide::render::paint_overlay_box;
 using seventhslide::render::paint_text_content;
 using seventhslide::render::render_scene_frame_image;
-using seventhslide::scene::ClockReading;
-using seventhslide::scene::SceneFrame;
-using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneTextContent;
-using seventhslide::scene::SceneTextLine;
-using seventhslide::test::count_ink;
-using seventhslide::test::count_pixels;
-using seventhslide::test::ink_box;
-using seventhslide::test::make_line_box;
-using seventhslide::test::near_black;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
+using namespace seventhslide::scene;
+using namespace seventhslide::test;
 
 namespace {
 

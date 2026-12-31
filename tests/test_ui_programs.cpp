@@ -42,14 +42,7 @@ using namespace seventhslide::test::rundown_adds;
 
 using Catch::Matchers::ContainsSubstring;
 using seventhslide::db::SignageRepository;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::call;
-using seventhslide::test::date_parts;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_named;
+using namespace seventhslide::test;
 using namespace seventhslide::test::ui;
 
 namespace {
