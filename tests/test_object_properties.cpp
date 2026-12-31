@@ -23,14 +23,7 @@
 #include <vector>
 
 using Catch::Approx;
-using seventhslide::freeform::IndicatorFallback;
-using seventhslide::freeform::Object;
-using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::geometry_member;
-using seventhslide::freeform::normalized_rotation;
-using seventhslide::freeform::object_property_ranges;
-using seventhslide::freeform::object_property_values;
-using seventhslide::freeform::set_object_property;
+using namespace seventhslide::freeform;
 using seventhslide::geom::ShapeKind;
 using seventhslide::test::editor_of;
 using seventhslide::theme::Element;

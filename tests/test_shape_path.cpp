@@ -25,11 +25,7 @@
 
 using Catch::Approx;
 using seventhslide::canvas::FillKind;
-using seventhslide::geom::ShapeAdjust;
-using seventhslide::geom::ShapeKind;
-using seventhslide::geom::build_shape_path;
-using seventhslide::geom::clamp_adjust;
-using seventhslide::geom::shape_kind_from_string;
+using namespace seventhslide::geom;
 using seventhslide::render::css_color;
 
 namespace {
@@ -486,7 +482,6 @@ TEST_CASE("A cloud callout is a cloud and three bubbles", "[geom][shape][drawn]"
 TEST_CASE("A drawn outline goes through its points, curved where they are smooth",
           "[geom][shape][drawn]")
 {
-    using seventhslide::geom::SegmentKind;
     ShapeAdjust adjust{.path = {{0, 0}, {1, 0}, {1, 1}}};
     // Open: two straight segments, its corners where they were put.
     auto path = build_shape_path(ShapeKind::Drawn, 200, 100, adjust);

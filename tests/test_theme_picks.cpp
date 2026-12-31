@@ -10,14 +10,7 @@
 
 using nlohmann::json;
 using seventhslide::model::ContentKind;
-using seventhslide::theme::OutputThemeMap;
-using seventhslide::theme::ThemeCategory;
-using seventhslide::theme::ThemeField;
-using seventhslide::theme::ThemeNeeds;
-using seventhslide::theme::ThemePick;
-using seventhslide::theme::ThemePicks;
-using seventhslide::theme::categories_for;
-using seventhslide::theme::k_theme_categories;
+using namespace seventhslide::theme;
 
 TEST_CASE("Theme fields and categories are spelled one way", "[theme][picks]")
 {
@@ -41,7 +34,6 @@ TEST_CASE("Theme fields and categories are spelled one way", "[theme][picks]")
 
 TEST_CASE("Each kind of content takes its looks from one category", "[theme][picks]")
 {
-    using seventhslide::theme::theme_needs;
     REQUIRE(theme_needs(ContentKind::Song) == ThemeNeeds{ThemeCategory::Song, ThemeCategory::Song});
     REQUIRE(theme_needs(ContentKind::Bible)
             == ThemeNeeds{ThemeCategory::Bible, ThemeCategory::Bible});
@@ -114,8 +106,6 @@ TEST_CASE("An output theme map picks per output", "[theme][picks]")
 
 TEST_CASE("Every design context is one kind of theme's", "[theme][kinds]")
 {
-    using seventhslide::theme::ElementContext;
-    using seventhslide::theme::ThemeKind;
     for (const auto ctx : seventhslide::theme::k_element_contexts) {
         const auto kind = seventhslide::theme::kind_of(ctx);
         const auto contexts = seventhslide::theme::contexts_of(kind);

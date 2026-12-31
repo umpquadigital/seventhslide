@@ -47,13 +47,7 @@ using Backend = seventhslide::audio::AudioEngine::Backend;
 using seventhslide::render::OutputWindowHost;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::test::added_destination;
-using seventhslide::test::destination_record;
-using seventhslide::test::flush_deferred_deletes;
-using seventhslide::test::map_with;
-using seventhslide::test::plain_frame;
-using seventhslide::test::save_picture;
-using seventhslide::test::values_of;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -891,7 +885,6 @@ TEST_CASE("A display's sound devices list the likeliest first", "[render][audio]
 TEST_CASE("A sound device destination plays its output's sound, and again once its device is back",
           "[render][audio][destinations]")
 {
-    using seventhslide::test::wait_until;
     const auto devices = seventhslide::audio::playback_devices(Backend::Null);
     REQUIRE_FALSE(devices.empty());
     const QString device = QString::fromStdString(devices.front().id);

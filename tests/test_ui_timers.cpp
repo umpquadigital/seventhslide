@@ -18,23 +18,9 @@
 #include <QVariant>
 
 using seventhslide::app::SessionFacade;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::dialog_titled;
-using seventhslide::test::need;
-using seventhslide::test::type_over;
-using seventhslide::test::type_text;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_named;
-using seventhslide::test::visible_text_under;
+using namespace seventhslide::test;
 
 namespace {
-
-using seventhslide::test::wait_until;
 
 void press(const OperatorUi& ui, const char* name)
 {

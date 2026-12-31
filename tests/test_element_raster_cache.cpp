@@ -32,11 +32,7 @@ namespace sc = seventhslide::scene;
 using seventhslide::render::ElementRasterCache;
 using seventhslide::render::PaintContext;
 using seventhslide::render::ScenePresentation;
-using seventhslide::test::largest_diff;
-using seventhslide::test::plain_frame;
-using seventhslide::test::save_picture;
-using seventhslide::test::solid_image;
-using seventhslide::test::test_pattern;
+using namespace seventhslide::test;
 
 namespace {
 

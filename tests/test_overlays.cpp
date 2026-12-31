@@ -16,12 +16,8 @@
 #include <vector>
 
 using nlohmann::json;
-using seventhslide::layout::OverlayBox;
+using namespace seventhslide::layout;
 using seventhslide::model::TextSpan;
-using seventhslide::layout::song_template_vars;
-using seventhslide::layout::build_overlay_scene;
-using seventhslide::layout::fill_tokens;
-using seventhslide::layout::token_key;
 using seventhslide::theme::ElementContext;
 using seventhslide::theme::token_names;
 using seventhslide::theme::value_pool;

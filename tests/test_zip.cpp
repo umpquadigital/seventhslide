@@ -21,10 +21,7 @@
 
 namespace fs = std::filesystem;
 
-using seventhslide::util::CopyOutcome;
-using seventhslide::util::crc32;
-using seventhslide::util::ZipReader;
-using seventhslide::util::ZipWriter;
+using namespace seventhslide::util;
 using seventhslide::test::read_file;
 using seventhslide::test::write_file;
 

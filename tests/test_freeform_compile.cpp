@@ -20,26 +20,12 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::freeform::Document;
-using seventhslide::freeform::Object;
-using seventhslide::freeform::ObjectType;
+using namespace seventhslide::freeform;
 using seventhslide::test::add_object;
 using seventhslide::test::input_for;
 using seventhslide::test::linked_doc;
 using seventhslide::test::load_doc;
 using seventhslide::test::plain_lines;
-using seventhslide::freeform::compile;
-using seventhslide::freeform::insert_cue;
-using seventhslide::freeform::insert_slide;
-using seventhslide::freeform::make_document;
-using seventhslide::freeform::make_clock_object;
-using seventhslide::freeform::make_indicator_object;
-using seventhslide::freeform::make_text_object;
-using seventhslide::freeform::place_slide_thumb;
-using seventhslide::freeform::rename_cue;
-using seventhslide::freeform::set_cue_verse;
-using seventhslide::freeform::set_line_control;
-using seventhslide::freeform::slide_preview_key;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::build_scene_frame;

@@ -16,21 +16,12 @@
 #include <string>
 #include <vector>
 
-using seventhslide::layout::ApproxTextMeasurer;
-using seventhslide::layout::SlideGroup;
-using seventhslide::layout::SlideGrouper;
-using seventhslide::layout::build_line_to_slide;
+using namespace seventhslide::layout;
 using seventhslide::build::compute_song_layout;
 using seventhslide::build::upcoming_lines;
-using seventhslide::test::resolved_from_flat;
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::load_json;
-using seventhslide::test::require_slide_groups;
-using seventhslide::test::require_song_lines;
+using namespace seventhslide::test;
 
 namespace {
-
-using seventhslide::test::LenTextMeasurer;
 
 /// The slides ``grouper`` makes of ``lines``, each its base height, active
 /// height and verse.

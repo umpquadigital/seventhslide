@@ -8,11 +8,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::parse::k_section_tokens;
-using seventhslide::parse::next_labelled_section;
-using seventhslide::parse::section_label;
-using seventhslide::parse::section_token_values;
-using seventhslide::parse::SectionLabel;
+using namespace seventhslide::parse;
 
 TEST_CASE("section_label writes a code each way", "[parse][section]")
 {
@@ -46,8 +42,6 @@ TEST_CASE("section_label: a Bible verse, a title and a code with no type", "[par
 TEST_CASE("A verse reference is a chapter and a verse in range, up to three digits each",
           "[parse][section]")
 {
-    using seventhslide::parse::parse_verse_ref;
-    using seventhslide::parse::VerseRef;
     CHECK(parse_verse_ref("3:16") == VerseRef{.chapter = 3, .verse = 16});
     CHECK(parse_verse_ref("119:176") == VerseRef{.chapter = 119, .verse = 176});
     CHECK(parse_verse_ref("003:016") == VerseRef{.chapter = 3, .verse = 16});

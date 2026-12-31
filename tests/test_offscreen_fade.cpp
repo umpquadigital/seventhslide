@@ -26,18 +26,10 @@
 #include <utility>
 
 using seventhslide::layout::BackgroundType;
-using seventhslide::render::next_tick_due;
-using seventhslide::render::OffscreenSink;
-using seventhslide::render::ScenePresenter;
-using seventhslide::render::SourceFrames;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::test::RecordingSink;
-using seventhslide::test::make_line_box;
-using seventhslide::test::plain_frame;
-using seventhslide::test::sans_family;
-using seventhslide::test::run_events_for;
-using seventhslide::test::solid_image;
+using namespace seventhslide::test;
 using namespace std::chrono_literals;
 
 namespace {
@@ -310,7 +302,6 @@ TEST_CASE("the keepalive tick runs a fade to completion on the wall clock", "[re
 
 TEST_CASE("offscreen sinks of one rate tick together, whenever each started", "[render][offscreen]")
 {
-    using seventhslide::render::next_beat;
     using time_point = std::chrono::steady_clock::time_point;
     const auto on_beat = [](time_point at, std::chrono::nanoseconds every) {
         return at.time_since_epoch() % every == 0ns;

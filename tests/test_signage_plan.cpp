@@ -10,13 +10,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::signage::Instant;
-using seventhslide::signage::never_reached;
-using seventhslide::signage::plan;
-using seventhslide::signage::PlanEntry;
-using seventhslide::signage::PlanInput;
-using seventhslide::signage::StackState;
-using seventhslide::signage::StackStates;
+using namespace seventhslide::signage;
 
 namespace {
 

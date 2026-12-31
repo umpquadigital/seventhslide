@@ -10,11 +10,7 @@
 #include <QImage>
 #include <QSize>
 
-using seventhslide::render::clamp_camera_size;
-using seventhslide::render::encode_yuyv;
-using seventhslide::render::is_virtual_camera_device;
-using seventhslide::render::list_virtual_camera_devices;
-using seventhslide::render::virtual_camera_implemented;
+using namespace seventhslide::render;
 
 TEST_CASE("clamp_camera_size forces even 1080p-capped dimensions", "[render][vcam]")
 {

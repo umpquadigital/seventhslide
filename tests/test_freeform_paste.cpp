@@ -13,13 +13,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::freeform::Deck;
-using seventhslide::freeform::Document;
-using seventhslide::freeform::Editor;
-using seventhslide::freeform::find_deck;
-using seventhslide::freeform::normalize;
-using seventhslide::freeform::Object;
-using seventhslide::freeform::Slide;
+using namespace seventhslide::freeform;
 using seventhslide::test::editor_of;
 using seventhslide::test::linked_doc;
 

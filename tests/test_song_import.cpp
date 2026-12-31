@@ -26,14 +26,7 @@
 using seventhslide::model::Author;
 using seventhslide::model::AuthorRole;
 using seventhslide::model::Song;
-using seventhslide::parse::detect_song_format;
-using seventhslide::parse::ImportedSong;
-using seventhslide::parse::SectionHeading;
-using seventhslide::parse::SongFile;
-using seventhslide::parse::SongFormat;
-using seventhslide::parse::heading_label;
-using seventhslide::parse::read_song_bytes;
-using seventhslide::parse::read_song_file;
+using namespace seventhslide::parse;
 namespace util = seventhslide::util;
 
 namespace {
@@ -116,9 +109,6 @@ TEST_CASE("heading_label reads section headings and only those", "[parse][song_i
 
 TEST_CASE("chord lines are told from words and set into them", "[parse][song_import]")
 {
-    using seventhslide::parse::chords_only;
-    using seventhslide::parse::chords_over_words;
-    using seventhslide::parse::is_chord_line;
     CHECK(is_chord_line("G   C   D7"));
     CHECK(is_chord_line("  Ebmaj7  C#m7/G#  Gsus4  N.C.  "));
     CHECK(is_chord_line("| G | Am |"));
@@ -192,7 +182,6 @@ TEST_CASE("SongBuilder puts sections past the last number in the last one", "[pa
 
 TEST_CASE("split_names splits writers' names", "[parse][song_import]")
 {
-    using seventhslide::parse::split_names;
     CHECK(split_names("A | B|C", false) == std::vector<std::string>{"A", "B", "C"});
     CHECK(split_names("Smith, John", false) == std::vector<std::string>{"Smith, John"});
     CHECK(split_names("A, B & C and D", true) == std::vector<std::string>{"A", "B", "C", "D"});
@@ -501,7 +490,6 @@ TEST_CASE("OpenSong lyrics, chords and properties", "[parse][song_import]")
 
 TEST_CASE("A capo value names a fret a capo goes on", "[parse][song_import]")
 {
-    using seventhslide::parse::capo_fret_named;
     CHECK(capo_fret_named("3") == 3);
     CHECK(capo_fret_named(" 3rd fret ") == 3);
     CHECK(capo_fret_named("0") == 0);

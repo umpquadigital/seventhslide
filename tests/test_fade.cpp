@@ -31,10 +31,7 @@ using seventhslide::render::FadePresentAction;
 using seventhslide::render::FadePresenter;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
-using seventhslide::test::count_pixels;
-using seventhslide::test::make_line_box;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
+using namespace seventhslide::test;
 
 namespace {
 

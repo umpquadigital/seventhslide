@@ -17,12 +17,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::app::BibleVerseListModel;
-using seventhslide::app::MediaBrowserEntry;
-using seventhslide::app::MediaBrowserModel;
-using seventhslide::app::MixerChannelModel;
-using seventhslide::app::Reordered;
-using seventhslide::app::RowSteps;
+using namespace seventhslide::app;
 using seventhslide::test::cell;
 using seventhslide::test::RowSignals;
 
@@ -109,7 +104,6 @@ TEST_CASE("A MediaBrowserModel row put in another place moves there", "[app][lib
 
 TEST_CASE("kept_rows keeps as many rows as hold their order", "[app][library-models]")
 {
-    using seventhslide::app::kept_rows;
     using Marks = std::vector<char>;
 
     // Rows come and gone around those that stay.

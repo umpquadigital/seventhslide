@@ -21,11 +21,7 @@
 #include <string>
 #include <string_view>
 
-using seventhslide::app::ToolJob;
-using seventhslide::app::ToolJobs;
-using seventhslide::app::ToolJobSpec;
-using seventhslide::app::ToolJobState;
-using seventhslide::app::ToolsController;
+using namespace seventhslide::app;
 using seventhslide::platform::ToolSearch;
 using seventhslide::test::need_fake_tool;
 using seventhslide::test::write_file;

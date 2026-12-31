@@ -28,23 +28,7 @@
 
 using namespace seventhslide::test::rundown_adds;
 
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::browser_of;
-using seventhslide::test::call;
-using seventhslide::test::cell;
-using seventhslide::test::centre_of;
-using seventhslide::test::insert_song;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::made_row;
-using seventhslide::test::move_in_steps;
-using seventhslide::test::need;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::row_of;
-using seventhslide::test::rundown_row;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 using namespace seventhslide::test::ui;
 
 namespace {

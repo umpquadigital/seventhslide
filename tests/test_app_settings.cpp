@@ -5,10 +5,7 @@
 
 #include <utility>
 
-using seventhslide::model::AppSettings;
-using seventhslide::model::MachineSettings;
-using seventhslide::model::k_default_theme_priority;
-using seventhslide::model::normalize_theme_priority;
+using namespace seventhslide::model;
 
 TEST_CASE("AppSettings round-trip and settings map", "[model]")
 {
@@ -45,9 +42,6 @@ TEST_CASE("AppSettings reads bad priorities as the default ones", "[model]")
 
 TEST_CASE("normalize_remote_port clamps to the usable range", "[model]")
 {
-    using seventhslide::model::k_default_remote_port;
-    using seventhslide::model::normalize_remote_port;
-
     // In range, kept as chosen.
     REQUIRE(normalize_remote_port(1024) == 1024);
     REQUIRE(normalize_remote_port(65535) == 65535);
@@ -87,9 +81,6 @@ TEST_CASE("MachineSettings round-trip and normalize a stored remote port", "[mod
 
 TEST_CASE("MachineSettings keep the take's Fade length, half a second until set", "[model]")
 {
-    using seventhslide::model::k_max_take_fade_ms;
-    using seventhslide::model::k_min_take_fade_ms;
-
     CHECK(MachineSettings{}.take_fade_ms == 500);
     // Never set: the default.
     CHECK(MachineSettings::from_json(nlohmann::json::object()).take_fade_ms == 500);
@@ -104,8 +95,6 @@ TEST_CASE("MachineSettings keep the take's Fade length, half a second until set"
 
 TEST_CASE("MachineSettings keep the NDI transport, Automatic unless picked", "[model]")
 {
-    using seventhslide::model::NdiTransport;
-
     REQUIRE(MachineSettings{}.ndi_transport == NdiTransport::Automatic);
     REQUIRE(MachineSettings{}.to_json()["ndi_transport"] == "auto");
     // Each kept under its own key; "tcp", the first TCP there was, stays

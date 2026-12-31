@@ -13,10 +13,7 @@
 namespace seventhslide::test {
 namespace {
 
-using seventhslide::json::bool_or;
-using seventhslide::json::int_or;
-using seventhslide::json::num_or;
-using seventhslide::json::str_or;
+using namespace seventhslide::json;
 
 [[nodiscard]] std::string family_or(const nlohmann::json& style, const char* key,
                                     const std::string& fallback)

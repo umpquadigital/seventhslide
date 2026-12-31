@@ -51,15 +51,7 @@ using namespace seventhslide::test::facade;
 using seventhslide::app::LiveSourceListModel;
 using seventhslide::model::LiveSource;
 using seventhslide::session::StackSide;
-using seventhslide::test::cell;
-using seventhslide::test::centre;
-using seventhslide::test::FakeLiveReceivers;
-using seventhslide::test::map_with;
-using seventhslide::test::output_id;
-using seventhslide::test::own_source_name;
-using seventhslide::test::solid_image;
-using seventhslide::test::values_of;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 namespace render = seventhslide::render;
 namespace scene = seventhslide::scene;
 

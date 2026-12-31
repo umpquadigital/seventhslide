@@ -11,23 +11,7 @@
 #include <vector>
 
 using Catch::Approx;
-using seventhslide::canvas::Align;
-using seventhslide::canvas::AxisTargets;
-using seventhslide::canvas::Distribute;
-using seventhslide::canvas::FlipAxis;
-using seventhslide::canvas::Handle;
-using seventhslide::canvas::Rect;
-using seventhslide::canvas::aabb;
-using seventhslide::canvas::align_rects;
-using seventhslide::canvas::distribute_rects;
-using seventhslide::canvas::flip_rects;
-using seventhslide::canvas::geometry_from_drag_many;
-using seventhslide::canvas::hit_marquee;
-using seventhslide::canvas::nudge_rects;
-using seventhslide::canvas::point_in_rect;
-using seventhslide::canvas::snap_axis_targets;
-using seventhslide::canvas::snap_many;
-using seventhslide::canvas::union_bounds;
+using namespace seventhslide::canvas;
 using seventhslide::geom::CanvasSize;
 
 namespace {
@@ -292,7 +276,6 @@ TEST_CASE("A selection with a locked box in it does not snap", "[canvas][layout]
 
 TEST_CASE("One box turns about its middle, several about theirs", "[canvas][layout][rotation]")
 {
-    using seventhslide::canvas::turn_rects;
     const auto one = turn_rects({{"a", 400, 300, 200, 100, 10}}, -30, k_canvas);
     REQUIRE(one.size() == 1);
     CHECK(one[0].x == Approx(400));
@@ -337,8 +320,6 @@ TEST_CASE("One box turns about its middle, several about theirs", "[canvas][layo
 
 TEST_CASE("The turn handle takes a box round with its pointer", "[canvas][layout][rotation]")
 {
-    using seventhslide::canvas::TurnTo;
-    using seventhslide::canvas::turn_from_drag;
     const std::vector<Rect> box{{"a", 400, 300, 200, 100, 20}};
     // From over its middle, (500, 350), to its right: a quarter on from 20.
     const auto turned = turn_from_drag(box, 500, 200, 650, 350, TurnTo::Degree, k_canvas);

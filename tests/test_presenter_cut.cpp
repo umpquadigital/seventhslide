@@ -29,11 +29,7 @@
 #include <memory>
 #include <vector>
 
-using seventhslide::render::CanvasRegion;
-using seventhslide::render::EdgeBlend;
-using seventhslide::render::OutputView;
-using seventhslide::render::PresenterSeat;
-using seventhslide::render::ScenePresenter;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::RecordingSink;
 using seventhslide::test::plain_frame;

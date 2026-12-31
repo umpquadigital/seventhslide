@@ -21,10 +21,7 @@ using seventhslide::app::CanvasObjectModel;
 using seventhslide::app::FreeformFieldListModel;
 using seventhslide::app::FreeformSlideListModel;
 using seventhslide::freeform::make_document;
-using seventhslide::test::cell;
-using seventhslide::test::editor_of;
-using seventhslide::test::role_values;
-using seventhslide::test::RowSignals;
+using namespace seventhslide::test;
 
 namespace {
 

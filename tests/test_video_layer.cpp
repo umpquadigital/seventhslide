@@ -33,19 +33,11 @@
 
 using seventhslide::canvas::ClockMode;
 using seventhslide::layout::BackgroundType;
-using seventhslide::render::PresentedLayers;
-using seventhslide::render::PresenterView;
-using seventhslide::render::ScenePresentation;
-using seventhslide::render::ScenePresenter;
-using seventhslide::render::PaintContext;
-using seventhslide::render::SourceFrames;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::share_frame;
-using seventhslide::test::largest_diff;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -871,7 +863,6 @@ TEST_CASE("A window drawn smaller than it is has no line round a video it draws 
 TEST_CASE("A window that draws a video itself keeps its frame rate, and paints the words once",
           "[render][window][view][video_layer][frame-rate]")
 {
-    using seventhslide::render::frame_period;
     Shown out;
     out.view->set_frame_rate(15);
     CHECK(out.presenter.grid() == frame_period(15));

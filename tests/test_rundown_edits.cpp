@@ -25,12 +25,7 @@ using namespace seventhslide::test::rundown_adds;
 using seventhslide::app::ServiceItemModel;
 using seventhslide::app::SessionFacade;
 using seventhslide::db::MediaKind;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::SampleFacade;
-using seventhslide::test::insert_song;
-using seventhslide::test::new_stack;
-using seventhslide::test::rundown_row;
-using seventhslide::test::save_page;
+using namespace seventhslide::test;
 
 namespace {
 

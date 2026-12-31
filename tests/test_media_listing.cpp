@@ -17,11 +17,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::db::Database;
-using seventhslide::db::is_media_filename;
-using seventhslide::db::list_media;
-using seventhslide::db::MediaKind;
-using seventhslide::db::MediaRepository;
+using namespace seventhslide::db;
 using seventhslide::test::memory_library;
 
 namespace {

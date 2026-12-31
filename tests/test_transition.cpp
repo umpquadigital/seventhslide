@@ -4,12 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
-using seventhslide::model::Transition;
-using seventhslide::model::TransitionType;
-using seventhslide::model::optional_transition;
-using seventhslide::model::to_string;
-using seventhslide::model::transition_from_fade;
-using seventhslide::model::transition_type_from_string;
+using namespace seventhslide::model;
 
 TEST_CASE("Transition from a stored fade", "[model][transition]")
 {
@@ -68,10 +63,6 @@ TEST_CASE("Transition json + inherit", "[model][transition]")
 
 TEST_CASE("A transition's easing and blend", "[model][transition]")
 {
-    using seventhslide::model::TransitionEasing;
-    using seventhslide::model::blend_at;
-    using seventhslide::model::eased;
-
     Transition linear{TransitionType::FadeThroughBlack, 400, TransitionEasing::Linear};
     nlohmann::json j = linear;
     REQUIRE(j["easing"] == "linear");
@@ -94,7 +85,6 @@ TEST_CASE("A transition's easing and blend", "[model][transition]")
 
 TEST_CASE("A moving transition has a direction", "[model][transition]")
 {
-    using seventhslide::model::TransitionDirection;
     REQUIRE(transition_type_from_string("push") == TransitionType::Push);
     REQUIRE(transition_type_from_string("reveal") == TransitionType::Reveal);
     REQUIRE(seventhslide::model::transition_moves(TransitionType::Split));

@@ -36,15 +36,10 @@
 using seventhslide::app::SessionFacade;
 using seventhslide::app::TimerListModel;
 using seventhslide::app::TimersController;
-using seventhslide::model::Timer;
-using seventhslide::model::TimerKind;
+using namespace seventhslide::model;
 using seventhslide::session::TimerReading;
 using seventhslide::session::TimerState;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::after_sync;
-using seventhslide::test::role_values;
-using seventhslide::test::values_of;
+using namespace seventhslide::test;
 
 namespace {
 
@@ -458,9 +453,6 @@ TEST_CASE("A clock that changes while its frames are handed out is presented aga
 }
 
 namespace {
-
-using seventhslide::model::TimerAction;
-using seventhslide::model::TimerWork;
 
 /// Add a song to the service open, with ``actions``. Its row's id.
 qint64 add_row(SessionFacade& facade, const char* title, const std::vector<seventhslide::model::Action>& actions)

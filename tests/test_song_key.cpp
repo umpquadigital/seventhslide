@@ -9,12 +9,7 @@
 #include <string>
 #include <utility>
 
-using seventhslide::layout::capo_shapes_key;
-using seventhslide::layout::capo_shapes_transposition;
-using seventhslide::layout::lyrics_as_played;
-using seventhslide::layout::playing_key;
-using seventhslide::layout::playing_key_text;
-using seventhslide::layout::song_transposition;
+using namespace seventhslide::layout;
 using seventhslide::model::Song;
 using seventhslide::music::Spelling;
 using seventhslide::music::parse_key;

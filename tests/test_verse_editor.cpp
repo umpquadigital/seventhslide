@@ -14,22 +14,7 @@
 
 #include <string>
 
-using seventhslide::app::apply_verse_editor_spacing;
-using seventhslide::app::delete_verse_break_at;
-using seventhslide::app::insert_verse_break;
-using seventhslide::app::insert_verse_plain_text;
-using seventhslide::app::load_verse_document;
-using seventhslide::app::plain_lyric_preview;
-using seventhslide::app::sanitize_verse_breaks;
-using seventhslide::app::set_verse_chord;
-using seventhslide::app::split_verse_soft_breaks;
-using seventhslide::app::toggle_verse_format;
-using seventhslide::app::verse_break_selection;
-using seventhslide::app::verse_chord_at;
-using seventhslide::app::verse_chord_marks;
-using seventhslide::app::verse_document_markup;
-using seventhslide::app::verse_has_format;
-using seventhslide::app::verse_pos_in_break;
+using namespace seventhslide::app;
 
 namespace {
 

@@ -22,13 +22,7 @@
 
 #include <cmath>
 
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::need;
-using seventhslide::test::shown_named;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::wait_for_text;
+using namespace seventhslide::test;
 
 namespace {
 

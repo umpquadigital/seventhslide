@@ -17,20 +17,7 @@
 
 #include <vector>
 
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::browser_of;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::drag;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::point_in;
-using seventhslide::test::qml_object;
-using seventhslide::test::role_values;
-using seventhslide::test::row_of;
+using namespace seventhslide::test;
 using namespace seventhslide::test::ui;
 
 

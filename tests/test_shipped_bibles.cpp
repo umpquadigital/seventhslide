@@ -36,10 +36,7 @@ using seventhslide::app::BibleWrite;
 using seventhslide::app::take_shipped_bibles_into;
 using seventhslide::db::BibleRepository;
 using seventhslide::db::Database;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 
 namespace {
 

@@ -13,10 +13,7 @@
 #include <QImage>
 #include <QPainter>
 
-using seventhslide::render::media_area_rect;
-using seventhslide::render::paint_source_media;
-using seventhslide::render::SourceClock;
-using seventhslide::render::SourceFrames;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneVideoMedia;

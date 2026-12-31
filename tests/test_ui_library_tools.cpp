@@ -56,39 +56,8 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::test::accessible_name;
-using seventhslide::test::activate;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::browser_of;
-using seventhslide::test::call;
-using seventhslide::test::cell;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::insert_song;
-using seventhslide::test::laid_out;
-using seventhslide::test::list_view_of;
+using namespace seventhslide::test;
 using seventhslide::app::MediaBrowserModel;
-using seventhslide::test::need;
-using seventhslide::test::newest_freeform;
-using seventhslide::test::open_dialog;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::qml_object;
-using seventhslide::test::role_values;
-using seventhslide::test::row_of;
-using seventhslide::test::row_with;
-using seventhslide::test::rundown_row;
-using seventhslide::test::save_page;
-using seventhslide::test::shown_named;
-using seventhslide::test::type_text;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_button_under;
-using seventhslide::test::visible_items_of;
-using seventhslide::test::visible_named;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::wait_for_text;
-using seventhslide::test::wait_until;
 using namespace seventhslide::test::ui;
 
 namespace {

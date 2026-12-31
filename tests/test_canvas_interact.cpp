@@ -13,17 +13,7 @@
 #include <vector>
 
 using Catch::Approx;
-using seventhslide::canvas::AxisTargets;
-using seventhslide::canvas::Handle;
-using seventhslide::canvas::Rect;
-using seventhslide::canvas::clamp_rect;
-using seventhslide::canvas::geometry_from_drag;
-using seventhslide::canvas::hit_handle;
-using seventhslide::canvas::hit_object;
-using seventhslide::canvas::k_min_width;
-using seventhslide::canvas::point_in_rect;
-using seventhslide::canvas::snap_axis_targets;
-using seventhslide::canvas::snap_rect;
+using namespace seventhslide::canvas;
 using seventhslide::geom::CanvasSize;
 using seventhslide::model::RichLine;
 using seventhslide::model::SpanAttrs;
@@ -561,9 +551,6 @@ TEST_CASE("point_in_rect is inclusive on the far edge", "[canvas][interact]")
 TEST_CASE("The turn handle stands over the box, where there is room on the stage",
           "[canvas][interact][rotation]")
 {
-    using seventhslide::canvas::k_handle_hit;
-    using seventhslide::canvas::k_turn_reach;
-    using seventhslide::canvas::turn_handle;
     const auto over = turn_handle({"b", 800, 400, 200, 100}, 0.5, k_canvas);
     CHECK(over.x == Approx(450));
     CHECK(over.y == Approx(200 - k_turn_reach));
@@ -617,9 +604,6 @@ TEST_CASE("The turn handle stands over the box, where there is room on the stage
 
 TEST_CASE("A turn lands on whole degrees, a near slant, or steps", "[canvas][interact][rotation]")
 {
-    using seventhslide::canvas::TurnTo;
-    using seventhslide::canvas::landed_turn;
-    using seventhslide::canvas::turn_between;
     // Clockwise is positive, as the y axis goes down.
     CHECK(turn_between(100, 100, 100, 0, 200, 100) == Approx(90));
     CHECK(turn_between(100, 100, 100, 0, 0, 100) == Approx(-90));
@@ -635,7 +619,6 @@ TEST_CASE("A turn lands on whole degrees, a near slant, or steps", "[canvas][int
 
 TEST_CASE("A handle of a turned box points the way it is on screen", "[canvas][interact][rotation]")
 {
-    using seventhslide::canvas::turned_handle;
     CHECK(turned_handle(Handle::N, 0) == Handle::N);
     CHECK(turned_handle(Handle::N, 90) == Handle::E);
     CHECK(turned_handle(Handle::SE, 45) == Handle::S);

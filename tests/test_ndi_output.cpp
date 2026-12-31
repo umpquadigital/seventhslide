@@ -22,16 +22,8 @@
 #include <thread>
 #include <vector>
 
-using seventhslide::render::NdiSink;
-using seventhslide::render::ndi_default_source_name;
-using seventhslide::render::ndi_runtime_available;
-using seventhslide::render::ndi_sanitize_source_name;
-using seventhslide::test::NdiTestReceiver;
-using seventhslide::test::ToneEngine;
-using seventhslide::test::own_source_name;
-using seventhslide::test::peak;
-using seventhslide::test::run_events_for;
-using seventhslide::test::wait_until;
+using namespace seventhslide::render;
+using namespace seventhslide::test;
 namespace audio = seventhslide::audio;
 
 namespace {

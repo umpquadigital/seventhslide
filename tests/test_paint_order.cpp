@@ -8,14 +8,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::scene::PaintPart;
-using seventhslide::scene::PaintSide;
-using seventhslide::scene::PaintStep;
-using seventhslide::scene::SceneFrame;
-using seventhslide::scene::SceneMode;
-using seventhslide::scene::SceneObject;
-using seventhslide::scene::paint_order;
-using seventhslide::scene::paints_media;
+using namespace seventhslide::scene;
 
 namespace {
 

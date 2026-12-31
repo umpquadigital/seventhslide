@@ -10,11 +10,7 @@
 #include <string_view>
 #include <vector>
 
-using seventhslide::model::OutputConfig;
-using seventhslide::model::reorder_outputs;
-using seventhslide::model::sanitize_output_name;
-using seventhslide::model::unique_output_name;
-using seventhslide::model::update_output_settings;
+using namespace seventhslide::model;
 using seventhslide::test::output_names;
 
 namespace {

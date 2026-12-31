@@ -36,17 +36,7 @@
 
 using seventhslide::app::OperatorLayout;
 using seventhslide::app::SessionFacade;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::drag;
-using seventhslide::test::laid_out;
-using seventhslide::test::need;
-using seventhslide::test::shown_named;
-using seventhslide::test::wait_until;
+using namespace seventhslide::test;
 using seventhslide::test::ui::image_folder;
 
 namespace {

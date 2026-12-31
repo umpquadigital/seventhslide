@@ -66,11 +66,7 @@ using seventhslide::app::OutputListModel;
 using seventhslide::audio::StripKind;
 using seventhslide::model::AudioFades;
 using seventhslide::session::StackSide;
-using seventhslide::test::cell;
-using seventhslide::test::centre;
-using seventhslide::test::copy_video;
-using seventhslide::test::output_id;
-using seventhslide::test::save_picture;
+using namespace seventhslide::test;
 
 namespace {
 

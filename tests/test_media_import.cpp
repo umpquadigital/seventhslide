@@ -32,26 +32,10 @@
 #include <string>
 #include <vector>
 
-namespace MediaKindQml = seventhslide::app::MediaKindQml;
-
-using seventhslide::app::MediaBrowserModel;
-using seventhslide::app::MediaController;
-using seventhslide::app::MediaImporter;
-using seventhslide::app::SessionFacade;
+using namespace seventhslide::app;
 using seventhslide::db::MediaKind;
-using seventhslide::test::cell;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::LibrariesFacade;
-using seventhslide::test::first_output_id;
-using seventhslide::test::row_with;
-using seventhslide::test::save_picture;
-using seventhslide::test::url_of;
-using seventhslide::test::wait_for_import;
-using seventhslide::test::wait_for_reply;
-using seventhslide::test::write_filler_file;
+using namespace seventhslide::test;
 namespace fs = std::filesystem;
-using seventhslide::app::refusal;
 
 namespace {
 

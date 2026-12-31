@@ -21,12 +21,9 @@
 #include <vector>
 
 using seventhslide::app::LineMapModel;
-using seventhslide::test::cell;
+using namespace seventhslide::test;
 using seventhslide::test::facade::demo_song;
 using seventhslide::test::facade::MainFacade;
-using seventhslide::test::memory_rows;
-using seventhslide::test::new_stack;
-using seventhslide::test::role_values;
 
 namespace {
 

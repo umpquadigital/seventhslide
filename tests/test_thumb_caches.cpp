@@ -60,13 +60,7 @@ using namespace seventhslide::app;
 using seventhslide::db::MediaKind;
 using seventhslide::fonts::FontIndex;
 using seventhslide::fonts::FontRegistry;
-using seventhslide::test::copy_video;
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::nearly_rgb;
-using seventhslide::test::TempDir;
-using seventhslide::test::save_picture;
-using seventhslide::test::solid_image;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 
 namespace {
 

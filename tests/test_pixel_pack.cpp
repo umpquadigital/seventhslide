@@ -17,12 +17,7 @@
 #include <array>
 #include <iterator>
 
-using seventhslide::render::bmd_uyvy_to_image;
-using seventhslide::render::encode_yuyv;
-using seventhslide::render::pack_yuv422;
-using seventhslide::render::video_yuv_matrix;
-using seventhslide::render::Yuv422Order;
-using seventhslide::render::YuvMatrix;
+using namespace seventhslide::render;
 using seventhslide::test::solid_image;
 
 TEST_CASE("4:2:2 packing forces an even width", "[render][pixelpack]")
@@ -102,11 +97,6 @@ TEST_CASE("DeckLink's YUV round-trips in its standard's matrix", "[render][pixel
 }
 
 namespace {
-
-using seventhslide::render::BgraAlpha;
-using seventhslide::render::RowOrder;
-using seventhslide::render::encode_yuyv_into;
-using seventhslide::render::write_bgra;
 
 /// A ``w`` by ``h`` picture in ``format``: an opaque row, a clear row, a row
 /// sweeping alpha from 1 to 254, then rows of anything. For RGB32 the fourth

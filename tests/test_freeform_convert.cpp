@@ -25,19 +25,11 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::freeform::compile;
+using namespace seventhslide::freeform;
 using seventhslide::scene::FreeformConvertOptions;
-using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::SlideBackgroundKind;
-using seventhslide::freeform::span_of;
 using seventhslide::scene::document_from_build;
 using seventhslide::scene::document_from_pictures;
-using seventhslide::test::bible_input;
-using seventhslide::test::compiled_box;
-using seventhslide::test::editor_of;
-using seventhslide::test::linked_box;
-using seventhslide::test::painted_lines;
-using seventhslide::test::plain_lines;
+using namespace seventhslide::test;
 using seventhslide::layout::ApproxTextMeasurer;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
@@ -47,7 +39,6 @@ using seventhslide::build::BuildKind;
 using seventhslide::build::SlideBuildInput;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
-using seventhslide::test::song_input;
 namespace th = seventhslide::test;
 
 namespace {
@@ -915,8 +906,6 @@ TEST_CASE("Saved as Freeform, a verse number alone in its cue keeps its look",
 
 namespace {
 
-using seventhslide::freeform::Editor;
-
 [[nodiscard]] seventhslide::layout::OverlayBox box_of(const Editor& editor)
 {
     return compiled_box(editor.document(), *editor.current_deck(), 0, measurer);
@@ -1303,7 +1292,6 @@ TEST_CASE("document_from_pictures keeps only a theme text's message token live",
     REQUIRE(doc.decks.size() == 1);
     REQUIRE(doc.decks[0].slides.size() == 1);
     const auto& objects = doc.decks[0].slides[0].objects;
-    using seventhslide::freeform::Object;
     CHECK(std::ranges::count(objects, "{alert-message}", &Object::text) == 1);
     CHECK(std::ranges::count(objects, ObjectType::Text, &Object::type) == 1);
 }

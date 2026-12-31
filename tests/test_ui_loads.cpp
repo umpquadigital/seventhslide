@@ -44,30 +44,7 @@ using namespace seventhslide::test::rundown_adds;
 Q_IMPORT_QML_PLUGIN(SeventhSlidePlugin)
 Q_IMPORT_QML_PLUGIN(SeventhSlide_NativePlugin)
 
-using seventhslide::test::activate;
-using seventhslide::test::DiskFacade;
-using seventhslide::test::InOwnFolder;
-using seventhslide::test::MemoryFacade;
-using seventhslide::test::call;
-using seventhslide::test::centre_of;
-using seventhslide::test::click;
-using seventhslide::test::first_output_id;
-using seventhslide::test::need;
-using seventhslide::test::point_in;
-using seventhslide::test::dialog_titled;
-using seventhslide::test::insert_song;
-using seventhslide::test::OperatorUi;
-using seventhslide::test::need_qml_object;
-using seventhslide::test::new_stack;
-using seventhslide::test::qml_object;
-using seventhslide::test::rundown_row;
-using seventhslide::test::text_input_in;
-using seventhslide::test::type_over;
-using seventhslide::test::type_text;
-using seventhslide::test::values_of;
-using seventhslide::test::visible_text_under;
-using seventhslide::test::visible_button_under;
-using seventhslide::test::visible_named;
+using namespace seventhslide::test;
 using seventhslide::test::ui::image_folder;
 
 TEST_CASE("The dialog on a library that does not open comes back after it was closed", "[ui][library]")

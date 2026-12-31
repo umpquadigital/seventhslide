@@ -4,10 +4,7 @@
 
 #include <string>
 
-using seventhslide::remote::clamp_width;
-using seventhslide::remote::ThumbCache;
-using seventhslide::remote::ThumbRequest;
-using seventhslide::remote::ThumbResult;
+using namespace seventhslide::remote;
 
 namespace {
 

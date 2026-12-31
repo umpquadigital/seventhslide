@@ -9,12 +9,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::geom::canvas_aspect_label;
-using seventhslide::geom::canvas_preset_title;
-using seventhslide::geom::canvas_size_problem;
-using seventhslide::geom::find_canvas_preset;
-using seventhslide::geom::k_canvas_presets;
-using seventhslide::geom::k_max_canvas;
+using namespace seventhslide::geom;
 
 TEST_CASE("Each canvas preset is its own size, with its own title", "[geom][canvas]")
 {

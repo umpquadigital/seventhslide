@@ -16,19 +16,9 @@
 #include <string>
 #include <vector>
 
-using seventhslide::db::ConfigRepository;
-using seventhslide::db::Database;
-using seventhslide::db::SongRepository;
-using seventhslide::db::StyleProfileRepository;
+using namespace seventhslide::db;
 using seventhslide::model::OutputConfig;
 using seventhslide::model::Song;
-using seventhslide::db::StyleProfileService;
-using seventhslide::db::apply_output_defaults;
-using seventhslide::db::blank_profile_data;
-using seventhslide::db::k_active_profile_setting;
-using seventhslide::db::snapshot_live;
-using seventhslide::db::theme_map_deltas;
-using seventhslide::db::verse_order_deltas;
 using seventhslide::test::fixtures_dir;
 using seventhslide::test::load_json;
 using seventhslide::test::memory_library;

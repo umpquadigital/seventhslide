@@ -14,13 +14,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::build::Repeat;
-using seventhslide::build::SectionStart;
-using seventhslide::build::SlideBuildInput;
-using seventhslide::build::SlideBuildResult;
-using seventhslide::build::adjacent_section;
-using seventhslide::build::find_section;
-using seventhslide::build::section_starts;
+using namespace seventhslide::build;
 
 namespace {
 

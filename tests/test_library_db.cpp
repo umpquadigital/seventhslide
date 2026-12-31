@@ -28,12 +28,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::db::FreeformRepository;
-using seventhslide::db::BibleRepository;
-using seventhslide::db::Database;
-using seventhslide::db::MediaKind;
-using seventhslide::db::MediaRepository;
-using seventhslide::db::ServiceRepository;
+using namespace seventhslide::db;
 using seventhslide::freeform::make_document;
 using seventhslide::model::FreeformItem;
 using seventhslide::model::BibleVerse;
@@ -191,7 +186,6 @@ TEST_CASE("A Bible too large to sync is refused at import, adding nothing", "[db
 TEST_CASE("A song or a Freeform document too large to sync is refused as it is written, and what was there stays",
           "[db][library]")
 {
-    using seventhslide::db::k_largest_record;
     Database db = memory_library();
     // Saves ``text`` as the first record of ``table``, or as a new one.
     std::string table;

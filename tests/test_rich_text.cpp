@@ -7,24 +7,7 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::model::RichLine;
-using seventhslide::model::TextSpan;
-using seventhslide::model::TextStyle;
-using seventhslide::model::clamp_rise_pct;
-using seventhslide::model::clamp_size_pct;
-using seventhslide::model::format_inline_markup;
-using seventhslide::model::format_markup_lines;
-using seventhslide::model::is_forced_break_line;
-using seventhslide::model::k_forced_split;
-using seventhslide::model::normalize_imported_markup;
-using seventhslide::model::parse_inline_markup;
-using seventhslide::model::parse_markup_lines;
-using seventhslide::model::plain_text;
-using seventhslide::model::reconcile_rich_line;
-using seventhslide::model::reconcile_rich_lines;
-using seventhslide::model::escape_markup_text;
-using seventhslide::model::match_markup_tag;
-using seventhslide::model::strip_markup_tags;
+using namespace seventhslide::model;
 
 namespace {
 

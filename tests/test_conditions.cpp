@@ -37,26 +37,7 @@ using seventhslide::scene::document_from_build;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneMode;
 using seventhslide::test::element_text;
-using seventhslide::theme::compares_with_text;
-using seventhslide::theme::Comparison;
-using seventhslide::theme::comparisons_for;
-using seventhslide::theme::Condition;
-using seventhslide::theme::condition_values;
-using seventhslide::theme::conditions_from_json;
-using seventhslide::theme::conditions_met;
-using seventhslide::theme::conditions_to_json;
-using seventhslide::theme::Element;
-using seventhslide::theme::ElementBinding;
-using seventhslide::theme::ElementContext;
-using seventhslide::theme::make_element;
-using seventhslide::theme::new_condition;
-using seventhslide::theme::set_element_property;
-using seventhslide::theme::ShowConditions;
-using seventhslide::theme::SlideRule;
-using seventhslide::theme::value_kind;
-using seventhslide::theme::value_pool;
-using seventhslide::theme::ValueKind;
-using seventhslide::theme::when_song_shows_copyright;
+using namespace seventhslide::theme;
 
 namespace {
 

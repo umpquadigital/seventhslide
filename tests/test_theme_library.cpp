@@ -24,19 +24,7 @@
 
 using seventhslide::model::OutputConfig;
 using seventhslide::model::ThemeEntry;
-using seventhslide::theme::sync_theme_owned_assets;
-using seventhslide::theme::ThemeKind;
-using seventhslide::theme::create_theme;
-using seventhslide::theme::delete_theme;
-using seventhslide::theme::filter_theme_style;
-using seventhslide::theme::normalize_theme_tags;
-using seventhslide::theme::seed_default_themes;
-using seventhslide::theme::set_category_default;
-using seventhslide::theme::update_theme;
-using seventhslide::theme::set_owned_theme_asset;
-using seventhslide::theme::new_owned_asset_name;
-using seventhslide::theme::theme_assets_dir;
-using seventhslide::theme::find_theme;
+using namespace seventhslide::theme;
 
 namespace {
 
@@ -54,7 +42,6 @@ namespace {
 
 TEST_CASE("theme_library seeds a Base theme of each kind + category defaults", "[theme]")
 {
-    using seventhslide::theme::element_model;
     OutputConfig oc;
     REQUIRE(seed_default_themes(oc));
     for (const auto* list : {&oc.song_themes, &oc.bible_themes, &oc.media_themes, &oc.bg_themes}) {

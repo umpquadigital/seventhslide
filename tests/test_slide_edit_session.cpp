@@ -22,12 +22,7 @@
 #include <vector>
 
 using seventhslide::app::SlideEditSession;
-using seventhslide::test::first_output_id;
-using seventhslide::test::make_theme;
-using seventhslide::test::map_with;
-using seventhslide::test::new_freeform;
-using seventhslide::test::save_picture;
-using seventhslide::test::values_of;
+using namespace seventhslide::test;
 
 namespace {
 

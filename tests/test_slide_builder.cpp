@@ -27,18 +27,9 @@ using seventhslide::scene::build_scene_frame;
 using seventhslide::build::BuildKind;
 using seventhslide::build::build_slides;
 using seventhslide::model::ContentKind;
-using seventhslide::test::chip_pack;
-using seventhslide::test::input_for;
-using seventhslide::test::load_json;
-using seventhslide::test::require_slide_groups;
-using seventhslide::test::require_song_lines;
-using seventhslide::test::song_extras;
-using seventhslide::test::song_input;
-using seventhslide::test::use_song_theme;
+using namespace seventhslide::test;
 
 namespace {
-
-using seventhslide::test::oracle_dir;
 
 ApproxTextMeasurer measurer;
 

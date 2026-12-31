@@ -25,20 +25,13 @@
 
 using seventhslide::canvas::ObjectType;
 using seventhslide::model::static_media_url;
-using seventhslide::render::BackgroundImageCache;
-using seventhslide::render::media_area_rect;
-using seventhslide::render::object_fit;
-using seventhslide::render::paint_image_media;
-using seventhslide::render::render_scene_frame_image;
+using namespace seventhslide::render;
 using seventhslide::scene::SceneFrame;
 using seventhslide::scene::SceneImageMedia;
 using seventhslide::scene::SceneMode;
 using seventhslide::scene::SceneObject;
 
-using seventhslide::test::nearly_rgb;
-using seventhslide::test::placed;
-using seventhslide::test::plain_frame;
-using seventhslide::test::solid_image;
+using namespace seventhslide::test;
 
 namespace {
 

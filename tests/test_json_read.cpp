@@ -9,18 +9,7 @@
 #include <string>
 #include <vector>
 
-using seventhslide::json::array_or_empty;
-using seventhslide::json::as_object;
-using seventhslide::json::bool_or;
-using seventhslide::json::int_or;
-using seventhslide::json::num_or;
-using seventhslide::json::object_or_empty;
-using seventhslide::json::parse_limited;
-using seventhslide::json::repeats_a_member;
-using seventhslide::json::str_or;
-using seventhslide::json::strings_in;
-using seventhslide::json::strings_or_empty;
-using seventhslide::json::style_int;
+using namespace seventhslide::json;
 
 TEST_CASE("readers fall back for missing keys, wrong types and non-objects", "[json][read]")
 {
@@ -161,7 +150,6 @@ TEST_CASE("strings_in keeps only the strings of an array", "[json][read]")
 
 TEST_CASE("JSON nested past a bound is refused before it is parsed", "[json][parse]")
 {
-    using seventhslide::json::k_max_depth;
     const auto nested = [](std::size_t depth) { return std::string(depth, '[') + std::string(depth, ']'); };
     CHECK(parse_limited(nested(k_max_depth), k_max_depth));
     CHECK_FALSE(parse_limited(nested(k_max_depth + 1), k_max_depth));
@@ -190,7 +178,6 @@ TEST_CASE("The JSON depth check reads strings as strings", "[json][parse]")
 
 TEST_CASE("A value said in a message is cut short, never within a character", "[json][parse]")
 {
-    using seventhslide::json::brief;
     CHECK(brief(nlohmann::json{{"a", 1}}) == R"({"a":1})");
     const auto long_one = brief(nlohmann::json(std::string(1000, 'x')), 200);
     CHECK(long_one.size() == 203);

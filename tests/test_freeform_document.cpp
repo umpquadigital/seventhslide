@@ -17,42 +17,8 @@
 #include <utility>
 #include <vector>
 
-using seventhslide::freeform::Document;
-using seventhslide::freeform::IndicatorFallback;
-using seventhslide::freeform::ListRowKind;
-using seventhslide::freeform::Object;
-using seventhslide::freeform::ObjectType;
-using seventhslide::freeform::SlideBackgroundKind;
-using seventhslide::test::add_object;
-using seventhslide::test::linked_doc;
-using seventhslide::test::load_doc;
-using seventhslide::freeform::can_disable_line_control;
-using seventhslide::freeform::can_delete_cue;
-using seventhslide::freeform::collect_field_names;
-using seventhslide::freeform::count_field_usage;
-using seventhslide::freeform::make_shape_object;
-using seventhslide::freeform::deck_list_rows;
-using seventhslide::freeform::delete_cue;
-using seventhslide::freeform::delete_slide;
-using seventhslide::freeform::document_refusal;
-using seventhslide::freeform::insert_cue;
-using seventhslide::freeform::insert_slide;
-using seventhslide::freeform::is_valid_field_name;
-using seventhslide::freeform::make_document;
-using seventhslide::freeform::make_clock_object;
-using seventhslide::freeform::make_indicator_object;
-using seventhslide::freeform::make_table_object;
-using seventhslide::freeform::make_text_object;
-using seventhslide::freeform::normalize;
-using seventhslide::freeform::place_slide_thumb;
-using seventhslide::freeform::substitute_fields;
-using seventhslide::freeform::rewrite_field_token;
-using seventhslide::freeform::reorder_slides;
-using seventhslide::freeform::load_document;
-using seventhslide::freeform::sanitize_field_name;
-using seventhslide::freeform::set_cue_verse;
-using seventhslide::freeform::set_line_control;
-using seventhslide::test::validate;
+using namespace seventhslide::freeform;
+using namespace seventhslide::test;
 namespace cv = seventhslide::canvas;
 
 TEST_CASE("field names: lowercase, no spaces, max 28", "[freeform][tokens]")
@@ -482,8 +448,6 @@ TEST_CASE("A cue marked section_start parts a verse played twice running", "[fre
 
 TEST_CASE("Only a cue with the label of the cue before can start a section", "[freeform][document][sections]")
 {
-    using seventhslide::freeform::can_start_section;
-    using seventhslide::freeform::set_cue_section_start;
     auto doc = repeated_verse();
     CHECK_FALSE(can_start_section(doc.cues, 0));
     CHECK(can_start_section(doc.cues, 1));
@@ -883,8 +847,6 @@ TEST_CASE("rewrite_field_token renames or strips every occurrence", "[freeform][
 
 TEST_CASE("A field's token, and a name no field has yet", "[freeform][tokens]")
 {
-    using seventhslide::freeform::field_token;
-    using seventhslide::freeform::fresh_field_name;
     REQUIRE(field_token("title", false) == "{title}");
     REQUIRE(field_token("title", true) == "{-title}");
     REQUIRE(fresh_field_name({}) == "field-1");
@@ -1564,7 +1526,6 @@ TEST_CASE("a cue's Bible verse survives JSON, and one out of range is dropped", 
 
 TEST_CASE("Each slide's cues are found, whatever the cue map holds", "[freeform][cues]")
 {
-    using seventhslide::freeform::ListRow;
     const auto same_rows = [](const std::vector<ListRow>& a, const std::vector<ListRow>& b) {
         return std::ranges::equal(a, b, [](const ListRow& x, const ListRow& y) {
             return x.kind == y.kind && x.cue_index == y.cue_index && x.slide_index == y.slide_index;

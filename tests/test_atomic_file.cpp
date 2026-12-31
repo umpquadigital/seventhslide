@@ -32,10 +32,7 @@ using seventhslide::util::FileAccess;
 using seventhslide::util::NewFile;
 using seventhslide::util::write_file_atomically;
 
-using seventhslide::test::TempDir;
-using seventhslide::test::files_in;
-using seventhslide::test::read_file;
-using seventhslide::test::write_file;
+using namespace seventhslide::test;
 
 namespace {
 

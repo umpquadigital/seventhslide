@@ -59,14 +59,7 @@ namespace audio = seventhslide::audio;
 namespace media = seventhslide::media;
 using seventhslide::library::ChannelMix;
 using Catch::Approx;
-using seventhslide::test::all_are;
-using seventhslide::test::fade_out;
-using seventhslide::test::fixtures_dir;
-using seventhslide::test::mix_block;
-using seventhslide::test::TestSink;
-using seventhslide::test::TestSource;
-using seventhslide::test::wait_until;
-using seventhslide::test::write_wav_header;
+using namespace seventhslide::test;
 using namespace std::chrono_literals;
 
 namespace {

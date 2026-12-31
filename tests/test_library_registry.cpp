@@ -12,11 +12,7 @@
 
 namespace fs = std::filesystem;
 
-using seventhslide::library::LibraryRegistry;
-using seventhslide::library::database_file;
-using seventhslide::library::k_default_library_id;
-using seventhslide::library::media_root;
-using seventhslide::library::slugify;
+using namespace seventhslide::library;
 
 using seventhslide::test::TempDir;
 using seventhslide::test::read_file;
@@ -44,9 +40,6 @@ TEST_CASE("Library layout has one spelling", "[library]")
 
 TEST_CASE("A staging name is one the sweep knows, of a file still being written", "[library]")
 {
-    using seventhslide::library::is_staging_name;
-    using seventhslide::library::is_unfinished;
-    using seventhslide::library::staging_path;
     const fs::path dir{"/srv/worship/media/images"};
     const auto first = staging_path(dir);
     const auto second = staging_path(dir);
