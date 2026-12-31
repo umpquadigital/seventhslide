@@ -231,6 +231,26 @@ TEST_CASE("A library's font file larger than any font is not read", "[layout][fo
     CHECK_FALSE(loads(large));
 }
 
+TEST_CASE("A resolved font is never a copy of the last one", "[layout][fonts]")
+{
+    // Two threads measuring with one QFont's data would share its font engine.
+    seventhslide::test::ensure_qt_application();
+    FontRegistry fonts;
+    seventhslide::test::use_fixture_fonts(fonts);
+    const QtFontFaces faces(fonts);
+    for (const double size : {1.0, 2.0, 48.0}) {
+        const FontStyle style{.family = std::string(seventhslide::test::k_fixture_sans),
+                              .size_px = size, .bold = true, .letter_spacing = 2.0};
+        const auto first = faces.resolve(style).font;
+        const double width = QFontMetricsF(first).horizontalAdvance(QStringLiteral("Hamburg"));
+        const auto second = faces.resolve(style).font;
+        CHECK_FALSE(second.isCopyOf(first));
+        CHECK(second == first);
+        CHECK(second.pixelSize() == static_cast<int>(size));
+        CHECK(QFontMetricsF(second).horizontalAdvance(QStringLiteral("Hamburg")) == width);
+    }
+}
+
 TEST_CASE("Fonts load on several threads while another removes some", "[layout][fonts]")
 {
     seventhslide::test::ensure_qt_application();

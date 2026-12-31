@@ -51,6 +51,7 @@ public:
     /// could answer for its name and style long after its file has gone.
     ~QtFontFaces();
 
+    /// Any thread. The font is the caller's own, to use on its thread.
     [[nodiscard]] ResolvedQtFont resolve(const FontStyle& style) const;
 
     /// The family Qt knows ``family`` by, with its faces loaded, for what sets a
@@ -96,8 +97,8 @@ private:
     /// Each file loaded, by path, so one file several styles or families
     /// resolve to is added to Qt once.
     mutable std::unordered_map<std::string, FaceEntry> files_;
-    /// Finished fonts per full style. Reusing the QFont also keeps its loaded
-    /// font engine, so repeat measures skip Qt's font matching.
+    /// Finished fonts per full style, to copy from: never measured or painted
+    /// with, so they hold no thread's font engine.
     mutable std::unordered_map<std::string, ResolvedQtFont> resolved_;
 
     [[nodiscard]] static std::string face_key(const FontStyle& style);

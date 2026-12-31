@@ -137,6 +137,16 @@ namespace {
     return styled;
 }
 
+/// ``font`` with its own data. A copy of a QFont shares the engine Qt loaded
+/// for it, and an engine is its thread's: another thread's use would drop it.
+[[nodiscard]] QFont unshared(const QFont& font)
+{
+    QFont own = font;
+    own.setPixelSize(font.pixelSize() == 1 ? 2 : 1);  // a change makes the copy its own
+    own.setPixelSize(font.pixelSize());
+    return own;
+}
+
 }  // namespace
 
 void apply_text_case(QFont& font, canvas::TextCase text_case)
@@ -313,13 +323,16 @@ ResolvedQtFont QtFontFaces::resolve(const FontStyle& style) const
     append_font_key(key, style);
 
     std::lock_guard lock(mu_);
-    if (const auto it = resolved_.find(key); it != resolved_.end()) {
-        return it->second;
+    auto it = resolved_.find(key);
+    if (it == resolved_.end()) {
+        ResolvedQtFont made = resolve_uncached(style);
+        // After the face is chosen: its probes measure the letters as given.
+        apply_text_case(made.font, style.text_case);
+        made.font = unshared(made.font);
+        it = resolved_.emplace(std::move(key), std::move(made)).first;
     }
-    ResolvedQtFont out = resolve_uncached(style);
-    // After the face is chosen: its probes measure the letters as given.
-    apply_text_case(out.font, style.text_case);
-    resolved_.emplace(std::move(key), out);
+    ResolvedQtFont out = it->second;
+    out.font = unshared(out.font);
     return out;
 }
 
