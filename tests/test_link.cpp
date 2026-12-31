@@ -8881,8 +8881,10 @@ TEST_CASE("A list with more last entries than one entry names goes to a computer
     }
     REQUIRE(church.list().ends.size() == 1100);
     church.changed();
+    // Over a thousand entries checked and written: more than 20 seconds on a slow Mac.
+    const int long_enough = seventhslide::test::scaled(60000);
     join_library(laptop, church, founded);
-    REQUIRE(wait_until([&] { return church.store.entries() == laptop.store.entries(); }));
+    REQUIRE(wait_until([&] { return church.store.entries() == laptop.store.entries(); }, long_enough));
     laptop.link.peers().front()->close("the day ends");
     REQUIRE(wait_until([&] { return church.link.peers().empty() && laptop.link.peers().empty(); }));
 
@@ -8897,7 +8899,7 @@ TEST_CASE("A list with more last entries than one entry names goes to a computer
     laptop.members().rename("Laptop at home");
     laptop.changed();
     laptop.link.connect_to("127.0.0.1", church.port(), church.key());
-    REQUIRE(wait_until([&] { return church.store.entries() == laptop.store.entries(); }));
+    REQUIRE(wait_until([&] { return church.store.entries() == laptop.store.entries(); }, long_enough));
     REQUIRE(settle({&church, &laptop}));
     CHECK(church.list().members == laptop.list().members);
     CHECK(church.list().refused.empty());
